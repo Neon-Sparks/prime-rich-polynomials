@@ -4,6 +4,7 @@ Reads A:\\primes\\results\\*.json; writes report/figures/*.png and report/data.j
 Run:  python make_figures.py
 """
 import json
+import math
 import os
 
 import matplotlib
@@ -426,10 +427,148 @@ def fig_sievegain(data):
     save(fig, "fig_sievegain.png")
 
 
+def have(*names):
+    return all(os.path.exists(os.path.join(RES, n)) for n in names)
+
+
+def spell(seconds):
+    return f"{seconds:.0f} seconds" if seconds < 90 else f"{seconds / 60:.0f} minutes"
+
+
+def fig_deepshare(data):
+    """Round 23: the share of candidates the deeper sieve removes, measured and predicted, with what it costs."""
+    if not have("gpu_trillion_1e13.json"):
+        return
+    tr = load("gpu_trillion_1e13.json")
+    n = tr["candidates"]
+    rows = []
+    for s in tr["stages"]:
+        k = len(str(s["to"])) - 1
+        share = 100 * sum(z["struck"] for z in s["sizes"].values()) / (n * len(s["sizes"]))
+        secs = s["seconds_sieve"] + s["seconds_pack"] + s["sizes"]["10496"]["seconds_residues"]
+        rows.append((k, share, 100 * (1 - 9 / k), secs))
+    data["deepshare"] = [{"to": f"1e{k}", "removed_percent": round(m, 2), "predicted_percent": round(q, 2), "seconds": round(t, 1)}
+                         for k, m, q, t in rows]
+    fig, ax = plt.subplots(figsize=(6.6, 3.5))
+    xs = [9 + i / 50 for i in range(201)]
+    ax.plot(xs, [100 * (1 - 9 / x) for x in xs], color=NEUTRAL, linewidth=2, label="Predicted (Mertens' theorem)", zorder=2)
+    ax.scatter([r[0] for r in rows], [r[1] for r in rows], s=52, color=BLUE, edgecolor="white", linewidth=1.2,
+               label=f"Measured on {n * 3:,} candidates", zorder=3)
+    for k, m, q, t in rows:
+        ax.annotate(f"{m:.1f}%", (k, m), xytext=(-8, 6), textcoords="offset points", ha="right", fontsize=9, color=INK)
+    names = {9: "1 billion", 10: "10 billion", 11: "100 billion", 12: "1 trillion", 13: "10 trillion"}
+    ax.set_xticks([9] + [r[0] for r in rows])
+    ax.set_xticklabels(["1 billion\n(the old sieve)"] + [f"{names[k]}\n{spell(t)}" for k, m, q, t in rows])
+    ax.set_xlim(8.8, 13.3)
+    ax.set_ylim(0, 36)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.0f}%"))
+    ax.set_xlabel("Sieve carried on to primes of this size, and the time that takes")
+    ax.set_ylabel("Candidates removed")
+    ax.legend(loc="lower right", fontsize=8.5)
+    save(fig, "fig_deepshare.png")
+
+
+def fig_deepgain(data):
+    """Round 23: what the deeper sieve is worth at each size of number, its own time included."""
+    if not have("gpu_trillion_1e13.json"):
+        return
+    tr = load("gpu_trillion_1e13.json")
+    sizes = [("10496", BLUE), ("3136", ORANGE), ("1040", AQUA)]
+    fig, ax = plt.subplots(figsize=(6.6, 3.6))
+    ax.axhline(1, color=MUTED, linewidth=1, zorder=1)
+    ax.annotate("no gain", (14.6, 1), xytext=(-4, 4), textcoords="offset points", ha="right", fontsize=8.5, color=INK2)
+    out = []
+    for nl, c in sizes:
+        w = tr["worth"][nl]
+        xs = [9] + [len(str(r["to"])) - 1 for r in w["rows"]]
+        ys = [1.0] + [r["gain_one_batch"] for r in w["rows"]]
+        name = f"{w['digits']:,} digits"
+        ax.plot(xs, ys, color=c, linewidth=2, marker="o", markersize=5.5, markeredgecolor="white", markeredgewidth=1, label=name, zorder=3)
+        ax.annotate(f"{name}: {ys[-1]:.2f}", (xs[-1], ys[-1]), xytext=(8, 0), textcoords="offset points", va="center", fontsize=8.5, color=INK2)
+        best = max(range(len(ys)), key=lambda i: ys[i])
+        out.append({"digits": w["digits"], "batch": w["batch"], "gain": {f"1e{x}": round(y, 3) for x, y in zip(xs[1:], ys[1:])}, "best": f"1e{xs[best]}"})
+    data["deepgain"] = out
+    ax.set_xticks([9, 10, 11, 12, 13])
+    ax.set_xticklabels(["1 billion\n(the old sieve)", "10 billion", "100 billion", "1 trillion", "10 trillion"])
+    ax.set_xlim(8.8, 14.6)
+    ax.set_ylim(0, 1.6)
+    ax.set_xlabel("Sieve carried on to primes of this size")
+    ax.set_ylabel("Primes per hour, against the old sieve")
+    ax.legend(loc="lower left", fontsize=8.5)
+    save(fig, "fig_deepgain.png")
+
+
+def fig_transform(data):
+    """Round 24: whole tests per second with Karatsuba squaring and with transform squaring."""
+    if not have("gpu_proven_ntt_rate.json", "gpu_proven_big_rate.json", "tune_proven.json"):
+        return
+    new = load("gpu_proven_ntt_rate.json")["rows"]
+    old = load("gpu_proven_big_rate.json")["rows"]
+    tune = load("tune_proven.json")["clean"]
+    pick = lambda rows, nl, batch: [r for r in rows if r["limbs"] == nl and r["batch"] == batch][-1]["tests_per_second"]
+    rows = [(10019, pick(old, 1040, 4096), pick(new, 1040, 4096)),
+            (30209, [r for r in tune if (r["limbs"], r["batch"], r["kbase"], r["localn"]) == (3136, 8192, 196, 1568)][-1]["tests_per_second"], pick(new, 3136, 8192)),
+            (101108, pick(old, 10496, 8192), pick(new, 10496, 8192))]
+    data["transform"] = [{"digits": d, "karatsuba": round(a, 4), "transform": round(b, 4), "ratio": round(b / a, 2)} for d, a, b in rows]
+    fig, ax = plt.subplots(figsize=(6.6, 3.8))
+    xs = [r[0] for r in rows]
+    for name, ys, c, side in (("Karatsuba squaring (before)", [r[1] for r in rows], ORANGE, -1), ("Transform squaring (round 24)", [r[2] for r in rows], BLUE, 1)):
+        ax.plot(xs, ys, color=c, linewidth=2, marker="o", markersize=5.5, markeredgecolor="white", markeredgewidth=1, label=name, zorder=3)
+        for i, (x, y) in enumerate(zip(xs, ys)):
+            above = (y >= max(rows[i][1], rows[i][2]))
+            ax.annotate(f"{y:.1f}" if y >= 10 else f"{y:.2f}" if y >= 1 else f"{y:.3f}", (x, y), xytext=(8, 7) if above else (-8, -9),
+                        textcoords="offset points", va="center", ha="left" if above else "right", fontsize=8.5, color=INK)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xticks(xs)
+    ax.set_xticklabels([f"{d:,} digits\n" + (f"{b / a:.1f} times faster" if b > a else f"{a / b:.1f} times slower") for d, a, b in rows])
+    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    ax.tick_params(axis="x", which="minor", length=0)
+    ax.set_xlim(6800, 150000)
+    ax.set_ylim(0.03, 60)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+    ax.set_ylabel("Whole tests per second (log scale)")
+    ax.set_xlabel("Size of the numbers tested")
+    ax.legend(loc="upper right", fontsize=8.5)
+    save(fig, "fig_transform.png")
+
+
+def fig_bigprime(data):
+    """Rounds 21 to 24: expected hours of running per proven prime of 101,108 digits, sieving time included."""
+    if not have("gpu_proven_big_rate.json", "gpu_trillion_1e13.json", "gpu_proven_ntt_rate.json"):
+        return
+    rate = {r["batch"]: r for r in load("gpu_proven_big_rate.json")["rows"] if r["digits"] > 100000}
+    tr = load("gpu_trillion_1e13.json")
+    worth = {r["to"]: r for r in tr["worth"]["10496"]["rows"]}
+    s = [x for x in tr["stages"] if x["to"] == 10 ** 13][0]
+    new = [r for r in load("gpu_proven_ntt_rate.json")["rows"] if r["limbs"] == 10496 and r["batch"] == 8192][-1]
+    secs = s["seconds_sieve"] + s["seconds_pack"] + s["sizes"]["10496"]["seconds_residues"]
+    chance = 1.781 * math.log(1e9) / (32 * 10496 * math.log(2)) / (1 - s["sizes"]["10496"]["share"])
+    last = (secs + new["batch"] / new["tests_per_second"]) / (new["batch"] * chance) / 3600
+    rows = [("Round 21: first program for this size", rate[4096]["expected_hours_per_prime"]),
+            ("Round 22: settings tuned", rate[8192]["expected_hours_per_prime"]),
+            ("Round 23: sieve to a trillion", worth[10 ** 12]["hours_per_prime_one_batch"]),
+            ("Round 23: sieve to ten trillion", worth[10 ** 13]["hours_per_prime_one_batch"]),
+            ("Round 24: transform squaring", last)]
+    data["bigprime"] = [{"step": n, "hours_per_prime": round(v, 2)} for n, v in rows]
+    fig, ax = plt.subplots(figsize=(6.6, 2.7))
+    y = list(range(len(rows)))[::-1]
+    ax.barh(y, [r[1] for r in rows], height=0.52, color=BLUE)
+    for yi, r in zip(y, rows):
+        ax.text(r[1] + 0.6, yi, f"{r[1]:.1f} hours", va="center", fontsize=9)
+    ax.set_yticks(y)
+    ax.set_yticklabels([r[0] for r in rows])
+    ax.set_xlim(0, 47)
+    ax.set_xlabel("Expected hours of running for each proven prime of 101,108 digits")
+    ax.grid(axis="y", visible=False)
+    save(fig, "fig_bigprime.png")
+
+
 def main():
     os.makedirs(FIG, exist_ok=True)
     data = {}
-    for f in (fig_ladder, fig_size, fig_sieve, fig_speed, fig_woven, fig_published, fig_clusters, fig_gaps, examples, fig_progress, fig_sievegain):
+    for f in (fig_ladder, fig_size, fig_sieve, fig_speed, fig_woven, fig_published, fig_clusters, fig_gaps, examples, fig_progress, fig_sievegain,
+              fig_deepshare, fig_deepgain, fig_transform, fig_bigprime):
         f(data)
     extra = {"benchmark": load("benchmark.json"), "mirror": load("gpu_mirror.json")["rows"],
              "walk": load("primewalk_summary.json"), "poly": load("gpu_factory_poly.json")["rows"]}
@@ -461,7 +600,11 @@ def main():
     data["poly8"] = [str(c) for c in woven2.build([247757, 9928954, 25953312847774], [1, 1, 2])]
     for key, name in (("proven", "gpu_proven.json"), ("big", "gpu_big.json"), ("check_big", "check_big.json"),
                       ("deep", "gpu_deep.json"), ("kara", "gpu_kara.json"), ("kara_find", "gpu_kara_find1040.json"),
-                      ("race", "cpu_race.json"), ("repeat", "repeat_timings.json"), ("bach", "bach_bound.json")):
+                      ("race", "cpu_race.json"), ("repeat", "repeat_timings.json"), ("bach", "bach_bound.json"),
+                      ("proven_big", "gpu_proven_big1040.json"), ("proven_30k", "gpu_proven_big3136.json"),
+                      ("proven_rate", "gpu_proven_big_rate.json"), ("tune", "tune_proven.json"),
+                      ("trillion", "gpu_trillion_1e13.json"), ("proven_sieved", "gpu_proven_big1040_sieved.json"),
+                      ("ntt", "gpu_ntt.json"), ("ntt_rate", "gpu_proven_ntt_rate.json")):
         if os.path.exists(os.path.join(RES, name)):
             data[key] = load(name)
     if os.path.exists(os.path.join(RES, "gpu_under_titanic.json")):

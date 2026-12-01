@@ -33,6 +33,13 @@ Has a polynomial offset below a power of two, N = 2^b − (n² + n + A), chosen 
 
 - Fifty 1,002-digit primes, proved with PARI: `results/gpu_under_titanic.json` (each is 2^3328 − c).
 - Probable primes of 10,019 digits: 2^33280 − c for the values of c in `results/gpu_big.json` and `results/gpu_kara_find1040.json`. These are not proved. A proof of any one of them would be welcome.
+- Proven primes of 10,019 and 30,209 digits: `results/gpu_proven_big1040.json` and `results/gpu_proven_big3136.json`. Each is N = 2^b − n·2^a + 1 with b = 2a, so N − 1 = k·2^a with k = 2^a − n < 2^a, and Proth's theorem applies: N is prime if 3^((N−1)/2) ≡ −1 (mod N). To repeat a proof in PARI/GP, for example for the largest:
+
+  ```
+  N = 2^100352 - 126231*2^50176 + 1; Mod(3, N)^((N-1)/2) == -1
+  ```
+
+  It should print 1 (true) after a minute or two. The other 30,209-digit prime has n = 135546; those of 10,019 digits are 2^33280 − n·2^16640 + 1 with n = 11169, 46473, 129633, 146646, 151959, 175284, 185514, 188625, 195123, 206886 (the last six are in `results/gpu_proven_big1040_sieved.json`).
 
 ## 6. Everything else
 

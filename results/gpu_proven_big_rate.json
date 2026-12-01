@@ -1,0 +1,52 @@
+{
+  "rows": [
+    {
+      "limbs": 1040,
+      "digits": 10019,
+      "batch": 4096,
+      "squarings_timed": 7537,
+      "seconds_per_squaring_step": 0.005312498620139941,
+      "tests_per_second": 23.167426831949182,
+      "hours_per_batch": 0.04911109835507145,
+      "chance_per_candidate": 0.0015999755238266084,
+      "expected_hours_per_prime": 0.007493873542619888,
+      "chance_of_a_prime_per_batch": 0.9985748806944794
+    },
+    {
+      "limbs": 10496,
+      "digits": 101108,
+      "batch": 2048,
+      "squarings_timed": 748,
+      "seconds_per_squaring_step": 0.24091307152406063,
+      "tests_per_second": 0.025310212256377196,
+      "hours_per_batch": 22.476654210813695,
+      "chance_per_candidate": 0.00015853416013525846,
+      "expected_hours_per_prime": 69.22753307243224,
+      "chance_of_a_prime_per_batch": 0.277239926147297
+    },
+    {
+      "limbs": 10496,
+      "digits": 101108,
+      "batch": 4096,
+      "squarings_timed": 433,
+      "seconds_per_squaring_step": 0.27735493441108844,
+      "tests_per_second": 0.043969370788782186,
+      "hours_per_batch": 25.87659903625586,
+      "chance_per_candidate": 0.00015853416013525846,
+      "expected_hours_per_prime": 39.84963906956017,
+      "chance_of_a_prime_per_batch": 0.47761787564443525
+    },
+    {
+      "limbs": 10496,
+      "digits": 101108,
+      "batch": 8192,
+      "squarings_timed": 368,
+      "seconds_per_squaring_step": 0.3265690853260782,
+      "tests_per_second": 0.07468632212410872,
+      "hours_per_batch": 30.468169951844594,
+      "chance_per_candidate": 0.00015853416013525846,
+      "expected_hours_per_prime": 23.46030044346011,
+      "chance_of_a_prime_per_batch": 0.7271169161537672
+    }
+  ]
+}

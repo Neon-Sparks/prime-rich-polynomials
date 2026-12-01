@@ -1181,6 +1181,246 @@ Expectation written beforehand: with T = 10,000,000 the half-width should be abo
 
 At the user's request the paper now carries a section asking readers to check the work, saying exactly what to check and what answer would confirm or refute each claim; the same list is in `VERIFY.md` for the repository.
 
+**MathOverflow check (asked for by the user after publication).** A partial search of MathOverflow found nothing that beats our values and nothing describing the woven or roof constructions. The largest values mentioned there are a cubic at about 6.9 and unspecified quadratics "higher than 9". It also confirmed two things our paper already says: the constant can be made as large as you like by letting the numbers grow, so records only mean something at a fixed size, and a rich formula is "hidden sieving". Details and limits in `research/09_mathoverflow_check.md`.
+
+## Round 20 (written 2026-12-01, before running)
+
+### Test 29: a proven prime of 10,000 digits
+
+Our 10,019-digit primes are only "probable". The proven-roof formula of round 16, N = 2^b − 3m·2^a + 1, gives primes that are proven by Proth's theorem, but its program only reached 309 digits. This round gives it the three tools built since then: the test run in slices (round 16), the deep sieve (round 17) and Karatsuba squaring (round 17). New program: `gpu_proven_big.py`.
+
+What "proven" will mean here. Proth's theorem says: if N = k·2^a + 1 with k smaller than 2^a, and 3 raised to the power (N−1)/2 leaves remainder N−1 on division by N, then N is prime. That one calculation is the whole proof, and anyone can repeat it. So for every prime the graphics card reports, the calculation is repeated on the processor by two unrelated programs (GMP and PARI), and the conditions of the theorem are checked with ordinary whole-number arithmetic. A prime counts as proven only if both agree. The graphics card finds it; the proof does not rest on our GPU code.
+
+**29A. Is the new program correct?** PASS if its verdict equals the round 16 program's on 20,000 candidates at 309 digits, and equals PARI's on 2,000 sieved candidates at 2,004 digits.
+
+**29B. A proven prime of 10,019 digits.** PASS if, within 30 minutes of GPU time, the program finds at least one number of 10,019 digits that passes, and GMP and PARI both confirm the Proth calculation for it.
+Prediction: pass. The formula is prime about as often as the roof formula after the same sieve (about 1 candidate in 625), and I expect 15 to 25 tests a second, so roughly one prime every 25 to 40 seconds. The squaring is the same; the fold is a little heavier.
+
+Also reported: tests per second against the roof formula's 27.5 at this size.
+
+### Round 20 results (2026-12-01, `gpu_proven_big.py`)
+
+- **29A: PASS.** The new program gives the same verdict as the round 16 program on all 20,000 candidates at 309 digits (97 primes) and on 4,000 more with n near its upper limit, and the same verdict as PARI on all 2,000 sieved candidates at 2,004 digits (9 primes).
+- **29B: PASS, in 142 seconds.** One batch of 4,096 candidates of 10,019 digits gave four that pass on the graphics card:
+  - 2^33280 − 11169·2^16640 + 1
+  - 2^33280 − 46473·2^16640 + 1
+  - 2^33280 − 129633·2^16640 + 1
+  - 2^33280 − 146646·2^16640 + 1
+
+  For each, the shape required by Proth's theorem was checked, and the calculation 3^((N−1)/2) = −1 was confirmed on the processor by GMP and again by PARI (7 seconds each). As a third check, PARI's own general primality prover (`isprime`, which uses a different criterion) was run on them and also says prime (about 28 seconds each). **These are proven primes of 10,019 digits, the largest proven primes the project has produced** (the previous largest proven were 1,002 digits).
+- Speed: 28.7 tests a second, slightly faster than the roof formula's 27.5 at this size. I predicted 15 to 25. So at 10,000 digits the proof now costs nothing: one proven prime every 35 seconds, where the roof formula gives one probable prime every 30.
+- Why this differs from round 16, where the proven roof was up to twice as slow: at this size nearly all the time goes into the squaring, which is identical in both, and the heavier fold no longer matters.
+
+## Round 21 (written 2026-12-01, before running)
+
+### Test 30: towards a proven prime of 100,000 digits
+
+The user asked for a 100,000-digit prime. Sizing, before anything is run: at ten times the length each test needs ten times as many squarings and each squaring costs about 32 times as much with Karatsuba, so about 325 times the work, and primes are ten times rarer. From 28.7 tests a second at 10,019 digits that is about 0.09 tests a second and about 6,300 tests per prime: **roughly 20 hours of continuous GPU time for one prime, give or take a factor of two either way**, because finding a prime is luck. It is not a minutes job.
+
+The present program cannot run at that size at all: each GPU thread keeps its working numbers in private memory, and at 100,000 digits that would need more memory than the card has. So the program is rebuilt to keep all working numbers in ordinary GPU memory, one block per candidate, and to save its state to disk every few minutes so that a crash or restart does not lose a day's work.
+
+Sizes are chosen so the number of pieces is a power of two times a small number, which suits Karatsuba: 3,136 pieces (30,209 digits) and 10,496 pieces (101,108 digits).
+
+**30A. Is the rebuilt program correct?** PASS if it gives the same verdict as PARI on 2,000 sieved candidates at 2,004 digits, and finds exactly the same four primes as round 20 among the same 4,096 candidates at 10,019 digits.
+
+**30B. A proven prime of 30,209 digits.** PASS if one is found within 60 minutes of GPU time and confirmed by GMP and PARI as in test 29.
+Prediction: pass, but this one depends on luck. I expect about 1.9 tests a second and one prime per 1,900 tests, so one every 17 minutes on average; the chance of none in an hour is a few percent.
+
+**30C. Measure, do not guess, the 100,000-digit rate.** Run a few hundred squarings on a batch at 101,108 digits and report tests per second and the expected time per prime.
+Prediction: 0.05 to 0.09 tests a second, so 20 to 35 hours per prime on average.
+
+The long run itself is not started in this round. It needs the user's go-ahead, because it ties up the graphics card for a day or more.
+
+### Round 21 results (2026-12-01, `gpu_proven_big.py`, rebuilt)
+
+- **30A: PASS.** The rebuilt program agrees with the round 16 program on 20,000 candidates at 309 digits, with PARI on 2,000 sieved candidates at 2,004 digits, and finds exactly the same four primes as round 20 among the same 4,096 candidates at 10,019 digits.
+- What it cost: moving the working numbers out of each thread's private memory made the program slower, and it took three attempts to get most of the speed back. Storing each candidate's numbers in one block gave 7.7 tests a second at 10,019 digits, against 28.7 before. Storing them the other way round (the same piece of every candidate side by side, which is how the card's private memory is laid out) gave 14.8. Doing the innermost squarings in private memory again, for pieces of at most 1,312 limbs, and only the top levels in shared memory, gave 23.3. So the rebuilt program is about 20% slower than round 20's at 10,019 digits, but it has no size limit other than the card's memory.
+- **30C: measured.** At 101,108 digits:
+
+| Candidates at once | Seconds per squaring step | Tests per second | One batch takes | Chance the batch holds a prime | Expected time per prime |
+|---|---|---|---|---|---|
+| 2,048 | 0.241 | 0.0253 | 22.5 hours | 28% | 69 hours |
+| 4,096 | 0.277 | 0.0440 | 25.9 hours | 48% | 40 hours |
+
+  I predicted 0.05 to 0.09 tests a second and 20 to 35 hours per prime. The measured 0.044 is just below that range, so the honest figure is **about 40 hours of continuous running per 100,000-digit prime on average**, and it is luck whether a given day-long batch contains one. A million digits is out of reach of this program altogether: the same arithmetic gives years.
+
+- **30B: FAIL on the clock, though the primes were found.** I allowed 60 minutes. One batch of 4,096 candidates of 30,209 digits took 65.7 minutes (1.04 tests a second; I had predicted about 1.9) and contained two that passed. Both were then confirmed on the processor by GMP and PARI, about 85 seconds each:
+  - 2^100352 - 126231*2^50176 + 1
+  - 2^100352 - 135546*2^50176 + 1
+
+  **These are proven primes of 30,209 digits, now the largest proven primes of the project.** The miss on time comes from my speed estimate, which was nearly twice too high: at this size the program is doing more of its work in the slower shared memory than I allowed for. That is what round 22 looks at.
+
+## Round 22 (written 2026-12-01, before running)
+
+### Test 31: tuning what we already have
+
+No new method. The large-number program (`gpu_proven_big.py`) has four settings that were chosen once, at other sizes, and never revisited:
+- how many candidates are tested at once (4,096);
+- the size at which Karatsuba stops splitting and the plain squaring takes over (pieces of 130 limbs or fewer, chosen in round 17 at 5,010 digits);
+- the size below which a piece is squared in each thread's private memory (1,312 limbs, set in round 21 without measuring alternatives);
+- how many threads the card runs in one block (128).
+
+Method: short timing runs (a minute each, no test is finished), first at 30,209 digits, changing one setting at a time from the present values, then the best combination; then the same at 101,108 digits, which is the size that matters. Results in `results/tune_proven.json`.
+
+**31A.** PASS if, with the settings finally chosen, the program still agrees with PARI on 2,000 candidates at 2,004 digits and still finds the same four primes at 10,019 digits.
+
+**31B.** PASS if the chosen settings give at least 1.3 times the present 0.044 tests a second at 101,108 digits.
+Prediction: pass, at 1.3 to 1.8 times, nearly all of it from testing more candidates at once, since going from 2,048 to 4,096 raised the rate 1.74 times. I expect the other three settings to be worth 10% or less each.
+
+One thing a bigger batch cannot fix, stated in advance: every candidate in a batch finishes at the same moment, so a bigger batch means a longer wait before anything comes out. What matters for a hunt is the expected wait for the first prime, which is the batch time divided by the chance that the batch contains a prime. That figure is reported for each batch size.
+
+### Round 22 results (2026-12-01, `tune_proven.py`)
+
+A lesson first. The first pass measured the settings one after another inside one run of the program, and at 101,108 digits it gave nonsense: the same settings came out at 0.049 and then 0.028 tests a second. A setting that needs a lot of private memory had left the card short of memory for everything measured after it. So every figure below comes from a second pass in which each setting was measured in a fresh run, for 90 seconds. Those repeat exactly (0.0442 twice, 0.0493 twice).
+
+| Digits | Candidates at once | Karatsuba stops at | Private memory up to | Tests per second | Hours per batch | Chance the batch holds a prime | Expected hours per prime |
+|---|---|---|---|---|---|---|---|
+| 30,209 | 4,096 | 130 | 1,312 | 1.0306 | 1.1 | 89% | 0.5 |
+| 30,209 | 4,096 | 196 | 1,568 | 1.2524 | 0.9 | 89% | 0.4 |
+| 30,209 | 8,192 | 196 | 1,568 | 1.7384 | 1.3 | 99% | 0.3 |
+| 30,209 | 16,384 | 196 | 1,568 | 1.6403 | 2.8 | 100% | 0.3 |
+| 101,108 | 2,048 | 164 | 1,312 | 0.0273 | 20.9 | 28% | 64.3 |
+| 101,108 | 4,096 | 130 | 1,312 | 0.0442 | 25.7 | 48% | 39.6 |
+| 101,108 | 4,096 | 164 | 1,312 | 0.0493 | 23.1 | 48% | 35.6 |
+| 101,108 | 4,096 | 328 | 1,312 | 0.0475 | 24.0 | 48% | 36.9 |
+| 101,108 | 8,192 | 164 | 1,312 | 0.0747 | 30.4 | 73% | 23.4 |
+| 101,108 | 12,288 | 164 | 1,312 | 0.0575 | 59.4 | 86% | 30.5 |
+| 101,108 | 16,384 | 164 | 1,312 | 0.0643 | 70.8 | 93% | 27.3 |
+
+(The piece sizes shown are the ones actually used: Karatsuba halves the number until a piece is at or below its threshold.)
+
+What the measurements say:
+- **Candidates at once** is the big one, as predicted: 8,192 is about 1.5 times faster than 4,096 at both sizes. More than that is slower at 101,108 digits (12,288 and 16,384 both fall back), so 8,192 is the peak, not just a step on the way up.
+- **Where Karatsuba stops**: pieces of 164 to 196 limbs are about 11% better than the 82 to 98 the old threshold gave, and 328 is slightly worse again. The threshold is now 200.
+- **Private memory**: pieces up to 1,568 limbs are 8% better than 784 at 30,209 digits. At 101,108 digits 1,312 beats 656, and 2,624 was far slower in the first pass. The threshold is now 1,600.
+- **Threads per block**: 128 was already the best; 64 changed nothing and 256 was slower.
+
+- **31A: PASS.** With the new settings the program agrees with the round 16 program on 20,000 candidates, with PARI on 2,000, and finds the same four primes at 10,019 digits.
+- **31B: PASS.** 0.0747 tests a second at 101,108 digits against 0.0440 before: **1.70 times faster.** I predicted 1.3 to 1.8, nearly all from the batch size; in fact about 1.5 came from the batch and 1.1 from the Karatsuba threshold.
+
+What it means for a 100,000-digit prime: the expected cost falls from about 40 hours to **about 23.5 hours per prime**. A batch of 8,192 takes 30.5 hours and has a 73% chance of containing at least one. At 30,209 digits the rate is 1.74 tests a second, so a batch of 8,192 takes about 80 minutes and is almost certain (99%) to contain a prime.
+
+Also done this round: PARI's general prover was run on the two 30,209-digit primes of round 21 as a third check, and reports both prime.
+
+## Round 23 (written 2026-12-01, before running)
+
+Item 2 of the user's list: **a deeper sieve, to a trillion**, for the large proven-roof program (`gpu_proven_big.py`). New program: `gpu_trillion.py`. Nothing existing is replaced.
+
+The idea in plain words. Before the expensive test, we throw out every candidate that a small prime divides. At present "small" means up to a billion. Every candidate thrown out saves a whole test, and at 100,000 digits a test costs about 13 seconds of the graphics card's time, so it is worth working much harder to throw candidates out. Going from a billion to a trillion should remove a further quarter of them (theory: the share left after sieving to y shrinks like 1/ln y, and ln 10^9 / ln 10^12 = 9/12).
+
+How. There are 37.6 billion primes below a trillion, too many to store, so the program makes them in slices on the graphics card (an ordinary Sieve of Eratosthenes on each slice of 134 million numbers), and for each prime p works out the one value of m in every p at which p divides N(m) = 2^b - 3m*2^a + 1, namely m = (2^(b-a) + 2^(-a)) / 3 mod p. Nearly all primes miss our window of candidates; the few that hit strike a candidate out.
+
+**32A. Are the primes right?** PASS if the number of primes the program makes between 10^9 and 10^10 is exactly 404,204,977, and between 10^9 and 10^12 exactly 37,557,064,484 (the known counts: 50,847,534 primes below 10^9, 455,052,511 below 10^10, 37,607,912,018 below 10^12).
+Prediction: pass.
+
+**32B. Is the striking position right?** PASS if, for 20,000 primes near each of 10^9, 10^11 and 10^12, and for number sizes of 33, 1,040 and 10,496 limbs, the position worked out on the graphics card equals the one worked out in Python, with no difference at all.
+Prediction: pass.
+
+**32C. Does it only throw out composites, and keep the primes?** PASS if, at 10,019 digits, every candidate struck out is exactly divisible by the prime recorded against it (checked with GMP on the full 10,019-digit number), and the four proven primes of round 20 and the two of round 21 are still there.
+Prediction: pass.
+
+**32D. Does it remove a quarter?** PASS if, of at least 50,000 candidates left by the sieve to a billion, the sieve to a trillion removes between 23% and 27%.
+Prediction: 25.0%, and about 10% at 10^10 and 18% at 10^11 on the way.
+
+**32E. Is it worth the time?** The sieve itself takes time. Count it honestly: expected hours per prime = (sieve time + time to test the batch) / (primes expected in the batch). PASS if at 101,108 digits, with the whole sieve time charged to a single batch of 8,192 candidates, this falls by at least 15% from round 22's 23.5 hours. The tests per second are unchanged by the sieve, so no 30-hour run is needed to measure this: only the sieve is run, to the end.
+Prediction: pass. I expect the sieve to a trillion to take 15 to 40 minutes, giving about 18 hours per prime (24% better). At 30,209 digits I expect only a few percent if one batch pays for the whole sieve, and about 20% if the sieve is shared between ten batches (it costs the same however many candidates it covers). At 10,019 digits I expect it not to be worth it at all. I will report where it stops paying at each size.
+
+**32F (added 2026-12-01 after the first speed measurement, before any full run).** The first timing surprised me: a slice of 134 million numbers takes about 35 thousandths of a second, so the whole pass to a trillion should take about 5 minutes, not the 15 to 40 I predicted above. That makes going ten times further affordable (about 45 minutes), so I am adding one test. **To ten trillion (10^13).** PASS if the number of primes made between 10^9 and 10^13 is exactly 346,014,689,305 (346,065,536,839 known below 10^13), every strike again checks out with GMP, and at 101,108 digits the hours per prime, with one batch paying for the whole sieve, come out lower than with the sieve stopped at a trillion.
+Prediction: pass. The share removed should rise from 25.0% to 30.8% (1 - 9/13), and the hours per prime at 101,108 digits should fall by about another 5%. At 30,209 digits I expect ten trillion to be worse than one trillion when a single batch pays, and better when ten batches share it.
+
+**32G (added 2026-12-01 while the pass to ten trillion was running, before any test on the new candidates).** An end-to-end check that the deeper sieve really gives more primes per test, not just fewer candidates. One batch of 4,096 candidates of 10,019 digits is tested, taken from the list the deeper sieve leaves. PASS if (a) every number that passes on the graphics card is confirmed by GMP and PARI as before, (b) the four primes of round 20 are among those found (they lie inside the range this batch covers), and (c) more than four are found.
+Prediction: pass, with 9 or 10 primes where round 20's batch of the same size held 4 (expected 9.5 if the list is sieved to ten trillion, 8.7 if to one trillion; it is luck, give or take 3). Round 20's batch was itself on the unlucky side: 6.6 were expected.
+
+### Round 23 results (2026-12-01, `gpu_trillion.py`)
+
+All of test 32 passed, and the sieve turned out far cheaper than I predicted: the whole pass from a billion to a trillion took **about 4 minutes**, not 15 to 40. The time goes almost entirely on making the primes (225 seconds); working out where each of the 37.6 billion primes strikes took 8 seconds.
+
+| Sieved to | Primes made | Known count | Seconds so far (one size) | Removed at 10,019 digits | at 30,209 | at 101,108 | Theory |
+|---|---|---|---|---|---|---|---|
+| 10^10 | 404,204,977 | 404,204,977 | 2 | 10.09% | 10.03% | 9.78% | 10.00% |
+| 10^11 | 4,067,207,279 | 4,067,207,279 | 25 | 18.25% | 18.16% | 17.94% | 18.18% |
+| 10^12 | 37,557,064,484 | 37,557,064,484 | 247 | 25.09% | 24.88% | 24.93% | 25.00% |
+
+- **32A: PASS.** The number of primes made matches the known count exactly at every stage, all 37,557,064,484 of them between a billion and a trillion.
+- **32B: PASS.** 180,000 striking positions (three sizes of number, primes near 10^9, 10^11 and 10^12) all equal Python's; 6,000 sampled "primes" are all prime according to PARI.
+- **32C: PASS.** About 15,000 candidates were struck out at each size. For every one of them GMP confirms that the recorded prime divides the full number exactly (10,019, 30,209 and 101,108 digits). The four proven primes of round 20 and the two of round 21 are all still in the list.
+- **32D: PASS.** 24.93% removed at 101,108 digits; theory says 25.00%.
+- **32E: PASS.** Hours per prime, with the sieve's own time included and one batch paying for all of it:
+
+| Digits | Sieve to 10^9 (before) | to 10^10 | to 10^11 | to 10^12 |
+|---|---|---|---|---|
+| 10,019 | 0.4 min | 0.4 min (1.10×) | 0.4 min (1.07×) | 0.8 min (0.56×) |
+| 30,209 | 18.1 min | 16.3 min (1.11×) | 14.9 min (1.22×) | 14.3 min (1.26×) |
+| 101,108 | 23.46 h | 21.17 h (1.11×) | 19.26 h (1.22×) | 17.65 h (1.33×) |
+
+  At 101,108 digits the expected time per prime falls from 23.5 hours to **17.7 hours (1.33 times better)**. I predicted about 18. At 30,209 digits I predicted only a few percent for a single batch and was wrong in the good direction: 1.26 times, because the sieve is so much cheaper than I thought. At 10,019 digits the prediction held: a trillion is too deep (the four-minute sieve costs more than the tests it saves, 0.56 times), but stopping at ten billion gives 1.10 times.
+
+- **32F: PASS.** The pass to ten trillion took 43 minutes for one size (45 minutes for the three sizes together). Primes made between 10^9 and 10^13: 346,014,689,305, exactly the known count. Removed: 30.74%, 30.63% and 30.79% at the three sizes (theory 30.77%). Every one of the 18,000-odd strikes at each size checked out with GMP, and the six known primes are still in the lists.
+
+| Digits | Sieve to 10^12, one batch pays | Sieve to 10^13, one batch pays |
+|---|---|---|
+| 10,019 | 0.8 min (0.55×; shared by ten batches 1.17×) | 4.8 min (0.09×; shared by ten batches 0.59×) |
+| 30,209 | 14.3 min (1.26×; shared by ten batches 1.32×) | 19.3 min (0.93×; shared by ten batches 1.37×) |
+| 101,108 | 17.65 h (1.33×; shared by ten batches 1.33×) | 16.62 h (1.41×; shared by ten batches 1.44×) |
+
+  At 101,108 digits the expected time per prime is now **16.6 hours** (it was 23.5 after round 22 and about 40 after round 21): 1.41 times better than the sieve to a billion, and 6% better than stopping at a trillion; I predicted about 5%. At 30,209 digits the prediction also held: ten trillion is worse than one trillion if a single batch has to pay for it, and better if ten batches share it.
+
+  **Where it stops paying** (one batch paying for its own sieve): about 10^10 at 10,019 digits, about 10^12 at 30,209 digits, about 10^13 at 101,108 digits. Each ten times deeper costs ten times as long and removes a smaller slice, so there is no point going to 10^14 on this card unless many batches share it.
+
+- **32G: PASS.** One batch of 4,096 candidates of 10,019 digits from the list sieved to ten trillion, tested in 174 seconds: **10 proven primes**, where round 20's batch of 4,096 held 4. All 10 confirmed by GMP and PARI; the four from round 20 are among them. I predicted 9 or 10. They are 2^33280 − n·2^16640 + 1 for n = 11169, 46473, 129633, 146646, 151959, 175284, 185514, 188625, 195123, 206886. The gain here is partly luck (round 20's batch was unlucky: 6.6 expected, 4 found; this one had 9.5 expected), which is why the fair measure is the share removed (32D), not this count.
+
+What round 23 means in plain words: the same hours of testing now give about 1.3 to 1.4 times as many primes at the large sizes, for a few minutes (or, at 100,000 digits, three quarters of an hour) of extra sieving first. Nothing about the test itself changed. The lists of surviving candidates are kept in `results/sieved_1040.npz`, `sieved_3136.npz` and `sieved_10496.npz`, and `python gpu_trillion.py hunt NL` runs a hunt on them. The 100,000-digit run itself has still not been started.
+
+What I got wrong: the cost. I expected 15 to 40 minutes to a trillion and it took 4. Working out where 37.6 billion primes strike takes the card only 8 seconds; nearly all the time is the plain Sieve of Eratosthenes that makes the primes. That part could be made faster still (a wheel, bit packing), which would move every break-even point deeper.
+
+## Round 24 (written 2026-12-01, before running)
+
+Item 1 of the user's list: **a transform ("FFT") multiplication written as one routine.** New program: `gpu_ntt.py`. Nothing existing is replaced unless it wins.
+
+Background. Squaring a huge number is nearly all of the work in every test. The present method (Karatsuba) splits the number in halves again and again. The transform method instead treats the number as a wave, squares every frequency separately, and turns it back; for long enough numbers it needs far fewer steps. Round 16 tried this with NVIDIA's ready-made floating-point transform and it was slow (0.03 to 0.31 of the plain method up to 10,019 digits), because it was stitched together from many separate calls and used decimals that have to be rounded.
+
+What is different this time. Round 23 showed that this graphics card does exact 64-bit modular multiplications astonishingly fast (37.6 billion primes, about 40 multiplications each, in 8 seconds). So the new routine uses the exact whole-number version of the transform (a "number-theoretic transform" modulo the prime 2^64 - 2^32 + 1): no decimals, no rounding, and the whole squaring for one candidate happens inside one routine. To keep memory traffic down it does four transform stages at a time on sixteen values held in registers.
+
+**33A. Is it exact?** PASS if, for 2,000 random numbers and the worst case (all bits set) at each of 1,040, 3,136 and 10,496 limbs (10,019, 30,209 and 101,108 digits), the square it gives equals Python's, bit for bit.
+Prediction: pass.
+
+**33B. Is it faster where it matters?** Time per squaring step for a full batch, against the whole step of the present program (squaring plus the fold back below the roof, which is the cheap part): 0.327 seconds for 8,192 candidates at 101,108 digits, 0.0470 seconds for 8,192 at 30,209 digits, 0.00522 seconds for 4,096 at 10,019 digits. PASS if the new squaring alone takes at most two thirds of the present step at 101,108 digits (so that wiring it in would give at least about 1.4 times).
+Prediction: honestly uncertain; I lean to pass at 101,108 digits (somewhere between 1.5 and 2.5 times), about level at 30,209 and slower at 10,019. My estimate is that it will be limited by how fast the card can move memory, not by arithmetic.
+
+**33C. Only if 33B passes: wired into the proven-roof program.** PASS if the program with the new squaring gives the same verdicts as the present one on 2,000 candidates at 2,004 digits and finds the same ten primes among the first 4,096 sieved candidates at 10,019 digits, and its measured tests per second at 101,108 digits is at least 1.3 times the present 0.0747.
+
+### Round 24 results (2026-12-01, `gpu_ntt.py`, `gpu_proven_ntt.py`)
+
+- **33A: PASS.** 2,001 squares at each of 10,019, 30,209 and 101,108 digits (random numbers and the all-bits-set worst case): every one equals Python's, bit for bit. It was exact at the first attempt.
+- **33B: PASS.** Time for one squaring of a whole batch, against the whole step of the present program:
+
+| Digits | Candidates at once | New squaring (ms) | Present step (ms) | Times faster |
+|---|---|---|---|---|
+| 10,019 | 4,096 | 6.0 | 5.2 | 0.87 |
+| 30,209 | 8,192 | 20.1 | 47.0 | 2.34 |
+| 101,108 | 8,192 | 79.7 | 327.0 | 4.10 |
+
+  Doing five transform stages at a time (32 values in registers) was best; four was 20% slower and three 50% slower. The number of threads per block made no difference. I predicted 1.5 to 2.5 times at 101,108 digits, level at 30,209 and slower at 10,019. It did better than that at the two large sizes.
+- **33C: PASS.** Wired into the proven-roof program (`gpu_proven_ntt.py`; only the squaring is replaced): the same verdict as the present program on all 2,000 candidates at 2,004 digits (9 primes), and the same ten primes among the first 4,096 sieved candidates at 10,019 digits. Whole-test speed, each measured in a fresh run:
+
+| Digits | Candidates at once | Tests per second, new | Tests per second, present | Times faster |
+|---|---|---|---|---|
+| 10,019 | 4,096 | 16.1 | 23.5 | 0.69 |
+| 30,209 | 8,192 | 2.80 | 1.74 | 1.61 |
+| 101,108 | 4,096 | 0.1466 | 0.0493 | 2.97 |
+| 101,108 | 8,192 | 0.2207 | 0.0747 | 2.95 |
+| 101,108 | 16,384 | 0.2199 | 0.0643 | 3.42 |
+
+  The 10,019-digit row was timed over a whole batch of 4,096. A separate 30-second rate measurement at that size, made afterwards so the paper's graph has a recorded figure (`python gpu_proven_ntt.py rate 1040 4096 30`), gave 15.9 tests a second against 23.2: the same ratio, 0.69.
+
+  The pass mark was 1.3 times at 101,108 digits; it is **2.95 times**. At 10,019 digits the new squaring is slower, so the present method (Karatsuba) stays in use there; the changeover is somewhere between 10,000 and 30,000 digits and has not been located.
+
+What it means. With the transform squaring and the sieve to ten trillion together, a prime of 101,108 digits is now expected about every **5.9 hours** of running, sieving included (6.0 if the sieve stops at a trillion). A batch of 8,192 takes 10.3 hours and has a 85% chance of holding at least one. The figure was about 40 hours after round 21, 23.5 after round 22 and 16.6 after round 23. **The run itself has still not been started**; that is the user's decision.
+
+What is left on the table: the squaring now takes 80 of the 111 milliseconds of a step at 101,108 digits. The rest is the fold below the roof and the copying around it, which nobody has tuned because it used to be negligible. And testing 16,384 at once is no faster than 8,192, so the card is now limited by how fast it can move memory, as predicted.
+
+Why the attempt in round 16 failed and this one worked: that one used decimals (which forces small digits and rounding checks) and a dozen separate library calls per squaring. This one is whole-number arithmetic modulo 2^64 - 2^32 + 1, in a single routine per candidate.
+
 ## What would count as a real speed-up
 
 Only something that raises primes per unit of computing at a fixed size of number. More primes per row, or per formula, is not enough on its own if the same computing spent elsewhere finds just as many.

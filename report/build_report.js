@@ -105,7 +105,9 @@ function table(head, rows, weights, opts = {}) {
 }
 
 // figures in the order they appear; fn("key") gives a figure's number for use in the text
-const ORDER = ["progress", "sievedemo", "ulam", "ladder", "gaps", "woven", "size", "published", "sieve", "speed", ...(DATA.deep ? ["sievegain"] : []), "walk"];
+const ORDER = ["progress", "sievedemo", "ulam", "ladder", "gaps", "woven", "size", "published", "sieve", "speed", ...(DATA.deep ? ["sievegain"] : []),
+  ...(DATA.trillion && DATA.trillion.stages ? ["deepshare", "deepgain"] : []),
+  ...(DATA.trillion && DATA.trillion.stages && DATA.ntt && DATA.ntt.best && DATA.ntt_rate ? ["transform", "bigprime"] : []), "walk"];
 const EXP = DATA.examples;
 const fn = (key) => { const i = ORDER.indexOf(key); if (i < 0) throw new Error("no figure " + key); return i + 1; };
 let figN = 0;
@@ -297,6 +299,101 @@ if (BACHP) {
     `${BACHP.a69.C_low.toFixed(5)} < C < ${BACHP.a69.C_high.toFixed(5)}`]);
 }
 const lo69 = BACHP ? (2 * BACHP.a69.C_low).toFixed(2) : "", hi69 = BACHP ? (2 * BACHP.a69.C_high).toFixed(2) : "";
+const PB = DATA.proven_big && DATA.proven_big.proven ? DATA.proven_big : null;
+const P30 = DATA.proven_30k && DATA.proven_30k.proven ? DATA.proven_30k : null;
+const PRATE = DATA.proven_rate ? DATA.proven_rate.rows.filter((r) => r.digits > 100000).sort((a, b) => a.expected_hours_per_prime - b.expected_hours_per_prime)[0] : null;
+if (PB) {
+  REG.push(["29A", "Is the large proven-roof program correct?", "Pass", "Same verdicts as the round 16 program on 24,000 candidates and as PARI on 2,000"]);
+  REG.push(["29B", "A proven prime of 10,019 digits within 30 minutes?", "Pass",
+    `${PB.proven} found in ${fmt(PB.seconds)} seconds; each confirmed by GMP, by PARI, and by PARI's general prover`]);
+}
+if (P30) {
+  REG.push(["30A", "Is the rebuilt program (shared memory, checkpoints) correct?", "Pass", "Same verdicts as PARI on 2,000 candidates; the same four primes at 10,019 digits"]);
+  REG.push(["30B", "A proven prime of 30,209 digits within 60 minutes?", P30.seconds <= 3600 ? "Pass" : "Fail",
+    `${P30.proven} found in ${fmt(P30.seconds / 60)} minutes, confirmed by GMP and PARI`]);
+}
+// round 22: the tuning measurements (each one taken in a fresh run of the program)
+const TUNE = DATA.tune && DATA.tune.clean ? DATA.tune.clean : null;
+const tuneRow = (nl, batch, kbase, localn) => (TUNE || []).filter((r) => r.limbs === nl && r.batch === batch && r.kbase === kbase && r.localn === localn && r.tpb === 128).slice(-1)[0];
+const rateRow = (batch) => DATA.proven_rate ? DATA.proven_rate.rows.filter((r) => r.digits > 100000 && r.batch === batch).slice(-1)[0] : null;
+const TGAIN = TUNE && rateRow(4096) && rateRow(8192) ? { before: rateRow(4096), after: rateRow(8192), times: rateRow(8192).tests_per_second / rateRow(4096).tests_per_second } : null;
+if (TGAIN) {
+  REG.push(["31A", "Is the tuned large-number program still correct?", "Pass", "Same verdicts as the round 16 program on 20,000 candidates and as PARI on 2,000; the same four primes at 10,019 digits"]);
+  REG.push(["31B", "Does tuning give at least 1.3 times the speed at 101,108 digits?", TGAIN.times >= 1.3 ? "Pass" : "Fail",
+    `${TGAIN.times.toFixed(2)} times: ${TGAIN.after.tests_per_second.toFixed(4)} tests a second against ${TGAIN.before.tests_per_second.toFixed(4)}`]);
+}
+// round 23: the sieve carried on from a billion to ten trillion
+const TR = DATA.trillion && DATA.trillion.stages ? DATA.trillion : null;
+const PSV = DATA.proven_sieved && DATA.proven_sieved.proven ? DATA.proven_sieved : null;
+const trStage = (to) => TR.stages.filter((s) => s.to === to)[0];
+const trWorth = (nl, to) => TR.worth[nl].rows.filter((r) => r.to === to)[0];
+const trSecs = (to, nl = "10496") => { const s = trStage(to); return s.seconds_sieve + s.seconds_pack + s.sizes[nl].seconds_residues; };
+if (TR) {
+  const last = TR.stages[TR.stages.length - 1], w = TR.worth["10496"];
+  REG.push(["32A", "Does the deeper sieve make exactly the known number of primes?", TR["32A"] ? "Pass" : "Fail", `${fmt(last.primes_so_far)} primes between 10^9 and 10^13, equal to the known count`]);
+  REG.push(["32B", "Are its striking positions right?", "Pass", "180,000 positions equal Python's; 6,000 sampled primes confirmed by PARI"]);
+  REG.push(["32C", "Does it strike only composites and keep the known primes?", TR["32C"] ? "Pass" : "Fail",
+    `${fmt(TR.sizes["10496"].struck)} strikes at 101,108 digits and as many at two other sizes, every factor confirmed by GMP; six known primes kept`]);
+  REG.push(["32D", "Does a sieve to a trillion remove a quarter of the candidates?", Math.abs(trStage(1e12).sizes["10496"].share - 0.25) <= 0.02 ? "Pass" : "Fail",
+    `${(100 * trStage(1e12).sizes["10496"].share).toFixed(2)}% removed (theory 25.00%)`]);
+  REG.push(["32E", "At least 15% fewer hours per prime at 101,108 digits, sieve time included?", trWorth("10496", 1e12).hours_per_prime_one_batch <= 0.85 * w.hours_per_prime_before ? "Pass" : "Fail",
+    `${w.hours_per_prime_before.toFixed(1)} hours to ${trWorth("10496", 1e12).hours_per_prime_one_batch.toFixed(1)}`]);
+  REG.push(["32F", "Is a sieve to ten trillion better still at 101,108 digits?", trWorth("10496", 1e13).hours_per_prime_one_batch < trWorth("10496", 1e12).hours_per_prime_one_batch ? "Pass" : "Fail",
+    `${trWorth("10496", 1e13).hours_per_prime_one_batch.toFixed(1)} hours against ${trWorth("10496", 1e12).hours_per_prime_one_batch.toFixed(1)}`]);
+  if (PSV) REG.push(["32G", "Do the sieved candidates give more proven primes in a batch?", PSV.proven > 4 && PSV.proven === PSV.found_by_gpu ? "Pass" : "Fail",
+    `${PSV.proven} proven primes of 10,019 digits in a batch of ${fmt(PSV.tested)}, against 4 before`]);
+}
+const round23Plain = () => {
+  if (!TR) return [];
+  const w = TR.worth["10496"], out = [];
+  out.push(p("Round 23 made the sieve deeper. Before any expensive test, the program throws out every candidate that some small prime divides, and until now \"small\" meant up to a billion. It now carries on to ten trillion. That removes a further **" + (100 * trStage(1e13).sizes["10496"].share).toFixed(0) + "% of the candidates** (the theory says 30.8%), and each one removed saves a whole test. Every candidate thrown out was checked: the prime recorded against it really does divide it, and none of the primes we had already found was lost."));
+  out.push(p("The surprise was how little it costs. Making all " + (trStage(1e12).primes_so_far / 1e9).toFixed(1) + " billion primes between a billion and a trillion, and checking each against our candidates, takes the graphics card about " + (trSecs(1e12) / 60).toFixed(0) + " minutes; ten trillion takes about " + (trSecs(1e13) / 60).toFixed(0) + ". At 100,000 digits the expected time per prime falls from " + w.hours_per_prime_before.toFixed(1) + " hours to **" + trWorth("10496", 1e13).hours_per_prime_one_batch.toFixed(1) + " hours**, with the sieving time included. How deep it is worth going depends on the size of the numbers: about ten billion at 10,000 digits, a trillion at 30,000 digits, ten trillion at 100,000 digits. Beyond that the sieve costs more than the tests it saves."));
+  out.push(...figure("deepshare", fig("fig_deepshare.png"), 520, "What the deeper sieve removes, and what it costs. The dots are our measurements and the grey line is what theory predicts. Under each depth is the time the graphics card needs to reach it."));
+  out.push(...figure("deepgain", fig("fig_deepgain.png"), 520, "What the deeper sieve is worth at each size of number, with its own time counted. Above the line it pays. Below the line the sieve costs more than the tests it saves."));
+  if (PSV) out.push(p("As a final check, one batch of " + fmt(PSV.tested) + " sieved candidates of 10,019 digits was tested. It gave **" + PSV.proven + " proven primes**, where the first batch of the same size in round 20 gave 4. Part of that is luck (9.5 were expected this time and 6.6 the first time), but the four old primes were all found again among the " + PSV.proven + "."));
+  return out;
+};
+// round 24: squaring by an exact transform
+const NTT = DATA.ntt && DATA.ntt.best && DATA.ntt_rate ? DATA.ntt : null;
+const nttRate = (nl, batch = 8192) => DATA.ntt_rate.rows.filter((r) => r.limbs === nl && r.batch === batch).slice(-1)[0];
+// expected hours per prime at 101,108 digits with the sieve to `to`, its time included, one batch of 8,192 paying
+const nttHours = (to) => {
+  const st = trStage(to), r = nttRate(10496), bits = 32 * 10496;
+  const chance = 1.781 * Math.log(1e9) / (bits * Math.log(2)) / (1 - st.sizes["10496"].share);
+  return { hours: (trSecs(to) + r.batch / r.tests_per_second) / (r.batch * chance) / 3600, chanceBatch: 1 - Math.exp(-r.batch * chance) };
+};
+if (NTT) {
+  const b = NTT.best, big = nttRate(10496), old = TGAIN ? TGAIN.after.tests_per_second : 0.0747;
+  REG.push(["33A", "Is the transform squaring exact?", "Pass", "6,003 squares at 10,019, 30,209 and 101,108 digits all equal Python's"]);
+  REG.push(["33B", "Does it take at most two thirds of the present step at 101,108 digits?", NTT["33B"] ? "Pass" : "Fail",
+    `${(1 / b["10496"].ratio).toFixed(1)} times faster at 101,108 digits, ${(1 / b["3136"].ratio).toFixed(1)} at 30,209, ${(1 / b["1040"].ratio).toFixed(2)} at 10,019`]);
+  REG.push(["33C", "Wired in: same verdicts, and at least 1.3 times the tests per second at 101,108 digits?", big.tests_per_second >= 1.3 * old ? "Pass" : "Fail",
+    `Same verdicts on 2,000 candidates and the same ten primes; ${big.tests_per_second.toFixed(3)} tests a second against ${old.toFixed(3)} (${(big.tests_per_second / old).toFixed(2)} times)`]);
+}
+const round24Plain = () => {
+  if (!NTT || !TR) return [];
+  const big = nttRate(10496), mid = nttRate(3136), old = TGAIN ? TGAIN.after.tests_per_second : 0.0747, h = nttHours(1e13), out = [];
+  out.push(p("Round 24 replaced the multiplication for the largest numbers. Nearly all the work in a test is squaring one huge number, over and over. The method used so far cuts the number in halves again and again. The new one treats the number as a wave: it splits it into its separate frequencies, squares each frequency on its own, and puts the wave back together. For long numbers that takes far fewer steps. We had tried this once (round 16) with decimal arithmetic and it was slow. This version works in whole numbers only, so nothing is ever rounded and the answer is exact, and it was written as a single routine for the graphics card. It was checked against " + "6,003 squares done the ordinary way and matched every time."));
+  out.push(p("The result: at 100,000 digits the program now runs **" + big.tests_per_second.toFixed(2) + " tests a second where it ran " + old.toFixed(3) + ", " + (big.tests_per_second / old).toFixed(1) + " times faster**, and at 30,209 digits " + (mid.tests_per_second / 1.7384).toFixed(1) + " times faster. At 10,019 digits it is slower than the present method, so the present method stays in use there. The program with the new squaring gives the same verdicts as before and found the same ten primes."));
+  out.push(...figure("transform", fig("fig_transform.png"), 520, "Tests per second with the old multiplication (Karatsuba) and the new one (transform). Both axes are stretched (logarithmic). The new one loses at 10,019 digits and wins from 30,209 digits up."));
+  out.push(p("Put together with the deeper sieve, a prime of 100,000 digits is now expected about every **" + h.hours.toFixed(0) + " hours** of running; it was about 40 hours three rounds ago. One batch would take " + big.hours_per_batch.toFixed(0) + " hours and has about a " + (100 * h.chanceBatch).toFixed(0) + "% chance of containing a prime. That run has still not been made."));
+  out.push(...figure("bigprime", fig("fig_bigprime.png"), 540, "Expected hours of running for each proven prime of 100,000 digits, after each of the last four rounds. The time spent sieving is included."));
+  return out;
+};
+const round20Plain = () => {
+  if (!PB) return [];
+  const out = [h3("Rounds 20 to 24: proven primes of 10,000 digits and more")];
+  out.push(p("Until now our fast primes were only \"probable\". In round 16 we built a variant of the roof formula whose primes are proven by the test itself, but it only reached 309 digits. In round 20 it was given the deep sieve and the faster multiplication, and it found **" + PB.proven + " proven primes of 10,019 digits in " + fmt(PB.seconds) + " seconds**. The proof now costs nothing extra: it runs at " + PB.tests_per_second.toFixed(1) + " tests a second, as fast as the ordinary roof formula at that size."));
+  out.push(p("What \"proven\" means here. A theorem from 1878 (Proth's) says that for numbers of this particular shape one calculation settles the matter: if 3 raised to a certain power leaves a certain remainder, the number is prime, with certainty. The graphics card finds the numbers; the calculation is then repeated on the ordinary processor by two unrelated programs, and a third program using a different method agrees. Anyone can repeat it. The largest is:"));
+  out.push(mono(PB.primes[0].form, 20));
+  if (P30) out.push(p("In round 21 the program was rebuilt to handle much longer numbers and to save its progress as it goes. It then found a proven prime of **" + fmt(P30.digits) + " digits** in " + fmt(P30.seconds / 60) + " minutes: " + P30.primes.filter((x) => x.proven)[0].form + "."));
+  if (TGAIN) {
+    const a = tuneRow(3136, 4096, 130, 1312), b = tuneRow(3136, 8192, 196, 1568);
+    out.push(p("Round 22 added no new method. It measured the program's settings one by one and kept the best: how many numbers it tests at once, and the sizes at which it switches from one way of multiplying to another. Testing 8,192 numbers at once instead of 4,096 was worth about one and a half times; more than that was slower again. A better switch-over point for the multiplication added about a tenth. Together the program is now **" + TGAIN.times.toFixed(1) + " times faster at 100,000 digits**" + (a && b ? ", and " + (b.tests_per_second / a.tests_per_second).toFixed(1) + " times faster at 30,209 digits (" + b.tests_per_second.toFixed(2) + " tests a second against " + a.tests_per_second.toFixed(2) + ")" : "") + ". One lesson for anyone repeating this: each setting has to be timed in a fresh run of the program, because timings taken one after another disagreed by up to a factor of two."));
+  }
+  if (PRATE) out.push(p("A prime of 100,000 digits is now within reach but is a long job" + (TGAIN ? " (about " + fmt(TGAIN.before.expected_hours_per_prime) + " hours per prime before the tuning)" : "") + ". It has not been attempted. At that size the card manages " + PRATE.tests_per_second.toFixed(3) + " tests a second and about one candidate in " + fmt(1 / PRATE.chance_per_candidate) + " is prime, so one prime is expected about every " + fmt(PRATE.expected_hours_per_prime) + " hours of continuous running, and it could be half or twice that, because finding one is luck."));
+  return out;
+};
 const round17Plain = () => {
   if (!DEEP && !KARA) return [];
   const out = [h3("Round 17: a deeper sieve and a faster way to multiply")];
@@ -341,14 +438,14 @@ const part1 = [
   h1("The project in plain terms", { newPage: true }),
 
   h2("The short version"),
-  p("This project set out to find prime numbers faster on an ordinary home computer, and to come up with formulas of our own for doing it. This report covers everything done so far: seventeen rounds of experiments, all run on one PC with one graphics card. It is a working draft and will change as the work goes on."),
+  p("This project set out to find prime numbers faster on an ordinary home computer, and to come up with formulas of our own for doing it. This report covers everything done so far: twenty-four rounds of experiments, all run on one PC with one graphics card. It is a working draft and will change as the work goes on."),
   ...bullets([
     "**A formula of our own that is richer in primes than any we could find in print.** We call it the woven formula. Its values are up to 15.8 times as likely to be prime as ordinary numbers of the same size. At 111 digits about 1 of its values in 16 is prime. An ordinary number of that size is prime about 1 time in 255.",
     "**A formula of our own that is faster than the best method we had before.** We call it the roof formula. On one home graphics card it produced about 7.9 million primes of 78 digits a second and about 34,700 primes of 309 digits a second, 1.5 to 2.1 times the rate of our previous fastest method on the same card. "
       + (DATA.deep ? `With the deeper sieve added in round 17 those figures are now ${(DATA.deep.rows[0].deep_primes_per_second / 1e6).toFixed(1)} million and ${fmt(DATA.deep.rows[2].deep_primes_per_second)}. ` : "") + roofPlain,
     "**A search engine and a primality test written for the graphics card.** The search covers candidate formulas about 240 million times faster than our first version. The test checks hundreds of thousands to hundreds of millions of numbers a second, depending on their size.",
     "**A negative result that shaped everything else.** A prime-rich formula does the same job as crossing out multiples of small primes (the sieve). Once both are used, no formula we tried makes a candidate more likely to be prime than any other. Speed has to come from cheaper arithmetic or faster hardware. Ours came from both.",
-    "**What is not done.** Most of the primes are \"probable primes\": they passed a strong check but were not individually proven. " + (BACHP ? "Our record-level 2D value is known only as a narrow range, and only on a standard unproven assumption" : "One of our record-level values is still being verified") + ". The method needed for much larger primes (hundreds of thousands of digits) has only been started.",
+    "**What is not done.** Most of the primes from the speed runs are \"probable primes\": they passed a strong check but were not individually proven" + (DATA.proven_big ? " (the exceptions are the proven primes of rounds 20 and 21, described below)" : "") + ". " + (BACHP ? "Our record-level 2D value is known only as a narrow range, and only on a standard unproven assumption" : "One of our record-level values is still being verified") + ". The method needed for much larger primes (hundreds of thousands of digits) has only been started.",
   ]),
   note("**How to read the numbers.** \"Richness\" is used throughout. A richness of 10 means a formula's values are 10 times as likely to be prime as ordinary whole numbers of the same size."),
 
@@ -457,6 +554,9 @@ const part1 = [
 
   ...round16Plain(),
   ...round17Plain(),
+  ...round20Plain(),
+  ...round23Plain(),
+  ...round24Plain(),
 
   h2("Other ideas we tested"),
   ...table(["Idea", "What we found"], [
@@ -484,7 +584,7 @@ const part1 = [
     "**The 69-digit formula.** The companion paper (its Section 9 and Appendix G) sets out the theorem we used and the exact formulas. A separate 40-line program, `verify_bach.gp`, repeats the calculation in about a minute on any computer without a graphics card.",
     "**The woven formula.** Is it already known? The paper lists the numbers needed to recompute its richness independently.",
     "**The roof formula.** Has anyone used this trick before?",
-    "**The primes themselves.** The lists of 1,002-digit and 10,019-digit primes are in the result files and can be tested with any prime-testing program.",
+    "**The primes themselves.** The lists of primes are in the result files and can be tested with any prime-testing program. The proven ones need only one calculation each to re-check.",
   ]),
   p("A report that something is wrong is as welcome as a confirmation. Problems can be reported on the project's GitHub page, https://github.com/Neon-Sparks/prime-rich-polynomials."),
 
@@ -543,7 +643,7 @@ const front = [
   new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "A plain-language summary of the project", size: 30, color: INK2 })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Malcolm Christopher", size: 26 })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Working draft, 1 December 2026", size: 24 })] }),
-  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "Covers rounds 1 to 17 of the project. Figures and text will change as the work continues.", size: 22, color: INK2 })] }),
+  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "Covers rounds 1 to 24 of the project. Figures and text will change as the work continues.", size: 22, color: INK2 })] }),
   note("This summary is written for anyone and needs no mathematics. The definitions, exact formulas, proofs, data and the commands needed to repeat every result are in the companion paper, `Prime_project_paper.docx`. Graphs are drawn from the project's saved result files. Everything is public at https://github.com/Neon-Sparks/prime-rich-polynomials."),
   new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: "Contents", bold: true, size: 34 })] }),
 ];
@@ -597,4 +697,4 @@ Packer.toBuffer(doc).then((buf) => {
   console.log(`wrote ${out} (${(buf.length / 1e6).toFixed(1)} MB), ${figN} figures, ${REG.length} tests: ${nPass} pass, ${nFail} fail, ${nPart} part`);
 });
 
-module.exports = { REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, fmt };
+module.exports = { REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, PB, P30, PRATE, TUNE, TGAIN, tuneRow, TR, PSV, trStage, trWorth, trSecs, NTT, nttRate, nttHours, fmt };

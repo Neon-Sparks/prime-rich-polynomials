@@ -8,7 +8,7 @@ const {
   BorderStyle, AlignmentType, ImageRun, LevelFormat, Footer, PageNumber, VerticalAlign,
   Math: OMath, MathRun, MathFraction, MathSuperScript, MathSubScript, MathSubSuperScript, MathRadical,
 } = require("docx");
-const { REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, fmt } = require("./build_report.js");
+const { REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, PB, P30, PRATE, TUNE, TGAIN, tuneRow, TR, PSV, trStage, trWorth, trSecs, NTT, nttRate, nttHours, fmt } = require("./build_report.js");
 const RACE = DATA.race && "27B" in DATA.race ? DATA.race : null;
 const REPEAT = DATA.repeat || null;
 const BACH = DATA.bach && "28B" in DATA.bach ? DATA.bach : null;
@@ -78,8 +78,9 @@ const code = (lines) => lines.map((t, i) => new Paragraph({
 const EORDER = ["bh", "c", "cd", "cert", "woven", "wovenL", "roof", "proth"];
 const TORDER = ["glance", "engine", "quad", "cert", ...(BACH ? ["bach"] : []), "jw", "woven", "lit", "sieve", "sievespeed",
   "factory", "roof", "sqr", "big", "fft", ...(DEEP ? ["deep"] : []), ...(KARA ? ["kara"] : []), ...(RACE ? ["race"] : []), ...(REPEAT ? ["repeat"] : []),
-  "families", "ladder", "sweeps", "poly", "tuples", "mirror", "proth"];
-const FORDER = ["size", "sievedemo", "sieve", ...(DEEP ? ["sievegain"] : []), "speed", "progress", "ladder"];
+  "families", "ladder", "sweeps", "poly", "tuples", "mirror", "proth", ...(TUNE && TGAIN ? ["tune"] : []), ...(TR ? ["trillion"] : []), ...(NTT && TR ? ["ntt"] : [])];
+const FORDER = ["size", "sievedemo", "sieve", ...(DEEP ? ["sievegain"] : []), "speed", "progress", "ladder",
+  ...(TR ? ["deepshare", "deepgain"] : []), ...(NTT && TR ? ["transform", "bigprime"] : [])];
 const num = (order, what) => (key) => { const i = order.indexOf(key); if (i < 0) throw new Error(`no ${what} ${key}`); return i + 1; };
 const en = num(EORDER, "equation"), tn = num(TORDER, "table"), fn = num(FORDER, "figure");
 let eqN = 0, tabN = 0, figN = 0;
@@ -221,7 +222,7 @@ const body = [
       + (DEEP ? `With a sieve to 10^{9}, our GPU implementation produces ${(DEEP.rows[0].deep_primes_per_second / 1e6).toFixed(1)} × 10^{6} probable primes per second at 78 digits, ${(DEEP.rows[2].deep_primes_per_second / 1e4).toFixed(1)} × 10^{4} at 309 digits and about ${fmt(DEEP.rows[3].deep_primes_per_second)} at 1,002 digits. `
         : "Our GPU implementation produces 7.9 × 10^{6} probable primes per second at 78 digits and 3.5 × 10^{4} at 309 digits. ")
       + (RACE ? `On the same candidates the GPU test is ${Math.round(RACE.rows[1].ratio)} times faster at 309 digits than GMP on twelve processor threads, and ${Math.round(RACE.rows[3].ratio)} times at 5,010 digits. ` : "")
-      + (PV ? `A variant covered by Proth's theorem yields proven primes at ${pvRange} of that rate. ` : "")
+      + (PV ? `A variant covered by Proth's theorem yields proven primes at ${pvRange} of that rate` + (PB ? `, and proven primes of ${P30 ? fmt(P30.digits) + " and " : ""}10,019 digits` : "") + ". " : "")
       + "Every experiment had its pass criterion fixed in advance; failed tests are reported.", { size: 20 })],
   }),
   new Paragraph({
@@ -390,7 +391,7 @@ const body = [
   rem("Remark 5.6 (counting prime values)", "By (" + en("bh") + ") the number of prime values with n ≤ x is asymptotically (C(F)/deg F) x/log x. For the 57-digit example this ratio is 13.96/8 = 1.75, against 11.31/2 = 5.66 for the record quadratic. Richness is the appropriate measure for one question only: the chance that a single value is prime, relative to a random integer of its size."),
   rem("Remark 5.7", "The constant A_{1} = 247757 was not found by our search: Q(√−991027) has class number 63 and appears in the table of fields with a large least split prime in " + cite("fiori") + "."),
   sub("5.5. Comparison with the literature"),
-  p("Two independent searches of the literature (about 25 queries, with the papers that could be obtained read in full or in part) found no use of composita of quadratic fields to produce polynomials with large Bateman–Horn constants. The closest work found is listed in Table " + tn("lit") + ". Question-and-answer sites and several monographs were not searched, so the construction may well be known."),
+  p("Two independent searches of the literature (about 25 queries, with the papers that could be obtained read in full or in part) found no use of composita of quadratic fields to produce polynomials with large Bateman–Horn constants. The closest work found is listed in Table " + tn("lit") + ". A partial search of MathOverflow (questions tagged prime-numbers together with polynomials, algebraic-number-theory or computational-number-theory, filtered by title, with six threads read) found no larger constants and no description of this construction; the largest values mentioned there are a cubic of richness about 6.9 and unspecified quadratics “higher than 9”. Several monographs and math.stackexchange were not searched, so the construction may well be known."),
   ...tbl("lit", "Largest richness C(F) found in print for each degree, and ours.", ["Degree", "Largest published value found", "This report"], [
     ["2", "11.31 " + cite("jw") + ", certified", "" + (BACH ? `${(2 * b69.C_low).toFixed(2)} to ${(2 * b69.C_high).toFixed(2)} at 69 digits (ERH interval)` : "11.68 at 69 digits, not certified") + "; 10.88 certified"],
     ["3", "7.12 " + cite("oeis"), "11.85 (Shanks family), numerical"],
@@ -527,7 +528,7 @@ const body = [
     "The woven construction has not been reviewed by a specialist, and its novelty has been checked only by limited searches. For the roof formula a brief search (about ten queries) found every ingredient well documented, namely primes 2^{q} − c with small c in cryptography " + cite("solinas") + " and batch probable-prime testing on GPUs, but no use of a polynomial offset chosen to avoid small primes and no use of the fold reduction in GPU batch testing. That search was shallow.",
     "The deep sieve stops at 10^{9} because primes are held as 32-bit numbers. The other programs (n² + n + A, the woven polynomials, the Proth variant) still use the old sieve.",
     "The Proth-type variant is slower than the roof formula in its first implementation and has not been tuned.",
-    "The largest outputs (10,019 digits) are probable primes only.",
+    (PB ? "The proven primes of 10,019 digits" + (P30 ? " and " + fmt(P30.digits) + " digits" : "") + " are of the special Proth shape of Appendix F.3. The largest outputs of the roof formula itself are probable primes only." : "The largest outputs (10,019 digits) are probable primes only."),
     "The runtime compiler fails on one kernel source at exactly 11 limbs; the program uses 12 limbs there, at some cost near 100 digits.",
     "Open: how large can the least completely split prime of a multiquadratic field of degree 2^{k} be made, as a function of its discriminant, by a covering search of this kind, and how does the result compare with the bounds of " + cite("fiori") + "?",
     "Open: a source of candidates that is both rich before sieving and cheap to test. By Section 6 this would not raise the yield per test; it would only shorten the sieve.",
@@ -540,7 +541,7 @@ const body = [
     "**Is a larger constant known?** We compared with " + cite("jw") + " and found nothing later, but our searches were limited. A reference to any polynomial n² + n + A with a larger established C(D) would settle the matter.",
     "**Woven polynomials (Section 5).** Is the construction already known as a source of large Bateman–Horn constants? The values can be rechecked from Appendix B, which lists the discriminant, class number and regulator of every quadratic subfield; formula (" + en("wovenL") + ") needs in addition only the root counts of F modulo primes below 10^{6}.",
     "**The roof formula (Section 7.2).** Has a polynomial offset below a power of two, chosen to avoid small prime factors, been used before to produce primes?",
-    "**The primes.** The fifty 1,002-digit numbers of Section 7.2 were proved prime with PARI, but no certificates were kept. The 10,019-digit numbers of Appendix A are probable primes only. Both lists are in the result files and can be tested with any primality software; a proof for one of the 10,019-digit numbers would be welcome.",
+    "**The primes.** The fifty 1,002-digit numbers of Section 7.2 were proved prime with PARI, but no certificates were kept. The 10,019-digit numbers 2^{33280} − c of Appendix A are probable primes only; a proof for one of them would be welcome. The numbers of Appendix F.3 are proven by Proth's theorem, and each proof can be repeated with one modular exponentiation. All lists are in the result files.",
   ]),
   p("A negative report is as useful as a positive one. If any of the points above turns out to be wrong, the corresponding claim will be withdrawn in the next version of this report."),
 
@@ -616,6 +617,10 @@ const body = [
     ["Appendix F.2, walk", "python primewalk.py", "primewalk_summary.json"],
     ["Table " + tn("tuples"), "python tuples.py selftest ; python tuples.py race ; python tuples.py estimate K DIGITS", "tuples_race.json"],
     ["Table " + tn("mirror"), "python gpu_mirror.py selftest ; python gpu_mirror.py bench", "gpu_mirror.json"],
+    ...(PB ? [["Appendix F.3, large sizes", "python gpu_proven_big.py selftest ; python gpu_proven_big.py hunt 1040 ; python gpu_proven_big.py hunt 3136 1 120 4096 ; python gpu_proven_big.py rate 10496 8192 120", "gpu_proven_big1040.json, gpu_proven_big3136.json, gpu_proven_big_rate.json"]] : []),
+    ...(TUNE && TGAIN ? [["Table " + tn("tune"), "python tune_proven.py one NL BATCH KBASE LOCALN TPB SECONDS", "tune_proven.json"]] : []),
+    ...(TR ? [["Table " + tn("trillion"), "python gpu_trillion.py selftest ; python gpu_trillion.py run 1e13 ; python gpu_trillion.py hunt 1040", "gpu_trillion_1e13.json, gpu_proven_big1040_sieved.json"]] : []),
+    ...(NTT && TR ? [["Table " + tn("ntt"), "python gpu_ntt.py selftest ; python gpu_ntt.py bench ; python gpu_proven_ntt.py selftest ; python gpu_proven_ntt.py rate 10496 8192 90", "gpu_ntt.json, gpu_proven_ntt_rate.json"]] : []),
     ["Figures and this document", "cd report ; python make_figures.py ; node build_paper.js", "report/"],
   ], [1.3, 2.3, 1.2], { size: 16, mono: [1] }),
 
@@ -631,6 +636,8 @@ const body = [
     ["gpu_under.py, gpu_proven.py, gpu_big.py, check_big.py", "Sections 7.2 to 7.3"],
     ["gpu_deep.py, gpu_kara.py", "Section 7.4"],
     ["cpu_race.py", "Section 7.5"],
+    ["gpu_proven_big.py, tune_proven.py, gpu_trillion.py", "Appendix F.3, large sizes and the sieve to 10^{13}"],
+    ["gpu_ntt.py, gpu_proven_ntt.py", "Appendix F.3, transform squaring"],
     ["riesel_plane.py, primewalk.py, tuples.py, gpu_mirror.py", "Appendix F.2"],
     ["results/", "One JSON file per run"],
     ["research/", "Notes from the literature searches"],
@@ -696,6 +703,56 @@ const body = [
       PV.map((x) => [String(x.digits), fmt(x.proven_primes_per_second), fmt(x.roof_primes_per_second), x.ratio.toFixed(2),
         `${(x.proven_tests_per_second / 1e6).toFixed(2)} × 10^{6} and ${(x.roof_tests_per_second / 1e6).toFixed(2)} × 10^{6}`]), [0.6, 1.3, 1.5, 0.6, 1.8]),
     p("The criterion fixed in advance was a ratio of at least 0.8 at every size; it failed. Part of the gap is implementation: at the two smaller sizes the roof formula uses a product-then-fold squaring that this variant lacks, and at 184 digits the variant ran more tests per second but its tuning run chose a shallower sieve. No further tuning was done. The rate is comparable to that of the Lucas–Lehmer–Riesel program of Appendix F.2."),
+  ...(PB ? [
+      p("__Large sizes.__ The program was later given the slicing of Section 7.3 and the sieve and Karatsuba squaring of Section 7.4 (`gpu_proven_big.py`). For this modulus the half of the square above 2^{b} is folded back in three passes, each of the form acc ← acc + (h·n)·2^{a} − h. At 10,019 digits (b = 33280, a = 16640) it ran " + PB.tests_per_second.toFixed(1) + " tests per second on a batch of " + fmt(PB.tested) + " candidates sieved to 10^{9}, as fast as the roof formula at that size (Table " + tn("kara") + "), and found " + PB.proven + " primes in " + fmt(PB.seconds) + " seconds: N = 2^{33280} − n·2^{16640} + 1 for n = " + PB.primes.map((x) => x.n).join(", ") + "."),
+      p("These are proven primes, and the proof does not depend on the GPU program. For each N we checked that N = k·2^{a} + 1 with 0 < k < 2^{a}, and recomputed 3^{(N−1)/2} ≡ −1 (mod N) on the CPU with GMP and again with PARI; by Proposition F.3 that is a proof. As a further check, PARI's general routine `isprime`, which uses a different criterion, also reports each of them prime."),
+      ...(P30 ? [p("With all working storage moved from per-thread memory to ordinary GPU memory (private memory is kept only for pieces of at most 1,312 limbs) and with checkpoints, the same program found a proven prime of " + fmt(P30.digits) + " digits, " + P30.primes.filter((x) => x.proven)[0].form.replace(/\^(\d+)/g, "^{$1}") + ", after " + fmt(P30.tested) + " tests in " + fmt(P30.seconds / 60) + " minutes (" + P30.tests_per_second.toFixed(2) + " tests per second)" + (P30.proven > 1 ? "; the same batch contained a second, with n = " + P30.primes.filter((x) => x.proven)[1].n : "") + ". " + (P30.proven > 1 ? "Both were" : "It was") + " confirmed in the same way with GMP and PARI" + (P30.proven_by_pari_isprime === P30.proven ? ", and by PARI's `isprime`" : "") + ".")] : []),
+      ...(TUNE && TGAIN ? (() => {
+        const order = [[3136, 4096, 130, 1312], [3136, 4096, 196, 1568], [3136, 8192, 196, 1568], [3136, 16384, 196, 1568],
+          [10496, 2048, 164, 1312], [10496, 4096, 130, 1312], [10496, 4096, 164, 1312], [10496, 4096, 328, 1312], [10496, 8192, 164, 1312], [10496, 12288, 164, 1312], [10496, 16384, 164, 1312]];
+        const piece = (nl, t) => { let x = nl; while (x > t && x % 2 === 0) x /= 2; return x; };
+        const rows = order.map((o) => [o, tuneRow(...o)]).filter((x) => x[1]);
+        const k1 = tuneRow(10496, 4096, 130, 1312), k2 = tuneRow(10496, 4096, 164, 1312), b2 = tuneRow(10496, 8192, 164, 1312);
+        return [
+          p("__Tuning.__ Four parameters of this program were then measured: the number of candidates tested at once, the size at which the Karatsuba recursion stops, the largest piece squared in per-thread memory, and the number of threads per block. Each setting was timed for 90 seconds in a process of its own; timings taken one after another in a single process disagreed by up to a factor of two at 101,108 digits, a setting that needs much per-thread memory slowing those measured after it. Table " + tn("tune") + " gives the rates." + (k1 && k2 && b2 ? " The batch size matters most: at 101,108 digits 8,192 candidates run " + (b2.tests_per_second / k2.tests_per_second).toFixed(2) + " times as many tests per second as 4,096, and 12,288 or 16,384 fewer again. Stopping the recursion at 164 limbs instead of 82 gave a further factor of " + (k2.tests_per_second / k1.tests_per_second).toFixed(2) + ". Threads per block made no measurable difference between 64 and 128, and 256 was slower." : "") + " With the settings adopted (8,192 candidates from 2,000 limbs up, recursion to at most 200 limbs, per-thread memory for at most 1,600 limbs) the rate at 101,108 digits rose from " + TGAIN.before.tests_per_second.toFixed(4) + " to " + TGAIN.after.tests_per_second.toFixed(4) + " tests per second, a factor of " + TGAIN.times.toFixed(2) + "; the program still agrees with PARI on 2,000 candidates and finds the same four primes at 10,019 digits."),
+          ...tbl("tune", "Tuning of `gpu_proven_big.py`, 128 threads per block. The two piece sizes are those actually reached by halving the number of limbs.", ["Digits", "Candidates at once", "Recursion stops at (limbs)", "Per-thread memory up to (limbs)", "Tests per second", "Expected hours per prime"],
+            rows.map(([o, r]) => [fmt(Math.floor(o[0] * 32 * Math.log10(2)) + 1), fmt(o[1]), String(piece(o[0], o[2])), fmt(piece(o[0], o[3])), r.tests_per_second.toFixed(4), r.expected_hours_per_prime.toFixed(1)]), [0.8, 1.0, 1.1, 1.2, 0.9, 1.0]),
+        ];
+      })() : []),
+      ...(PRATE ? [p("At " + fmt(PRATE.digits) + " digits the measured rate is " + PRATE.tests_per_second.toFixed(3) + " tests per second (" + fmt(PRATE.batch) + " candidates at once), which with one prime in about " + fmt(1 / PRATE.chance_per_candidate) + " candidates gives an expected " + fmt(PRATE.expected_hours_per_prime) + " hours per prime" + (TR ? " (less with the deeper sieve described next)" : "") + ". No such run has been made.")] : []),
+      ...(TR ? (() => {
+        const w = TR.worth["10496"], last = TR.stages[TR.stages.length - 1];
+        const gain = (nl, to) => trWorth(nl, to).gain_one_batch.toFixed(2);
+        return [
+          p("__Sieving to 10^{13}.__ The sieve of Section 7.4 stops at 10^{9} because its primes are stored. A second program (`gpu_trillion.py`) continues from there without storing them. The odd numbers of each interval of length 2^{27} are sieved on the GPU by the primes below √y and the survivors compacted; for each prime p so obtained, the residue m ≡ (2^{b−a} + 2^{−a})/3 (mod p) at which p divides N(m) is computed in Montgomery form with 64-bit words, at a cost of about 2 log_{2} a modular squarings, since multiplication and division by 2 are additions. A candidate at that residue is struck out and p is recorded against it."),
+          p("Three checks were fixed in advance. The numbers of primes produced in (10^{9}, 10^{k}] equal π(10^{k}) − π(10^{9}) for k = 10, 11, 12, 13 (" + fmt(last.primes_so_far) + " for k = 13). For 60,000 survivors of the sieve to 10^{9} at each of 10,019, 30,209 and 101,108 digits, every strike (" + fmt(TR.sizes["1040"].struck) + ", " + fmt(TR.sizes["3136"].struck) + " and " + fmt(TR.sizes["10496"].struck) + " of them) was confirmed by reducing N modulo the recorded prime with GMP. The six primes found earlier survive. Table " + tn("trillion") + " gives the share of candidates removed, which follows the prediction 1 − ln 10^{9}/ln y of Mertens' theorem (Figure " + fn("deepshare") + "), and the cost. Almost all of the time is spent sieving for the primes: the residues for all " + (last.primes_so_far / 1e11).toFixed(2) + " × 10^{11} primes take " + fmt(last.sizes["10496"].seconds_residues) + " seconds."),
+          ...tbl("trillion", "Sieving the candidates of `gpu_proven_big.py` beyond 10^{9}. Seconds are for one number size. The last three columns give the expected time per prime relative to the sieve to 10^{9}, counting the time of the deeper sieve and charging all of it to one batch (4,096 candidates at 10,019 digits, 8,192 at the other sizes); values below 1 mean the sieve costs more than it saves.",
+            ["Sieved to y", "Primes used", "Seconds", "Removed at 101,108 digits", "1 − ln 10^{9}/ln y", "Gain at 10,019 digits", "Gain at 30,209", "Gain at 101,108"],
+            TR.stages.map((s) => ["10^{" + (String(s.to).length - 1) + "}", fmt(s.primes_so_far), fmt(trSecs(s.to)), (100 * s.sizes["10496"].share).toFixed(2) + "%", (100 * s.sizes["10496"].predicted_share).toFixed(2) + "%", gain("1040", s.to), gain("3136", s.to), gain("10496", s.to)]),
+            [0.6, 1.2, 0.6, 0.9, 0.9, 0.7, 0.7, 0.7]),
+          ...figure("deepshare", "fig_deepshare.png", 500, "Share of the candidates removed by sieving from 10^{9} to y: measured on " + fmt(3 * TR.candidates) + " candidates (the three sizes together), and the prediction 1 − ln 10^{9}/ln y. Below each depth is the time taken for one number size."),
+          p("With the sieve to 10^{13} the expected time per prime at 101,108 digits falls from " + w.hours_per_prime_before.toFixed(1) + " to " + trWorth("10496", 1e13).hours_per_prime_one_batch.toFixed(1) + " hours. The depth beyond which further sieving costs more than it saves is about 10^{10} at 10,019 digits, 10^{12} at 30,209 digits and 10^{13} at 101,108 digits on this GPU (Figure " + fn("deepgain") + "); it moves up if several batches share one sieve, whose cost does not depend on the number of candidates."
+            + (PSV ? " As an end-to-end check, a batch of " + fmt(PSV.tested) + " candidates of 10,019 digits from the list sieved to 10^{13} contained " + PSV.proven + " primes (9.5 expected), each confirmed with GMP and PARI as above: N = 2^{33280} − n·2^{16640} + 1 for n = " + PSV.primes.map((x) => x.n).join(", ") + ". The first four are those found before." : "")),
+          ...figure("deepgain", "fig_deepgain.png", 500, "The last three columns of Table " + tn("trillion") + ": expected primes per hour relative to the sieve to 10^{9}, with the time of the deeper sieve charged to one batch."),
+        ];
+      })() : []),
+      ...(NTT && TR ? (() => {
+        const b = NTT.best, big = nttRate(10496), mid = nttRate(3136), old = TGAIN ? TGAIN.after.tests_per_second : 0.0747, h = nttHours(1e13);
+        const small = nttRate(1040, 4096), oldSmall = DATA.proven_rate.rows.filter((r) => r.limbs === 1040).slice(-1)[0];
+        const shape = { 1040: [12, 17], 3136: [13, 25], 10496: [15, 21] }, dg = { 1040: "10,019", 3136: "30,209", 10496: "101,108" };
+        return [
+          p("__Transform squaring.__ The floating-point FFT of Section 7.3 was slower than schoolbook squaring. A second attempt (`gpu_ntt.py`) uses instead a number-theoretic transform modulo the prime p = 2^{64} − 2^{32} + 1, for which 2^{64} ≡ 2^{32} − 1 and 2^{96} ≡ −1, so that a product of two residues is reduced with shifts, additions and subtractions alone. The number is cut into digits of w bits, with w and the length 2^{L} chosen so that twice the number of digits is at most 2^{L} and every coefficient of the square is below 2^{62}; the square is then recovered exactly, with no rounding. The forward transform is decimation in frequency and the inverse decimation in time, so no reordering is needed; the pointwise squaring and the factor 2^{−L} are merged into the last forward pass. Each GPU thread carries out the whole squaring for one candidate, and to limit memory traffic it performs five stages at a time on 32 values held in registers (four stages at a time was about 20% slower, three about 50%)."),
+          p("On 2,001 inputs at each of three sizes, including the all-ones input, the squares agree with Python's exactly. Table " + tn("ntt") + " compares the time for one squaring of a whole batch with the whole step (squaring and reduction) of the Karatsuba program. Substituted for the Karatsuba squaring in `gpu_proven_big.py` and nothing else changed (`gpu_proven_ntt.py`), it gives the same verdicts on 2,000 candidates of 2,004 digits and the same ten primes among 4,096 candidates of 10,019 digits; the complete test then runs at " + big.tests_per_second.toFixed(4) + " tests per second at 101,108 digits against " + old.toFixed(4) + " (a factor of " + (big.tests_per_second / old).toFixed(2) + ") and at " + mid.tests_per_second.toFixed(2) + " against 1.74 at 30,209 digits, but at " + small.tests_per_second.toFixed(1) + " against " + oldSmall.tests_per_second.toFixed(1) + " at 10,019 digits, where Karatsuba is kept (Figure " + fn("transform") + "). The squaring now accounts for " + fmt(1e3 * b["10496"].seconds_per_squaring) + " of the " + fmt(1e3 * big.seconds_per_squaring_step) + " ms of a step at 101,108 digits; the reduction has not been tuned. Sixteen thousand candidates at once are no faster than eight thousand."),
+          ...tbl("ntt", "Squaring by a number-theoretic transform modulo 2^{64} − 2^{32} + 1 against the present step (Karatsuba squaring and reduction), per batch.",
+            ["Digits", "Transform length", "Digit size (bits)", "Candidates at once", "Transform squaring (ms)", "Present step (ms)", "Ratio"],
+            [1040, 3136, 10496].map((nl) => [dg[nl], "2^{" + shape[nl][0] + "}", String(shape[nl][1]), fmt(b[nl].batch), (1e3 * b[nl].seconds_per_squaring).toFixed(1), (1e3 * b[nl].present_seconds_per_step).toFixed(1), (1 / b[nl].ratio).toFixed(2)]),
+            [0.8, 0.9, 0.8, 0.9, 1.1, 0.9, 0.6]),
+          ...figure("transform", "fig_transform.png", 500, "Complete tests per second of the proven-roof program with Karatsuba squaring and with transform squaring (logarithmic axes). The two cross between 10,019 and 30,209 digits."),
+          p("With this squaring and the sieve to 10^{13}, the expected time per prime at 101,108 digits is about " + h.hours.toFixed(1) + " hours, the time of the sieve included (Figure " + fn("bigprime") + "); a batch of 8,192 takes " + big.hours_per_batch.toFixed(1) + " hours and contains a prime with probability about " + h.chanceBatch.toFixed(2) + ". No such run has been made."),
+          ...figure("bigprime", "fig_bigprime.png", 520, "Expected hours of running per proven prime of 101,108 digits after each change described in this section, the time of the sieve included."),
+        ];
+      })() : []),
+    ] : []),
   ] : [p("Not yet run.")]),
   sec("Appendix G. The bound used in Proposition 4.2"),
   p("As read from " + cite("trw") + ", pp. 104–105, and as implemented in `bach_bound.py` and `verify_bach.gp`. Any error of transcription is ours. Here log is the natural logarithm, C_{0} = 1.25506 and λ = 2(2^{3/2} − 1)/3."),

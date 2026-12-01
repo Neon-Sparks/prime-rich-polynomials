@@ -1,0 +1,33 @@
+{
+  "bits": 100352,
+  "a_bits": 50176,
+  "digits": 30209,
+  "tested": 4096,
+  "seconds": 3944.5208673000016,
+  "tests_per_second": 1.0384024163633554,
+  "found_by_gpu": 2,
+  "primes": [
+    {
+      "m": "42077",
+      "n": "126231",
+      "form": "2^100352 - 126231*2^50176 + 1",
+      "proth_shape_ok": true,
+      "gmp_confirms": true,
+      "pari_confirms": true,
+      "proven": true,
+      "pari_isprime": true
+    },
+    {
+      "m": "45182",
+      "n": "135546",
+      "form": "2^100352 - 135546*2^50176 + 1",
+      "proth_shape_ok": true,
+      "gmp_confirms": true,
+      "pari_confirms": true,
+      "proven": true,
+      "pari_isprime": true
+    }
+  ],
+  "proven": 2,
+  "proven_by_pari_isprime": 2
+}

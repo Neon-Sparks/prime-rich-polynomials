@@ -173,7 +173,23 @@ def tests():
          ("27A", 18, "Do GMP on the CPU and the GPU give the same verdicts?", "pass", "pass"),
          ("27B", 18, "Is the GPU 20 times faster than GMP on 12 threads at 309 digits?", "pass", "pass"),
          ("28A", 19, "Is the ERH bound implemented correctly?", "pass", "pass"),
-         ("28B", 19, "Is the 69-digit 2D formula above the published record under ERH?", "pass", "pass")]
+         ("28B", 19, "Is the 69-digit 2D formula above the published record under ERH?", "pass", "pass"),
+         ("29A", 20, "Is the large proven-roof program correct?", "pass", "pass"),
+         ("29B", 20, "A proven prime of 10,019 digits within 30 minutes?", "pass", "pass"),
+         ("30A", 21, "Is the rebuilt program (shared memory, checkpoints) correct?", "pass", "pass"),
+         ("30B", 21, "A proven prime of 30,209 digits within 60 minutes?", "pass", "fail"),
+         ("31A", 22, "Is the tuned large-number program still correct?", "pass", "pass"),
+         ("31B", 22, "Does tuning give 1.3 times the speed at 101,108 digits?", "pass", "pass"),
+         ("32A", 23, "Does the deeper sieve make exactly the known number of primes?", "pass", "pass"),
+         ("32B", 23, "Are its striking positions right?", "pass", "pass"),
+         ("32C", 23, "Does it strike only composites and keep the known primes?", "pass", "pass"),
+         ("32D", 23, "Does a sieve to a trillion remove a quarter of the candidates?", "pass", "pass"),
+         ("32E", 23, "15% fewer hours per prime at 101,108 digits, sieve time included?", "pass", "pass"),
+         ("32F", 23, "Is a sieve to ten trillion better still at 101,108 digits?", "pass", "pass"),
+         ("32G", 23, "Do the sieved candidates give more proven primes in a batch?", "pass", "pass"),
+         ("33A", 24, "Is the transform squaring exact?", "pass", "pass"),
+         ("33B", 24, "Does it take at most two thirds of the present step at 101,108 digits?", "unsure", "pass"),
+         ("33C", 24, "Wired in: same verdicts and 1.3 times the speed at 101,108 digits?", "unsure", "pass")]
     rows = [{"test": i, "round": r, "question": q, "predicted": p, "result": res,
              "prediction_right": "n/a" if p == "unsure" else "yes" if p == res else "no"}
             for i, r, q, p, res in t if res is not None]
