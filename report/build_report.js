@@ -1,0 +1,600 @@
+// Builds the plain-language summary as a Word file, and exports the shared data for build_paper.js.
+//   node build_report.js        (run "python make_figures.py" first; both from the report folder)
+// Text is written here; chart data comes from data.json and the pictures from figures/ and ../results/.
+const fs = require("fs");
+const path = require("path");
+const {
+  Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ShadingType,
+  BorderStyle, AlignmentType, ImageRun, LevelFormat, PageBreak, Footer, Header, PageNumber, PageOrientation,
+  Bookmark, InternalHyperlink,
+} = require("docx");
+
+const HERE = __dirname;
+const RES = path.join(HERE, "..", "results");
+const FIG = path.join(HERE, "figures");
+const DATA = JSON.parse(fs.readFileSync(path.join(HERE, "data.json"), "utf8"));
+const T = DATA.titanic || null;                       // roof formula at 1,002 digits, if that run has finished
+const CONTENT = 9026;                                 // A4 with 1-inch margins, in twentieths of a point
+const WIDE = 13958;                                   // the same page turned sideways
+const INK = "0B0B0B", INK2 = "52514E", RULE = "C3C2B7", SHADE = "F0EFEC", ACCENT = "2A78D6";
+const FONT = "Calibri", MONO = "Consolas";
+const fmt = (x, d = 0) => Number(x).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ---------- small helpers ----------
+const clean = (b) => { const { heading, ...rest } = b; return rest; };
+function runs(text, base = {}) {
+  const out = [];
+  const re = /(\*\*[^*]+\*\*|`[^`]+`|\^\{[^}]+\}|_\{[^}]+\})/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(new TextRun({ text: text.slice(last, m.index), ...clean(base) }));
+    const t = m[0];
+    if (t.startsWith("**")) out.push(...runs(t.slice(2, -2), { ...base, bold: true }));
+    else if (t.startsWith("`")) out.push(new TextRun({ text: t.slice(1, -1), ...clean(base), font: MONO, ...(base.size || !base.heading ? { size: (base.size || 22) - 2 } : {}) }));
+    else if (t.startsWith("^{")) out.push(new TextRun({ text: t.slice(2, -1), ...clean(base), superScript: true }));
+    else out.push(new TextRun({ text: t.slice(2, -1), ...clean(base), subScript: true }));
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(new TextRun({ text: text.slice(last), ...clean(base) }));
+  return out;
+}
+
+const toc = [];
+let anchorN = 0;
+function heading(level, text, opts = {}) {
+  const id = `sec_${++anchorN}`;
+  if (level <= 2) toc.push({ level, text: text.replace(/`/g, ""), id });
+  return new Paragraph({
+    heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][level - 1],
+    pageBreakBefore: !!opts.newPage,
+    children: [new Bookmark({ id, children: runs(text, { heading: true }) })],
+  });
+}
+const h1 = (t, o) => heading(1, t, o), h2 = (t, o) => heading(2, t, o), h3 = (t, o) => heading(3, t, o);
+const p = (text, o = {}) => new Paragraph({ children: runs(text, o.run || {}), spacing: { after: 140, line: 288 }, ...o.para });
+const bullets = (items) => items.map((t) => new Paragraph({
+  numbering: { reference: "bullets", level: 0 }, children: runs(t), spacing: { after: 80, line: 288 },
+}));
+let stepsInstance = 0;
+function steps(items) {
+  const instance = ++stepsInstance;
+  return items.map((t) => new Paragraph({
+    numbering: { reference: "steps", level: 0, instance }, children: runs(t), spacing: { after: 80, line: 288 },
+  }));
+}
+const note = (text) => new Paragraph({
+  children: runs(text), spacing: { before: 120, after: 200, line: 288 }, indent: { left: 200, right: 200 },
+  shading: { type: ShadingType.CLEAR, fill: "EEF4FB", color: "auto" },
+  border: { left: { style: BorderStyle.SINGLE, size: 18, color: ACCENT, space: 8 } },
+});
+const mono = (text, size = 17) => new Paragraph({
+  children: [new TextRun({ text, font: MONO, size })], spacing: { after: 100 }, indent: { left: 200 },
+});
+const code = (lines) => lines.map((t, i) => new Paragraph({
+  children: [new TextRun({ text: t, font: MONO, size: 17 })], indent: { left: 200 },
+  spacing: { after: i === lines.length - 1 ? 160 : 0 }, shading: { type: ShadingType.CLEAR, fill: "F7F7F5", color: "auto" },
+}));
+
+function table(head, rows, weights, opts = {}) {
+  const total = opts.total || CONTENT;
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const w = weights.map((x) => Math.floor((total * x) / sum));
+  w[w.length - 1] += total - w.reduce((a, b) => a + b, 0);
+  const size = opts.size || 18;
+  const line = { style: BorderStyle.SINGLE, size: 4, color: RULE };
+  const cell = (t, i, header) => new TableCell({
+    width: { size: w[i], type: WidthType.DXA },
+    shading: header ? { type: ShadingType.CLEAR, fill: SHADE, color: "auto" } : undefined,
+    margins: { top: 50, bottom: 50, left: 90, right: 90 },
+    children: [new Paragraph({
+      children: runs(String(t), { size, bold: header, font: opts.mono && opts.mono.includes(i) && !header ? MONO : undefined }),
+      spacing: { after: 0 },
+    })],
+  });
+  return [
+    new Table({
+      width: { size: total, type: WidthType.DXA }, columnWidths: w,
+      borders: { top: line, bottom: line, left: line, right: line, insideHorizontal: line, insideVertical: line },
+      rows: [
+        new TableRow({ tableHeader: true, cantSplit: true, children: head.map((t, i) => cell(t, i, true)) }),
+        ...rows.map((r) => new TableRow({ cantSplit: true, children: r.map((t, i) => cell(t, i, false)) })),
+      ],
+    }),
+    new Paragraph({ children: [], spacing: { after: 160 } }),
+  ];
+}
+
+// figures in the order they appear; fn("key") gives a figure's number for use in the text
+const ORDER = ["progress", "sievedemo", "ulam", "ladder", "gaps", "woven", "size", "published", "sieve", "speed", ...(DATA.deep ? ["sievegain"] : []), "walk"];
+const EXP = DATA.examples;
+const fn = (key) => { const i = ORDER.indexOf(key); if (i < 0) throw new Error("no figure " + key); return i + 1; };
+let figN = 0;
+function figure(key, file, widthPx, caption) {
+  if (fn(key) !== figN + 1) throw new Error(`figure ${key} is out of order`);
+  const data = fs.readFileSync(file);
+  const w = data.readUInt32BE(16), h = data.readUInt32BE(20);
+  figN += 1;
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 160, after: 60 },
+      children: [new ImageRun({
+        type: "png", data, transformation: { width: widthPx, height: Math.round((widthPx * h) / w) },
+        altText: { title: `Figure ${figN}`, description: caption.replace(/\*\*|`|\^\{|_\{|\}/g, ""), name: `figure${figN}` },
+      })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER, spacing: { after: 240 },
+      children: runs(`**Figure ${figN}.** ${caption}`, { size: 18, color: INK2 }),
+    }),
+  ];
+}
+const fig = (name) => path.join(FIG, name), res = (name) => path.join(RES, name);
+
+// ---------- the test register (drives the counts quoted in the text) ----------
+const REG = [
+  ["1A", "Do pattern-rich rows of k·2^{n} − 1 hold more primes?", "Pass", "Rank correlation 0.53; top tenth of rows has 7.5 times the primes of the bottom tenth"],
+  ["1B", "Does that give more primes per test?", "Fail", "16.0 against 16.2 primes per 1,000 tests"],
+  ["1C", "Does a row's first half predict its held-back half?", "Pass", "Rank correlation 0.38"],
+  ["2A", "Does the pattern score predict real primes (quadratics)?", "Pass", "Rank correlation 0.994"],
+  ["2B", "Do we beat Euler's n² + n + 41?", "Pass", "9.27 against 6.64"],
+  ["2C", "Is the CPU search a record?", "Fail", "C = 4.66 against 5.367 (paper scale)"],
+  ["3A", "Is the GPU search correct?", "Pass", "Matches brute force exactly; rediscovers the 1990 and 2003 formulas"],
+  ["3B", "Is it at least 1,000 times faster?", "Pass", "10^{17} values of A a second against 4 × 10^{8}"],
+  ["3C", "Does it beat C = 5.36708 below 3.26 × 10^{19}?", "Pass", "C = 5.44145; later certified 5.4415815. 5.36708 was not the highest published value"],
+  ["4A", "Is forced-prime mode correct?", "Pass", "Matches brute force and plain Python to 9 figures"],
+  ["4B", "C above 5.70 with A below 10^{70}?", "Pass", "C = 5.84198 (numerical; certification not finished)"],
+  ["5A", "Does the pattern score work for cubics?", "Pass", "Rank correlation 0.904"],
+  ["5B", "Does 3D beat 2D at the same search size?", "Pass", "9.90 against 8.30"],
+  ["6A", "Are the six families cyclic as claimed?", "Pass", "All-or-nothing roots at 99.5% of primes or more"],
+  ["6B", "Does richness rise 2D to 3D to 4D?", "Pass", "8.30, 9.90, 10.34"],
+  ["6C", "Does it keep rising to 5D and 6D?", "Fail", "5D 11.48, but the 6D Gras family 7.73 (cannot dodge 3)"],
+  ["7A", "Are the 3D to 5D GPU searches correct?", "Pass", "Zero mismatches in about 40,000 root-count comparisons"],
+  ["7B", "Do 3D or 4D beat the certified 2D value at 19 digits or fewer?", "Pass", "3D: 11.85"],
+  ["8A", "6D roots = quadratic roots × cubic roots, no exceptions?", "Fail", "9 exceptions in 1,515 cases (coinciding sums); the dodging rule held in all"],
+  ["8B", "Does the combined 6D shape beat 5D?", "Pass", "11.57 against 11.48"],
+  ["9A", "Is every formula at least 4 times faster than random numbers?", "Pass", "5.2 to 7.8 times"],
+  ["9B", "Is any formula method 20% faster than the standard sieve?", "Fail", "0.95 to 1.10 times: a tie"],
+  ["10A", "Is the prime walk different from chance?", "Pass", "Largest imbalance 1,012; coin flips 1,208 to 6,884"],
+  ["10B", "Can the walk predict the next turn?", "Fail", "49.996% right"],
+  ["11A", "Is the constellation pipeline correct?", "Pass", "131 of 131 sextuplets; 400 of 400 clusters proved"],
+  ["11B", "Is it 10 times a CPU sieve (CPU test)?", "Fail", "5 times"],
+  ["12A", "Is the GPU Fermat test correct?", "Pass", "20,000 of 20,000 at three sizes"],
+  ["12B", "Is the pipeline now 10 times a CPU sieve?", "Pass", "About 200 times: 2,112 sextuplets a second"],
+  ["13A", "Is the GPU prime factory correct at 100 and 300 digits?", "Pass", "20,000 of 20,000; 300 of 300 pass BPSW"],
+  ["13B", "Is it 10 times the one-core champion at every size?", "Pass", "1,400 to 2,970 times"],
+  ["14A", "Are 3D to 5D correct on the GPU?", "Pass", "20,000 of 20,000 each"],
+  ["14B", "Is 5D 100 times its CPU rate?", "Pass", "2,434 times"],
+  ["14C", "Does 5D beat 2D on the GPU at the same size?", "Fail", "0.87 of 2D"],
+  ["15A", "Does the woven score match measured richness within 5%?", "Pass", "Within 0.3%"],
+  ["15B", "Do two woven shapes beat 10.34?", "Pass", "11.34"],
+  ["15C", "Are three woven shapes the richest at their size?", "Pass", "12.48 at 30 to 36 digits"],
+  ["16A", "GPU woven search: score within 1% of measured?", "Pass", "Within 0.3%"],
+  ["16B", "Does the GPU search beat the CPU search?", "Pass", "12.28 and 13.93 against 11.34 and 12.48"],
+  ["17A", "Is the mirror (LLR) test correct?", "Pass", "517 of 517 primes, no composite passed"],
+  ["17B", "Is it faster than 2D at every size?", "Fail", "0.53, 1.02, 1.70, 0.99"],
+  ["18A", "Is the roof formula's test correct?", "Pass", "20,000 of 20,000 at three sizes"],
+  ["18B", "Is it at least 1.5 times 2D from 100 digits up?", "Fail", "2.13, 1.46, 1.52: missed at one size by 0.04"],
+  ["19A", "Does a harder search beat 13.96 with three shapes?", "Pass", "14.16"],
+  ["19B", "Does a GPU-chosen fourth shape beat that?", "Pass", "15.76"],
+  ["19C", "Score within 1% of measured richness?", "Pass", "Within 0.7%"],
+  ["20A", "Sieved to 100,000, is every formula within 10% of 20.5?", "Pass", "19.2 to 21.3"],
+  ["20B", "Does the sieve add least to the richest formula?", "Pass", "1.3 times for four shapes, 10 times for plain numbers"],
+  ["21A", "Does our class-number method reproduce 11.312 and 13.962?", "Pass", "11.3120 and 13.9620"],
+  ["21B", "Class-number values within 0.5% of the product scores?", "Pass", "14.1473 against 14.163; 15.7698 against 15.758. Afterwards, 12.2687 for the 27-digit formula"],
+];
+if (T) {
+  const a = T["22A"];
+  const okA = a.mismatches === 0 && (a.sieved_mismatches || 0) === 0 && a.proved === a.proof_attempts && a.proof_attempts >= 50;
+  const partial = a.mismatches === 0 && (a.sieved_mismatches || 0) === 0 && a.proved === a.proof_attempts;
+  REG.push(["22A", "Roof formula at 1,002 digits: verdicts equal Python's, and 50 sampled primes proved?",
+    okA ? "Pass" : partial ? "Part" : "Fail",
+    `${fmt(a.checked - a.mismatches)} of ${fmt(a.checked)} verdicts agree` + (a.sieved_checked ? ` (plus ${fmt(a.sieved_checked - a.sieved_mismatches)} of ${fmt(a.sieved_checked)} sieved)` : "")
+    + `; ${a.proved} of ${a.proof_attempts} proved by PARI, ${a.bpsw_passed} of 50 pass BPSW`]);
+  const c = T["22C"].find((r) => r.digits > 300 && r.digits < 320) || T["22C"][1];
+  const okC = c.ratio >= 1.15 && T["22C"].every((r) => r.mismatches === 0);
+  REG.push(["22C", "Does the squaring shortcut add 15% at 309 digits?", okC ? "Pass" : "Fail",
+    T["22C"].map((r) => `${r.digits} digits: ${r.ratio.toFixed(2)} times`).join("; ") + ". Slower at the size the test named, much faster at the largest sizes"]);
+}
+
+// ---------- round 16 (proven roof; larger sizes), written from the result files ----------
+const PV = DATA.proven ? DATA.proven.rows : null;
+const BIG = DATA.big && DATA.big.rows && DATA.big.rows.length === 3 && "23C" in DATA.big ? DATA.big : null;
+if (BIG) {
+  const r = BIG.rows;
+  REG.push(["23A", "Roof program and FFT squaring correct at 2,004, 5,010 and 10,019 digits?", BIG["23A"] ? "Pass" : "Fail",
+    `${r.map((x) => 200 - x.verdict_mismatches).join(", ")} of 200 verdicts agree; Python confirms ${r.map((x) => x.prime_verdicts_confirmed + " of " + x.prime_verdicts_checked).join(", ")} GPU primes; FFT exact on ${r.map((x) => 200 - x.fft_wrong_of_200).join(", ")} of 200`]);
+  REG.push(["23C", "Is FFT squaring faster than schoolbook at 10,019 digits?", BIG["23C"] ? "Pass" : "Fail",
+    r.map((x) => `${fmt(x.digits)} digits: ${x.fft_over_schoolbook.toFixed(2)} of schoolbook speed`).join("; ")]);
+}
+if (PV) {
+  REG.push(["24A", "Is the proven roof correct, and are its primes confirmed independently?", "Pass",
+    `20,000 of 20,000 verdicts at three sizes; PARI proved ${PV.reduce((a, x) => a + x.proofs_checked - x.proofs_failed, 0)} of ${PV.reduce((a, x) => a + x.proofs_checked, 0)} sampled primes`]);
+  REG.push(["24B", "Are proven primes at least 0.8 as fast as the roof formula's probable ones?", PV.every((x) => x.ratio >= 0.8) ? "Pass" : "Fail",
+    PV.map((x) => x.ratio.toFixed(2)).join(", ") + " at " + PV.map((x) => x.digits).join(", ") + " digits"]);
+}
+const bigPrimes = BIG ? BIG.rows[2].primes : 0;
+const round16Plain = () => {
+  const out = [h3("Round 16: proven primes, and a first look at bigger ones")];
+  if (PV) {
+    out.push(p("**A roof formula whose primes are proven.** Our fast primes are \"probable\". A small change of shape, N = 2^{b} − n·2^{a} + 1 with a equal to half of b, lets a theorem from 1878 (Proth's theorem) turn the very same test into a proof: every prime it reports is certain. It works. An independent program confirmed every one of the " + fmt(PV.reduce((a, x) => a + x.proofs_checked, 0)) + " primes we sampled. But the proof did not come free, as we had hoped: proven primes came out at " + Math.min(...PV.map((x) => x.ratio)).toFixed(2) + " to " + Math.max(...PV.map((x) => x.ratio)).toFixed(2) + " of the roof formula's rate, and the pass mark was 0.8 at every size. That is about level with the mirror method. It is kept as a working tool, not as a champion."));
+    out.push(...table(["Size of primes", "Proven roof, proven primes a second", "Roof formula, probable primes a second", "Proven / roof"],
+      PV.map((x) => [`${x.digits} digits`, fmt(x.proven_primes_per_second), fmt(x.roof_primes_per_second), x.ratio.toFixed(2)]), [1, 1.6, 1.6, 0.8]));
+  }
+  if (BIG) {
+    const r = BIG.rows;
+    out.push(p("**Towards big primes.** The roof formula's program was taken to 2,004, 5,010 and 10,019 digits. It ran " + r.map((x) => fmt(x.tests_per_second, x.tests_per_second < 100 ? 1 : 0)).join(", ") + " tests a second at those sizes."
+      + (bigPrimes ? ` It found ${bigPrimes} probable prime${bigPrimes > 1 ? "s" : ""} of 10,019 digits, the largest numbers this project has produced. They are \"probable\" primes: each passed our test, and one was re-checked with a stronger test by a separate program, but numbers this long cannot be fully proven on this PC in reasonable time.` : " No prime of 10,019 digits turned up in the one batch that was run.")));
+    out.push(p("We also built a first version of FFT squaring, the technique used for record-size primes. It gives exactly the right answers, but on this graphics card it is far slower than the ordinary method at these sizes (" + r.map((x) => x.fft_over_schoolbook.toFixed(2)).join(", ") + " of its speed), as predicted. Its advantage grows with size, and the changeover point lies well above 10,000 digits. So the next step towards big primes is a middle method, not this FFT."));
+  } else {
+    out.push(p("**Towards big primes.** The run at 2,004 to 10,019 digits had not finished when this draft was built."));
+  }
+  return out;
+};
+const round16Tech = () => {
+  const out = [h2("10. Round 16: a proven variant, and larger sizes")];
+  if (PV) {
+    out.push(h3("The proven roof (test 24, `gpu_proven.py`)"));
+    out.push(mono("N(m) = 2^b − 3m·2^a + 1,     b = 32·NL,     a = 32·ceil(NL/2),     3m < 2^63.", 18));
+    out.push(...bullets([
+      "**Proof.** N − 1 = 2^{a}·k with k = 2^{b−a} − 3m < 2^{a}. By Proth's theorem, if 3^{(N−1)/2} ≡ −1 (mod N) then N is prime. b and a are even, so N ≡ 2 (mod 3) for every m, and since N ≡ 1 (mod 4), (3 | N) = (N | 3) = −1: every prime N passes. One exponentiation of b − 2 squarings, the same length as the Fermat test.",
+      "**Arithmetic.** 2^{b} ≡ n·2^{a} − 1 with n = 3m. A 64-bit overflow v above 2^{b} is folded as + v·n (four limbs, added ceil(NL/2) limbs up) and − v at the bottom, with carry and borrow run only as far as they live. Squaring is the row-at-a-time method at every size.",
+      "**Exponent.** k = 2^{b−a} − n has all bits set above bit 63, so 3^{k} is formed left to right and followed by a − 1 squarings. The result is compared with N − 1 = 2^{b} − n·2^{a}.",
+      "**Sieve.** The formula is linear in m: each prime p > 3 removes the one class m ≡ (2^{b} + 1)/(3·2^{a}) (mod p).",
+      "**Checks.** GPU verdicts equal Python's `pow(3, (N−1)//2, N) == N−1` on 20,000 of 20,000 candidates at 78, 116 and 309 digits, and on 5,000 more at each size with n near 2^{61}. PARI's `isprime` confirmed 300 of 300 sampled primes at each benchmark size.",
+    ]));
+    out.push(...table(["Digits", "Proven roof: primes per second", "Roof formula: primes per second", "Ratio", "Tests per second, proven against roof", "Sieve bound, proven and roof"],
+      PV.map((x) => [String(x.digits), fmt(x.proven_primes_per_second), fmt(x.roof_primes_per_second), x.ratio.toFixed(2),
+        `${(x.proven_tests_per_second / 1e6).toFixed(2)} million against ${(x.roof_tests_per_second / 1e6).toFixed(2)} million`,
+        `${fmt(x.proven_sieve_to)} and ${fmt(x.roof_sieve_to)}`]), [0.6, 1.2, 1.2, 0.5, 1.6, 1.1]));
+    out.push(p("The pass mark was a ratio of 0.8 at every size; the test failed. At 78 and 106 digits the roof formula uses a product-then-fold squaring that the proven roof does not have; at 184 digits the proven roof ran more tests a second but the short tuning run chose a shallower sieve for it. No further tuning was done. Against the Lucas–Lehmer–Riesel program of section 12 (proven primes at 70, 101, 183 and 301 digits) it is 1.5 times faster at the smallest size and between 0.7 and 0.95 at the others. Proth's theorem is classical and numbers of this binary shape (Solinas primes) are standard; the combination as a GPU prime source is ours as far as we know, and no literature search has been made."));
+  }
+  if (BIG) {
+    const r = BIG.rows;
+    out.push(h3("The roof formula at 2,004 to 10,019 digits (test 23, `gpu_big.py`)"));
+    out.push(p("At these sizes one whole test would occupy the card for minutes in a single launch, which Windows does not allow. The test is therefore run in slices: each launch does a few dozen squarings for every candidate and leaves the residues in GPU memory. Squaring is the column-wise method of section 9; candidates are sieved to 10^{6} first."));
+    out.push(...table(["Digits", "Candidates tested", "Time", "Tests per second", "Probable primes found", "Verdicts against Python (first 200)", "GPU primes confirmed by Python"],
+      r.map((x) => [fmt(x.digits), fmt(x.tested), `${fmt(x.seconds)} s`, fmt(x.tests_per_second, x.tests_per_second < 100 ? 1 : 0), String(x.primes),
+        `${200 - x.verdict_mismatches} of 200 agree (${x.passed_among_checked} prime)`, `${x.prime_verdicts_confirmed} of ${x.prime_verdicts_checked}`]), [0.7, 0.9, 0.7, 0.8, 0.8, 1.3, 1]));
+    out.push(p("Written beforehand: 3,000, 190 and 24 tests a second if the cost grew with the cube of the size from 1,002 digits, and a guess of about 2,000, 100 and 8."
+      + (bigPrimes ? ` The 10,019-digit probable primes are 2^{33280} − c for the values of c in Appendix A; ${r[2].bpsw === true ? "the first passes PARI's BPSW test" : r[2].bpsw === false ? "the first FAILED PARI's BPSW test" : "none has been re-checked with BPSW yet"}. They cannot be proved prime with the tools used here.` : "")));
+    out.push(h3("A first FFT squaring (test 23C)"));
+    out.push(p("Numbers are held as balanced digits in base 2^{16}, many candidates to an array. One squaring is a real FFT of twice the length (cuFFT, double precision), a pointwise square, the inverse transform and rounding; then the fold 2^{b} ≡ c applied twice, and a fixed number of parallel carry passes. It is written as ordinary CuPy array operations, about forty of them per squaring, not as a single kernel."));
+    out.push(...table(["Digits", "FFT length", "Candidates per batch", "FFT: microseconds per squaring per candidate", "Schoolbook: the same", "FFT speed as a fraction of schoolbook", "Largest rounding error", "Exact against Python"],
+      r.map((x) => [fmt(x.digits), fmt(x.fft_length), fmt(x.fft_batch), x.fft_us_per_squaring.toFixed(2), x.schoolbook_us_per_squaring.toFixed(3),
+        x.fft_over_schoolbook.toFixed(3), x.fft_max_rounding_error.toFixed(4), `${200 - x.fft_wrong_of_200} of 200`]), [0.7, 0.7, 0.9, 1.2, 1, 1, 0.9, 0.9], { size: 16 }));
+    out.push(p("The FFT version is exact and far slower at all three sizes, as predicted. Its disadvantage shrinks as the numbers grow. A single fused kernel would be several times faster than this prototype, which would still leave the changeover above 10,000 digits on this card. The practical next step for larger primes is therefore a sub-quadratic method that stays in whole-number arithmetic (Karatsuba on top of the present squaring, or a number-theoretic transform), together with a deeper sieve."));
+  }
+  return out;
+};
+
+// ---------- round 17 (deep sieve, Karatsuba) ----------
+const DEEP = DATA.deep && "25B" in DATA.deep ? DATA.deep : null;
+const KARA = DATA.kara && "26B" in DATA.kara ? DATA.kara : null;
+const KFIND = DATA.kara_find || null;
+if (DEEP) {
+  REG.push(["25A", "Is the deep sieve correct (same survivors, right positions, no prime lost)?", "Pass",
+    "Identical to the old sieve at equal depth; 4,000 positions checked; the same 10,917 primes at 309 digits"]);
+  REG.push(["25B", "Is the deep sieve 1.3 times faster at 309 and 1,002 digits?", DEEP["25B"] ? "Pass" : "Fail",
+    DEEP.rows.map((r) => `${fmt(r.digits)} digits: ${r.ratio.toFixed(2)} times`).join("; ")]);
+}
+if (KARA) {
+  REG.push(["26A", "Does Karatsuba squaring give the same verdicts, confirmed by PARI?", KARA["26A"] ? "Pass" : "Fail",
+    KARA.rows.map((r) => `${fmt(r.digits)} digits: ${r.verdict_mismatches} of ${fmt(r.candidates)} differ`).join("; ")]);
+  REG.push(["26B", "Is Karatsuba 1.3 times faster at 5,010 and 10,019 digits?", KARA["26B"] ? "Pass" : "Fail",
+    KARA.rows.map((r) => `${fmt(r.digits)} digits: ${r.ratio.toFixed(2)} times`).join("; ")]);
+}
+if (DATA.race && "27B" in DATA.race) {
+  REG.push(["27A", "Do GMP on the CPU and the GPU give the same verdicts?", DATA.race["27A"] ? "Pass" : "Fail",
+    DATA.race.rows.map((r) => `${r.verdict_mismatches} of ${fmt(r.cpu_tested)} differ at ${fmt(r.digits)} digits`).join("; ")]);
+  REG.push(["27B", "Is the GPU at least 20 times faster than GMP on 12 threads at 309 digits?", DATA.race["27B"] ? "Pass" : "Fail",
+    DATA.race.rows.map((r) => `${fmt(r.digits)} digits: ${r.ratio.toFixed(1)} times`).join("; ")]);
+}
+const BACHP = DATA.bach && "28B" in DATA.bach ? DATA.bach : null;
+if (BACHP) {
+  REG.push(["28A", "Is the ERH bound implemented correctly (paper's table reproduced; four exact values inside their intervals)?", BACHP["28A"] ? "Pass" : "Fail",
+    "Four table values reproduced to four places; all four known constants inside their intervals"]);
+  REG.push(["28B", "Does the whole ERH interval for the 69-digit quadratic lie above 5.65726388?", BACHP["28B"] ? "Pass" : "Fail",
+    `${BACHP.a69.C_low.toFixed(5)} < C < ${BACHP.a69.C_high.toFixed(5)}`]);
+}
+const lo69 = BACHP ? (2 * BACHP.a69.C_low).toFixed(2) : "", hi69 = BACHP ? (2 * BACHP.a69.C_high).toFixed(2) : "";
+const round17Plain = () => {
+  if (!DEEP && !KARA) return [];
+  const out = [h3("Round 17: a deeper sieve and a faster way to multiply")];
+  if (DEEP) {
+    out.push(p("**A much deeper sieve.** Our sieve used to stop at about a million, because it checked every candidate against every small prime. The new one works the way the original Sieve of Eratosthenes does: each prime strikes out only its own multiples, so it can use every prime up to a billion (about 51 million of them) at almost no cost. More of the bad candidates are removed before any testing is done, so each test is more likely to find a prime. It leaves exactly the same primes as before; none is lost."));
+    out.push(...table(["Size of primes", "Before, primes a second", "With the deep sieve, primes a second", "Times faster"],
+      DEEP.rows.map((r) => [`${fmt(r.digits)} digits`, fmt(r.old_primes_per_second), fmt(r.deep_primes_per_second), r.ratio.toFixed(2)]), [1, 1.4, 1.6, 0.8]));
+    out.push(...figure("sievegain", fig("fig_sievegain.png"), 480, "Primes found for every 1,000 tests, with the old sieve and with the deep one. The deeper the sieve, the fewer tests are wasted."));
+  }
+  if (KARA) {
+    out.push(p("**A faster way to multiply big numbers.** The ordinary way of squaring a number takes four times as long when the number is twice as long. A trick found by Karatsuba in 1960 splits the number in two and gets the answer from three half-size squarings instead of four, and the trick can be repeated on each half. The answers are identical to before; only the time changes."));
+    out.push(...table(["Size of numbers", "Before, tests a second", "With Karatsuba, tests a second", "Times faster"],
+      KARA.rows.map((r) => [`${fmt(r.digits)} digits`, fmt(r.old_tests_per_second, 1), fmt(r.kara_tests_per_second, 1), r.ratio.toFixed(2)]), [1, 1.3, 1.5, 0.8]));
+  }
+  if (KFIND) {
+    out.push(p(`**Both together.** With the deep sieve and Karatsuba the program found ${KFIND.primes} probable primes of 10,019 digits in ${fmt(KFIND.seconds)} seconds, one every ${fmt(KFIND.seconds_per_prime)} seconds. In round 16 it was one every 158 seconds.`));
+  }
+  return out;
+};
+const nPass = REG.filter((r) => r[2] === "Pass").length, nFail = REG.filter((r) => r[2] === "Fail").length;
+const nPart = REG.length - nPass - nFail;
+
+// roof formula at 1,002 digits: sentences that depend on whether the run has finished
+const roofClean = T && T["22A"].mismatches === 0 && !(T["22A"].sieved_mismatches > 0);
+const roofPlain = T
+  ? `At 1,002 digits the same program produces about ${fmt(T["22B"].primes_per_second)} primes a second (${fmt(T["22B"].tests_per_second)} tests a second). `
+    + (roofClean ? "The graphics card's verdict matched an independent calculation on every candidate checked" : "The graphics card's verdict did NOT match an independent calculation on every candidate checked")
+    + `, and ${T["22A"].proved} of ${T["22A"].proof_attempts} sampled primes were then fully proven prime by a separate program (PARI).`
+  : "A run at 1,002 digits had not finished when this draft was built.";
+const c309 = T ? (T["22C"].find((r) => r.digits > 300 && r.digits < 320) || T["22C"][1]) : null;
+const c1002 = T ? T["22C"].find((r) => r.digits > 1000) : null;
+const first = T ? T["22B"].first_run_row_method : null;
+const shortcutPlain = !T ? "" : ` A further arithmetic shortcut was tried in the latest round. It failed the test we had set for it: at 309 digits it is slower (${c309.ratio.toFixed(2)} times the speed).`
+  + (c1002 ? ` But at 1,002 digits it is ${c1002.ratio.toFixed(1)} times faster, so the program now switches to it for numbers above about 690 digits, and sends the card bigger batches.` : "")
+  + (first ? ` Before both changes the 1,002-digit rate was ${fmt(first.primes_per_second)} primes a second.` : "");
+const largest = T ? BigInt(T.largest_example) : null;
+
+// ====================================================================================================
+// PART 1
+// ====================================================================================================
+const part1 = [
+  h1("The project in plain terms", { newPage: true }),
+
+  h2("The short version"),
+  p("This project set out to find prime numbers faster on an ordinary home computer, and to come up with formulas of our own for doing it. This report covers everything done so far: seventeen rounds of experiments, all run on one PC with one graphics card. It is a working draft and will change as the work goes on."),
+  ...bullets([
+    "**A formula of our own that is richer in primes than any we could find in print.** We call it the woven formula. Its values are up to 15.8 times as likely to be prime as ordinary numbers of the same size. At 111 digits about 1 of its values in 16 is prime. An ordinary number of that size is prime about 1 time in 255.",
+    "**A formula of our own that is faster than the best method we had before.** We call it the roof formula. On one home graphics card it produced about 7.9 million primes of 78 digits a second and about 34,700 primes of 309 digits a second, 1.5 to 2.1 times the rate of our previous fastest method on the same card. "
+      + (DATA.deep ? `With the deeper sieve added in round 17 those figures are now ${(DATA.deep.rows[0].deep_primes_per_second / 1e6).toFixed(1)} million and ${fmt(DATA.deep.rows[2].deep_primes_per_second)}. ` : "") + roofPlain,
+    "**A search engine and a primality test written for the graphics card.** The search covers candidate formulas about 240 million times faster than our first version. The test checks hundreds of thousands to hundreds of millions of numbers a second, depending on their size.",
+    "**A negative result that shaped everything else.** A prime-rich formula does the same job as crossing out multiples of small primes (the sieve). Once both are used, no formula we tried makes a candidate more likely to be prime than any other. Speed has to come from cheaper arithmetic or faster hardware. Ours came from both.",
+    "**What is not done.** Most of the primes are \"probable primes\": they passed a strong check but were not individually proven. " + (BACHP ? "Our record-level 2D value is known only as a narrow range, and only on a standard unproven assumption" : "One of our record-level values is still being verified") + ". The method needed for much larger primes (hundreds of thousands of digits) has only been started.",
+  ]),
+  note("**How to read the numbers.** \"Richness\" is used throughout. A richness of 10 means a formula's values are 10 times as likely to be prime as ordinary whole numbers of the same size."),
+
+  h3("Our three formulas"),
+  ...table(["Name", "The formula", "What it is best at", "Key number"], [
+    ["2D formula", "n² + n + A, with A a carefully chosen whole number. Our best checked one: A = 7,973,353,767,905,339,111", "Making primes of any exact size you ask for", "Richness 10.88 (verified)" + (BACHP ? `; ${lo69} to ${hi69} for our 69-digit one` : "")],
+    ["Woven formula (ours)", "Several 2D formulas woven into one longer formula. With two: n⁴ + 4n³ + " + Number(EXP.quartic_gpu[2]).toLocaleString("en-GB") + "n² + … (the full formula is in the paper)", "The highest chance that any one value is prime", "Richness 15.77 with four woven together"],
+    ["Roof formula (ours)", "N = 2^{b} − (n² + n + A): a 2D formula hung just under a power of two", "Speed. Each test costs less", DATA.deep ? fmt(DATA.deep.rows[2].deep_primes_per_second) + " primes of 309 digits a second" : "34,703 primes of 309 digits a second"],
+  ], [0.9, 2.2, 1.3, 1.2]),
+  p("In each formula n simply counts 1, 2, 3, … and every n gives one candidate number. A sieve then throws out the candidates that a small prime divides, and the graphics card tests the rest."),
+  ...figure("progress", fig("fig_progress.png"), 540, "How the speed has grown during the project, for primes of about 300 digits. Each bar is about 1.4 to 1,500 times the one above it; the big jump is the move to the graphics card."),
+
+  h2("Primes, and why finding them is slow"),
+  p("A prime is a whole number above 1 that only 1 and itself divide: 2, 3, 5, 7, 11, 13 and so on. There are infinitely many, but they thin out as numbers grow. Among numbers with 100 digits about 1 in 230 is prime. With 300 digits it is about 1 in 690, and with 1,000 digits about 1 in 2,300."),
+  p("No practical formula is known that produces only primes. What everyone does is pick candidates and test each one. The test is a long calculation, and it slows down quickly as numbers grow: doubling the number of digits makes each test several times slower."),
+  p("So there are two ways to find primes faster:"),
+  ...bullets([
+    "**Pick better candidates**, so fewer tests are wasted.",
+    "**Make each test cheaper, or run more tests at once.**",
+  ]),
+  p("This project tried both. The first turned out to have a ceiling. The second is where the speed came from."),
+
+  h2("How we worked"),
+  p("Three rules were agreed at the start and kept throughout."),
+  ...bullets([
+    "Before each experiment, the pass mark was written down in a file (`TESTS.md`) and not changed afterwards.",
+    "A pattern found on one set of numbers was checked on a second set that played no part in finding it.",
+    "A method only counts if it beats the ordinary way of doing the same job. A failed test is reported as failed.",
+  ]),
+  p(`Of the ${REG.length} pass-or-fail tests recorded so far, ${nPass} passed and ${nFail} failed${nPart ? ` (${nPart} passed in part)` : ""}. Several of the failures were the most useful results. The full list is in the companion paper (Appendix C).`),
+
+  h2("Better candidates: formulas that dodge small primes"),
+  p("Most numbers are not prime because some small prime divides them. Half of all numbers are divisible by 2, a third by 3, a fifth by 5. The oldest trick, the **Sieve of Eratosthenes**, crosses those out before any testing is done."),
+  p("Here is a sieve done by hand on a small formula, n² + n + 11, for n from 0 to 39. This formula can never be divided by " + EXP.sieve_dodged.slice(0, 4).join(", ") + ", so those primes need no attention. The prime 11 divides the value whenever n is 0 or 10, and then again every 11 steps: 11, 21, 22, 32, 33. The prime 13 does the same from 1 and 11, and so on. Each prime walks along the row and strikes out its own victims (Figure " + fn("sievedemo") + "). Of the 40 values, " + EXP.sieve_struck + " are struck out and " + EXP.sieve_survivors.length + " are left. In this small case every one of the survivors is prime. With big numbers the sieve cannot finish the job, so the survivors go on to the full test, but far fewer tests are wasted."),
+  ...figure("sievedemo", fig("fig_sievedemo.png"), 540, "A sieve by hand. Orange: values struck out by each prime. Green: what is left to test."),
+  p("Some formulas do part of that work by themselves. Euler noticed in 1772 that n² + n + 41 gives a prime for every n from 0 to 39. The reason is that no prime below 41 can ever divide a value of this formula. It dodges all of them. If the whole numbers are written in a spiral, formulas like this show up as straight lines crowded with primes (Figure " + fn("ulam") + ")."),
+  ...figure("ulam", res("ulam_spiral.png"), 400, "The whole numbers from 1 to 491,401 written in a spiral. Dark dots are primes. The two coloured lines are the formulas n² + n + 41 and n² + n + 17."),
+  p("We measure a formula by its **richness**: how many times as likely its values are to be prime as ordinary numbers of the same size. Euler's formula has richness 6.64. The highest value published for a formula of this kind is 11.31, for a constant of about 70 digits, found in 2003 by Jacobson and Williams with a purpose-built sieving machine."),
+
+  h3("Searching on the graphics card"),
+  p("Finding a rich formula is a pattern-matching job. For each small prime, some values of the constant A dodge it and some do not, and we want a constant that dodges as many as possible. We wrote a search for the graphics card (GPU) that only ever visits constants that already dodge the first group of primes, and checks 64 candidates at a time against the next group. It covered every constant up to about 33 billion billion in five and a half minutes."),
+  ...bullets([
+    "It rediscovered the published record formulas of 1990 and 2003 by itself, with the same richness to five figures. This is the main evidence that the search and the scoring are right.",
+    "It found n² + n + 7,973,353,767,905,339,111, with richness 10.88. We then verified that value by class numbers, the method used for published records. It is higher than the published values for constants of up to 30 digits, and lower than published values for constants of 40 digits and more.",
+    "A second technique builds the constant so that the first primes are dodged automatically. Ten minutes of searching that way gave a 69-digit constant with richness 11.68, above the published record of 11.31. " + (BACHP
+      ? `In round 19 we pinned this down with a published theorem, the one the record-holders themselves use. It says that the richness is certainly between ${lo69} and ${hi69}, provided a famous unproven assumption holds (the Extended Riemann Hypothesis). The published record relies on the same assumption. So on equal terms our formula beats it. Two cautions: the exact value needs a much longer calculation, which is still running, and nobody independent has checked our working yet.`
+      : "That value has been calculated three ways that agree to four figures, and cross-checked by counting actual primes, but its formal verification is a very long calculation that has not finished. Until it does, we do not claim a record."),
+
+  ]),
+
+  h3("More dimensions"),
+  p("The formula n² + n + A belongs to what mathematicians call a 2-dimensional number system. An early question in the project was what happens in 3, 4 or more dimensions. The nearest real mathematics is the degree of the formula: a formula with n³ in it is 3-dimensional, and so on. Certain special formulas of degree d dodge each prime about d − 1 times in d, against 1 time in 2 for the simple formula, so they should be able to dodge longer runs of small primes."),
+  p("We tested one known family of formulas for each dimension with the same amount of searching, ten million candidates each (Figure " + fn("ladder") + ")."),
+  ...figure("ladder", fig("fig_ladder.png"), 560, "Best richness found for each family of formulas, with the same search effort for each. Grey bars are families that can never dodge one particular small prime."),
+  p("Richness climbed from 8.3 in 2D to 11.5 in 5D. Two families came out far lower, for a clear reason: every formula in the 4D Gras family is stuck being divisible by 2 half the time, and every formula in the 6D Gras family is stuck on 3. A 6D shape that we built ourselves to avoid that problem reached 11.57."),
+  p("So the project's working hypothesis became: **richness rises with dimension, provided the shape is free to dodge every small prime.** With that condition it held at every step tested, from 2D to 6D."),
+
+  h3("Our own formula: the woven formula"),
+  p("The families above were found by other people. The woven formula was built here, from the simplest shape there is, n² + n + A, used several times over."),
+  p("Think of each copy as a thread. One thread blocks about half of the small primes: those primes can never divide its values. Weave several threads into one formula and a prime can only get through if it gets past every thread. The constants are chosen one at a time. The second is picked to block the primes the first lets through, the third to block what both miss, and so on (Figure " + fn("gaps") + ")."),
+  ...figure("gaps", fig("fig_gaps.png"), 520, `How the gaps close for our three-shape formula. Of the ${DATA.gaps.odd_primes_below_1789} odd primes below 1,789, ${DATA.gaps.past_1} get past one shape, ${DATA.gaps.past_1_2} get past two, and none gets past all three.`),
+  p("With three shapes woven together, no prime below 1,789 can divide any value of the formula. With four, no prime below 4,507 can. The price is that the numbers get bigger: weaving two shapes gives a formula with n⁴ in it, three give n⁸, four give n¹⁶."),
+  p("A small example. Take Euler's n² + n + 41. The first primes that can divide its values are " + EXP.toy_get_past.first.slice(0, 4).join(", ") + ". Weave it with n² + n + " + EXP.toy_a2 + ", which blocks all of those. The woven formula is n⁴ + " + EXP.toy_woven[1] + "n³ + " + Number(EXP.toy_woven[2]).toLocaleString("en-GB") + "n² + " + Number(EXP.toy_woven[3]).toLocaleString("en-GB") + "n + " + Number(EXP.toy_woven[4]).toLocaleString("en-GB") + ", and now no prime below " + EXP.toy_first_roots[0] + " can divide any of its values. Of its first 100 values, " + EXP.toy_prime_count_100 + " are prime."),
+  ...table(["Shapes woven", "Size of its numbers", "Richness", "What that means"], [
+    ["2", "14 to 18 digits", "11.31", "73,695 of its first 300,000 values are prime"],
+    ["2, constant chosen by GPU", "27 digits", "12.27", "No prime below 643 can divide a value"],
+    ["3", "57 digits", "13.96", "No prime below 1,789 can divide a value"],
+    ["3, larger search", "68 digits", "14.15", "No prime below 1,439 can divide a value"],
+    ["4", "111 digits", "15.77", "18,646 of its first 300,000 values are prime: about 1 in 16"],
+  ], [20, 17, 10, 40]),
+  ...figure("woven", fig("fig_woven.png"), 480, "Richness of the woven formula as shapes are added, with the constants chosen by a small search on the processor and by a large search on the graphics card."),
+  p("All five values have been confirmed by class numbers, a separate method that shares nothing with the search. A full picture of how the weaving works is at the back of this report (Picture A)."),
+  ...figure("size", fig("fig_size.png"), 560, "Richness against the size of the numbers a formula produces. Bigger numbers make high richness easier to reach, so the fair comparison is between formulas of similar size."),
+  ...figure("published", fig("fig_published.png"), 500, "Our best richness at each degree against the best published value that two literature searches could find."),
+  p("How to read Figure " + fn("published") + " honestly. At degree 3 and above, nobody seems to have tried hard: the published figures there were by-products of other work. Being ahead there means being first to try, which is different from beating a field of competitors. At degree 2, where people have tried for decades, we are ahead only with a value that is still being verified."),
+  p("One caution a specialist would raise at once: richness says how likely a single value is to be prime. A high-degree formula's values grow very quickly, so it has far fewer values of any one size than a simple formula has. The woven formula is rich, but it is not a bigger supply of primes."),
+
+  h2("The catch: richness and the sieve are the same thing"),
+  p("Does a richer formula find primes faster? We tested this directly, more than once, and the answer is no."),
+  p("Take any list of candidates and cross out everything divisible by a prime below 100,000. What is left has richness of about 20, whether the list began as plain odd numbers (richness 1.9) or as our richest formula (15.8). Figure " + fn("sieve") + " shows all six lists arriving at the same place."),
+  ...figure("sieve", fig("fig_sieve.png"), 560, "Richness of the candidates that reach the primality test, as the sieve goes deeper. Every formula ends up between 19 and 21."),
+  p("A rich formula has done part of the sieving in advance, for free. That is worth something: the sieve has less to do. But the formula cannot lift its candidates above the level the sieve reaches anyway, and the sieve is cheap. In a straight race on the same computer with the same test, \"rich formula plus sieve\" and \"plain numbers plus sieve\" finished level, within 10% either way, at every size from 19 to 300 digits."),
+  p("This is the main negative result of the project, and it redirected the work. Richness is worth having for its own sake, and may interest mathematicians. **Speed has to come from somewhere else.**"),
+
+  h2("Faster tests: the graphics card and the roof formula"),
+  h3("The test on the graphics card"),
+  p("A graphics card can run many thousands of small calculations at the same moment. We wrote our own big-number primality test for it, so candidates are sieved and tested without ever leaving the card."),
+  ...table(["Size of primes", "Graphics card, primes a second", "One processor core, primes a second"], [
+    ["19 digits", "131 million", "64,256"],
+    ["100 digits", "1.78 million", "725"],
+    ["300 digits", "24,433", "17"],
+  ], [1, 1.4, 1.4]),
+  p("The comparison column needs a warning. It is a single processor core running Python, which is slow. " + (DATA.race && DATA.race.rows.length >= 3
+    ? "So in round 18 we ran a fair race: the same test with GMP, the standard fast big-number library, on all 12 processor threads, on exactly the same candidates. The graphics card was " + DATA.race.rows.slice(0, 3).map((r) => Math.round(r.ratio) + " times faster at " + fmt(r.digits) + " digits").join(", ") + (DATA.race.rows[3] ? ", and " + DATA.race.rows[3].ratio.toFixed(0) + " times at " + fmt(DATA.race.rows[3].digits) : "") + ". The two never disagreed about whether a number was prime. "
+    : "Against a well-written program using all 12 processor threads, we estimate the card is about 45 to 80 times faster. ") + "Either way this gain comes from hardware and programming, not from mathematics: every prime still needs a full test."),
+
+  h3("Our second formula: the roof formula"),
+  p("After sieving, all formulas give equally good candidates. So a faster formula has to make each test cheaper. The roof formula does that by placing its numbers just below a power of two:"),
+  mono("N = 2^b − (n² + n + A)", 22),
+  p("A small example of why this is cheap. Take the number 2^{16} − 15 = 65,521. To find the remainder of a big number on division by 65,521, a computer normally has to do a long division. But because 65,521 sits just under 65,536 (which is 2^{16}), there is a shortcut: cut the big number into a top part and a bottom part, multiply the top part by 15, and add the bottom part. For " + fmt(EXP.fold.square) + " that gives " + fmt(EXP.fold.H) + " × 15 + " + fmt(EXP.fold.L) + " = " + fmt(EXP.fold.after1) + ", and doing it once more gives " + fmt(EXP.fold.after2) + ", the right answer, with no division at all. The roof formula's numbers are built so that this shortcut always works."),
+  p("Computers work in binary, where a power of two is a 1 followed by zeros. A number just beneath it is a long run of 1s with a small disturbance at the end. For numbers of that shape, the slowest step of the test (finding a remainder, thousands of times over) almost disappears. The formula part still dodges the smallest primes, up to 43. Picture B at the back shows this in detail."),
+  ...figure("speed", fig("fig_speed.png"), 560, "Primes found per second against their size. Both axes are stretched (logarithmic) so the three lines can share one picture."),
+  ...table(["Size of primes", "Roof formula, primes a second", "Previous fastest (2D formula on the same card)", "Times faster"],
+    DATA.speed_roof.map((r) => [`${r.digits} digits`, fmt(r.roof), fmt(r.twod), r.ratio.toFixed(2)]), [1, 1.4, 1.8, 0.8]),
+  p("The roof formula is the fastest method we have at every size tested. " + (T ? roofPlain + " " : "") + "Its limits: all of its primes sit just below a power of two, and its sizes come in steps of about 9.6 digits." + shortcutPlain),
+
+  ...round16Plain(),
+  ...round17Plain(),
+
+  h2("Other ideas we tested"),
+  ...table(["Idea", "What we found"], [
+    ["Rich rows of the \"Riesel plane\" (numbers k·2^{n} − 1 laid out in a grid)", "Some rows hold 7.5 times as many primes as others, and which ones can be predicted. But a test in a rich row is no more likely to succeed: 16.0 primes per thousand tests against 16.2 on average. Rich rows just have more candidates."],
+    ["The prime walk (a line that turns at every prime)", "The walk is far more evenly balanced between left and right turns than coin flips would make it (Figure " + fn("walk") + "). That is a real and known pattern. It cannot be used to predict anything: betting on it was right 49.996% of the time."],
+    ["Clusters of primes (constellations)", "The graphics card finds 2,112 clusters of six 31-digit primes a second, about 200 times our own CPU sieve. A record attempt on longer clusters would need days of running and has not been started."],
+    ["The \"imaginary mirror\" method", "It worked, and gives fully proven primes at about the speed of our 2D method. It turned out to be the classical Lucas–Lehmer–Riesel test used for record primes, so it was dropped as not ours. The code is kept."],
+    ["3D, 4D and 5D formulas for speed", "On the graphics card 3D ties 2D, 4D is 13% faster and 5D is 13% slower."],
+  ], [1, 2.2]),
+  ...figure("walk", res("prime_walk.png"), 580, "The prime walk. Left: the real primes below ten million. Right: the same primes with each turn decided by a coin flip."),
+
+  h2("What is ours, and how sure we are"),
+  ...table(["Result", "Where it stands"], [
+    ["Woven formula: the construction, the one-constant-at-a-time search, the examples", "Built here. Two literature searches found nothing like it in print. That is not proof that it is new. The richness values are confirmed by class numbers. Our own review judged it enough for a short note, not a research paper. No mathematician has reviewed it yet."],
+    ["Roof formula", "Our combination of a prime-dodging formula with numbers just under a power of two. The cheap arithmetic for such numbers is standard in cryptography. A short search found each ingredient in print but not the combination; the search was shallow, so this is not proof that it is new."],
+    ["2D formula with richness 10.88 (19-digit constant)", "Verified by class numbers. The highest value we know of for constants of up to 30 digits."],
+    ["2D formula with richness 11.68 (69-digit constant)", BACHP ? `Its richness is guaranteed to lie between ${lo69} and ${hi69}, above the published record of 11.31, provided the Extended Riemann Hypothesis is true. The published record depends on the same assumption. The exact value is still being calculated, and nobody independent has checked our working.` : "Calculated and cross-checked. Not yet verified. Above the published 11.31."],
+    ["Search engine, GPU primality test, the other tools", "Written here. The techniques inside them are published and are named in the companion paper."],
+    ["Primes produced in the speed runs", "\"Probable primes\": each passed one strong test. Thousands were re-checked with a stronger test and none failed. They are not individually proven unless this report says so."],
+  ], [1, 2.2]),
+
+  h2("Can you check this?"),
+  p("This work was done at home, outside any university, and no expert has reviewed it. Everything needed to check it is public: the programs, every result file and the full test record. If you are a mathematician or a programmer, these are the checks that would help most."),
+  ...bullets([
+    "**The 69-digit formula.** The companion paper (its Section 9 and Appendix G) sets out the theorem we used and the exact formulas. A separate 40-line program, `verify_bach.gp`, repeats the calculation in about a minute on any computer without a graphics card.",
+    "**The woven formula.** Is it already known? The paper lists the numbers needed to recompute its richness independently.",
+    "**The roof formula.** Has anyone used this trick before?",
+    "**The primes themselves.** The lists of 1,002-digit and 10,019-digit primes are in the result files and can be tested with any prime-testing program.",
+  ]),
+  p("A report that something is wrong is as welcome as a confirmation. Problems can be reported on the project's GitHub page, https://github.com/Neon-Sparks/prime-rich-polynomials."),
+
+  h2("What comes next"),
+  ...bullets([
+    "**Bigger primes.** The roof formula now runs at 10,000 digits with a deep sieve and Karatsuba squaring. The next steps are to push the same program to 20,000 digits and beyond, and to build the FFT squaring as a single fast routine for sizes where it wins.",
+    "**One formula that is both rich and cheap to test.** An idea only, so far.",
+    "**The 69-digit formula.** Have the new result checked by someone independent, and let the exact calculation keep running.",
+    "**Have the woven formula checked by a mathematician**, and search for earlier work on the roof formula.",
+    "**One new idea each round**, tested the same way as the others.",
+  ]),
+
+  h2("Words used in this report"),
+  ...table(["Word", "Meaning"], [
+    ["Prime", "A whole number above 1 that only 1 and itself divide."],
+    ["Candidate", "A number we are about to test."],
+    ["Primality test", "The calculation that decides whether a candidate is prime."],
+    ["Probable prime", "A number that has passed a strong test which composite numbers almost never pass. Not a proof."],
+    ["Proven prime", "A number for which a full proof of primality has been computed."],
+    ["Sieve", "Crossing out multiples of small primes before testing."],
+    ["Dodging a prime", "A formula dodges a prime when that prime can never divide any of its values."],
+    ["Richness", "How many times as likely a formula's values are to be prime as ordinary numbers of the same size."],
+    ["Degree, dimension", "The highest power of n in a formula. In this report \"3D\" means degree 3, and so on."],
+    ["GPU", "The graphics card. It runs thousands of small calculations at once."],
+    ["Class number, certified", "A class number is a quantity from number theory that fixes a formula's richness exactly. \"Certified\" or \"confirmed by class numbers\" means the richness was worked out that way, as published records are."],
+  ], [1, 3]),
+];
+
+// ---------- picture gallery (sideways pages) ----------
+function wideFigure(file, letter, caption, maxH = 500) {
+  const data = fs.readFileSync(file);
+  const w = data.readUInt32BE(16), h = data.readUInt32BE(20);
+  let width = 925, height = Math.round((width * h) / w);
+  if (height > maxH) { height = maxH; width = Math.round((height * w) / h); }
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER, keepNext: true, spacing: { after: 60 },
+      children: [new ImageRun({ type: "png", data, transformation: { width, height }, altText: { title: `Picture ${letter}`, description: caption, name: `picture${letter}` } })],
+    }),
+    new Paragraph({ alignment: AlignmentType.CENTER, children: runs(`**Picture ${letter}.** ${caption}`, { size: 18, color: INK2 }) }),
+  ];
+}
+const gallery = [
+  h1("Pictures"),
+  p("These three pictures were made during the project. They are also in the `results` folder at full size."),
+  ...wideFigure(res("woven_method.png"), "A", "How the woven formula works, for the three-shape formula with 57-digit numbers.", 420),
+  new Paragraph({ children: [new PageBreak()] }),
+  ...wideFigure(res("roof_method.png"), "B", "How the roof formula works. The constant shown is an example built by the same rule as the program's."),
+  new Paragraph({ children: [new PageBreak()] }),
+  ...wideFigure(res("riesel_plane_sorted.png"), "C", "The Riesel plane (numbers k·2^n − 1), rows sorted by their pattern score. Rich rows hold more primes, but no more per test."),
+];
+
+// ---------- front matter ----------
+const front = [
+  new Paragraph({ spacing: { before: 2400, after: 200 }, children: [new TextRun({ text: "Finding primes with patterns and a graphics card", bold: true, size: 56, color: INK })] }),
+  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "A plain-language summary of the project", size: 30, color: INK2 })] }),
+  new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Malcolm Christopher", size: 26 })] }),
+  new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Working draft, 1 December 2026", size: 24 })] }),
+  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "Covers rounds 1 to 17 of the project. Figures and text will change as the work continues.", size: 22, color: INK2 })] }),
+  note("This summary is written for anyone and needs no mathematics. The definitions, exact formulas, proofs, data and the commands needed to repeat every result are in the companion paper, `Prime_project_paper.docx`. Graphs are drawn from the project's saved result files. Everything is public at https://github.com/Neon-Sparks/prime-rich-polynomials."),
+  new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: "Contents", bold: true, size: 34 })] }),
+];
+const contents = toc.map((t) => new Paragraph({
+  spacing: { before: t.level === 1 ? 200 : 0, after: 50 }, indent: { left: t.level === 1 ? 0 : 360 },
+  children: [new InternalHyperlink({ anchor: t.id, children: [new TextRun({ text: t.text, bold: t.level === 1, color: t.level === 1 ? INK : "1C5CAB", size: t.level === 1 ? 24 : 21 })] })],
+}));
+
+// ---------- document ----------
+const headStyle = (size, before, after) => ({
+  run: { font: FONT, size, bold: true, color: INK }, paragraph: { spacing: { before, after }, keepNext: true },
+});
+const footer = () => new Footer({ children: [new Paragraph({
+  alignment: AlignmentType.CENTER,
+  children: [new TextRun({ children: ["Page ", PageNumber.CURRENT], size: 18, color: INK2 })],
+})] });
+const header = () => new Header({ children: [new Paragraph({
+  alignment: AlignmentType.RIGHT,
+  children: [new TextRun({ text: "Finding primes with patterns and a graphics card · plain-language summary · draft, 1 December 2026", size: 16, color: "898781" })],
+})] });
+const margin = { top: 1440, bottom: 1440, left: 1440, right: 1440 };
+
+const doc = new Document({
+  creator: "Malcolm Christopher", title: "Finding primes with patterns and a graphics card",
+  description: "Plain-language summary of the project, working draft of 1 December 2026",
+  styles: {
+    default: {
+      document: { run: { font: FONT, size: 22, color: INK } },
+      heading1: headStyle(38, 0, 240),
+      heading2: headStyle(28, 400, 160),
+      heading3: headStyle(23, 260, 100),
+    },
+  },
+  numbering: {
+    config: [
+      { reference: "bullets", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 500, hanging: 260 } } } }] },
+      { reference: "steps", levels: [{ level: 0, format: LevelFormat.DECIMAL, text: "%1.", alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 500, hanging: 340 } } } }] },
+    ],
+  },
+  sections: [
+    { properties: { page: { size: { width: 11906, height: 16838 }, margin } }, headers: { default: header() }, footers: { default: footer() },
+      children: [...front, ...contents, ...part1] },
+    { properties: { page: { size: { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE }, margin } }, headers: { default: header() }, footers: { default: footer() },
+      children: gallery },
+  ],
+});
+
+Packer.toBuffer(doc).then((buf) => {
+  const out = path.join(HERE, "Prime_project_plain_summary.docx");
+  fs.writeFileSync(out, buf);
+  console.log(`wrote ${out} (${(buf.length / 1e6).toFixed(1)} MB), ${figN} figures, ${REG.length} tests: ${nPass} pass, ${nFail} fail, ${nPart} part`);
+});
+
+module.exports = { REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, fmt };

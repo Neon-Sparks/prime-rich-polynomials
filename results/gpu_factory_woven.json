@@ -1,0 +1,55 @@
+{
+  "rows": [
+    {
+      "shapes": 2,
+      "dimension": 4,
+      "constants": [
+        247757,
+        9928954
+      ],
+      "digits": 36,
+      "gpu_primes_per_second": 34188862.05707505,
+      "gpu_tests_per_second": 224338893.4736219,
+      "gpu_sieve_to": 1000,
+      "gpu_2d_same_digits": 48059858.724469416,
+      "vs_2d_gpu": 0.7113808272529936,
+      "verdict_mismatches": 0,
+      "bpsw_failed": 0
+    },
+    {
+      "shapes": 3,
+      "dimension": 8,
+      "constants": [
+        247757,
+        8869960,
+        9355837
+      ],
+      "digits": 68,
+      "gpu_primes_per_second": 5444807.1537096575,
+      "gpu_tests_per_second": 49950220.373299174,
+      "gpu_sieve_to": 10000,
+      "gpu_2d_same_digits": 5909027.0510322945,
+      "vs_2d_gpu": 0.9214388606933964,
+      "verdict_mismatches": 0,
+      "bpsw_failed": 0
+    },
+    {
+      "shapes": 4,
+      "dimension": 16,
+      "constants": [
+        247757,
+        9928954,
+        1350,
+        669
+      ],
+      "digits": 122,
+      "gpu_primes_per_second": 463641.82172148494,
+      "gpu_tests_per_second": 6160488.005868883,
+      "gpu_sieve_to": 100000,
+      "gpu_2d_same_digits": 868794.3786686041,
+      "vs_2d_gpu": 0.5336611666755939,
+      "verdict_mismatches": 0,
+      "bpsw_failed": 0
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+numpy
+cupy-cuda12x[ctk]
+cypari
+pillow
+matplotlib
+gmpy2

@@ -1,0 +1,50 @@
+{
+  "rows": [
+    {
+      "digits": 78,
+      "gpu_tested": 24000000,
+      "gpu_tests_per_second": 109638703.92500368,
+      "cpu_tested": 3000000,
+      "cpu_seconds": 9.331265300002997,
+      "cpu_tests_per_second": 321499.80774837005,
+      "ratio": 341.02261115756306,
+      "verdict_mismatches": 0,
+      "primes_among_checked": 624406
+    },
+    {
+      "digits": 309,
+      "gpu_tested": 3000000,
+      "gpu_tests_per_second": 1262664.1531758232,
+      "cpu_tested": 120000,
+      "cpu_seconds": 10.880994099999953,
+      "cpu_tests_per_second": 11028.404105099233,
+      "ratio": 114.49201000822973,
+      "verdict_mismatches": 0,
+      "primes_among_checked": 6244
+    },
+    {
+      "digits": 1002,
+      "gpu_tested": 60000,
+      "gpu_tests_per_second": 24172.655609912028,
+      "cpu_tested": 8000,
+      "cpu_seconds": 19.69238960000075,
+      "cpu_tests_per_second": 406.248310260919,
+      "ratio": 59.50216899212893,
+      "verdict_mismatches": 0,
+      "primes_among_checked": 120
+    },
+    {
+      "digits": 5010,
+      "gpu_tested": 4096,
+      "gpu_tests_per_second": 178.09973711376034,
+      "cpu_tested": 240,
+      "cpu_seconds": 35.420730499994534,
+      "cpu_tests_per_second": 6.775693121293392,
+      "ratio": 26.285094960109912,
+      "verdict_mismatches": 0,
+      "primes_among_checked": 1
+    }
+  ],
+  "27A": true,
+  "27B": true
+}

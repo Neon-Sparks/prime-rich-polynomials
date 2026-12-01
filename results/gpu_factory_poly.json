@@ -1,0 +1,54 @@
+{
+  "rows": [
+    {
+      "family": "3D Shanks cubic",
+      "dimension": 3,
+      "digits": 35,
+      "gpu_primes_per_second": 53523576.787430845,
+      "gpu_tests_per_second": 324190299.87041515,
+      "gpu_sieve_to": 1000,
+      "richness_at_test": 13.30542787039062,
+      "cpu_own_formula": 25879.035200580984,
+      "vs_own_cpu": 2068.221491743604,
+      "gpu_2d_same_digits": 53336574.002161644,
+      "gpu_2d_sieve_to": 1000,
+      "vs_2d_gpu": 1.0035060891849112,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    },
+    {
+      "family": "4D Washington quartic",
+      "dimension": 4,
+      "digits": 60,
+      "gpu_primes_per_second": 9782190.798251444,
+      "gpu_tests_per_second": 80345348.10611041,
+      "gpu_sieve_to": 10000,
+      "richness_at_test": 16.820632860384073,
+      "cpu_own_formula": 3852.322563920535,
+      "vs_own_cpu": 2539.296913988439,
+      "gpu_2d_same_digits": 8639032.503345137,
+      "gpu_2d_sieve_to": 10000,
+      "vs_2d_gpu": 1.1323248054065849,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    },
+    {
+      "family": "5D Lehmer quintic",
+      "dimension": 5,
+      "digits": 75,
+      "gpu_primes_per_second": 4412726.202509734,
+      "gpu_tests_per_second": 46117372.37835832,
+      "gpu_sieve_to": 10000,
+      "richness_at_test": 16.524159523881416,
+      "cpu_own_formula": 1813.059911555997,
+      "vs_own_cpu": 2433.855701283838,
+      "gpu_2d_same_digits": 5072906.084767742,
+      "gpu_2d_sieve_to": 10000,
+      "vs_2d_gpu": 0.869861599795764,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    }
+  ],
+  "14B": true,
+  "14C": false
+}

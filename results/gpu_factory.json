@@ -1,0 +1,83 @@
+{
+  "rows": [
+    {
+      "digits": 19,
+      "dodges_to": 37,
+      "gpu_primes_per_second": 131278121.4438869,
+      "gpu_tests_per_second": 466040799.7942506,
+      "gpu_sieve_to": 1000,
+      "gpu_primes": 1050508913,
+      "cpu_formula_sieve": 64256.198280637174,
+      "cpu_standard_sieve": 62465.53656048609,
+      "ratio": 2043.0421493430615,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    },
+    {
+      "digits": 31,
+      "dodges_to": 67,
+      "gpu_primes_per_second": 66239567.432220675,
+      "gpu_tests_per_second": 371878461.0493895,
+      "gpu_sieve_to": 1000,
+      "gpu_primes": 529940081,
+      "cpu_formula_sieve": 22288.108521865386,
+      "cpu_standard_sieve": 22306.46632992866,
+      "ratio": 2969.5231173100165,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    },
+    {
+      "digits": 69,
+      "dodges_to": 157,
+      "gpu_primes_per_second": 5934486.797651559,
+      "gpu_tests_per_second": 56765798.23520805,
+      "gpu_sieve_to": 10000,
+      "gpu_primes": 47738588,
+      "cpu_formula_sieve": 2509.6679299886846,
+      "cpu_standard_sieve": 2569.4624163034655,
+      "ratio": 2309.621950489222,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    },
+    {
+      "digits": 100,
+      "dodges_to": 233,
+      "gpu_primes_per_second": 1782116.6036186325,
+      "gpu_tests_per_second": 24910792.123392407,
+      "gpu_sieve_to": 10000,
+      "gpu_primes": 14328161,
+      "cpu_formula_sieve": 725.1890480714342,
+      "cpu_standard_sieve": 709.4850164433057,
+      "ratio": 2457.4510720452668,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    },
+    {
+      "digits": 182,
+      "dodges_to": 431,
+      "gpu_primes_per_second": 190404.43260901942,
+      "gpu_tests_per_second": 3890475.9058044953,
+      "gpu_sieve_to": 100000,
+      "gpu_primes": 1558119,
+      "cpu_formula_sieve": 91.63449003788183,
+      "cpu_standard_sieve": 95.49572199747324,
+      "ratio": 1993.8530085573614,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    },
+    {
+      "digits": 300,
+      "dodges_to": 701,
+      "gpu_primes_per_second": 24432.524618209936,
+      "gpu_tests_per_second": 823130.0566852757,
+      "gpu_sieve_to": 100000,
+      "gpu_primes": 212275,
+      "cpu_formula_sieve": 17.457559611914423,
+      "cpu_standard_sieve": 15.754162022089687,
+      "ratio": 1399.5383754287882,
+      "bpsw_checked": 300,
+      "bpsw_failed": 0
+    }
+  ],
+  "13B": true
+}
