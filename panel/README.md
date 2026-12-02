@@ -18,7 +18,7 @@ From a terminal: `python panel/server.py` (add `--no-browser` to start it withou
 
 **Choose a run**
 
-- *Method.* Five are offered:
+- *Method.* Nine are offered: the ones below, the step-changing spiral, and three newer ones (spiral formula, any size; space spiral; step-changing spiral, faster arithmetic), each described in its own section further down:
   - **2D formula**: n² + n + A, probable primes of exactly the number of digits you ask for, any number of digits from 20 to 327 (the program's own limit).
   - **Roof formula**: 2^b minus a small amount; probable primes. Any size from 78 digits up, in steps of about 9.6 digits. Timed sizes: 78 to 1,002 digits, 2,004, 5,010, 10,019, then 24,044 and 30,209 digits (these two in batches of 8,192 candidates, about 45 minutes each).
   - **Proven shape**: 2^b − n·2^a + 1; every prime it finds is proven. Any size from 78 digits up. Timed sizes: 78 to 309 digits, 10,019 digits (batches of 4,096, a few minutes), 30,209 digits (batches of 8,192, about 50 minutes) and 101,108 digits (batches of 8,192, **about 10 hours each**).
@@ -39,6 +39,8 @@ From a terminal: `python panel/server.py` (add `--no-browser` to start it withou
 - 24,044 digits and up: the batch carries on from its last save (every 5 minutes).
 - Proven shape at 10,019 digits: that batch (4,096 candidates, about 3 minutes) is started again.
 - Spiral formula: the candidates are tested again if the stop came on the graphics card; if it came during the proofs, the primes stay listed as not checked.
+- Spiral formula, any size, and space spiral: the batch being tested on the card is tested again; finished batches are not. A stop during the checks or proofs leaves those primes listed as not checked.
+- Step-changing spiral (both kinds): the next run goes on after the last candidate tested.
 - Prime maker: nothing is saved; it starts again.
 
 **Big numbers** are written the same way everywhere on the page: below a million exactly (987,654), from a million up with three figures and a word (1.78 million, 27.8 billion, 10 trillion). Point at one to see the exact value; the run's record keeps exact values. Where exactness is the point, the prime maker shows its count once in full: "Exact count: 346,065,536,839 (matches the known count)".
@@ -70,6 +72,33 @@ N(z, m) = |z·(z+1)·(z+2)···(z+m−1) − i|², with z = a + bi a grid point
 - A find whose proof does not finish ("not proven", "too small") is listed as "probable (proof did not finish)", never as proven. A failed confirmation or a proof that finds a factor stops the run in red.
 - Timed sizes: 1,500 steps (about 8,200 digits) and 3,300 steps (about 20,300 digits). Every other size is untested: no estimate at first, the speed is measured live.
 - Stop works in every phase and keeps what was proven; the next run at the size starts again at the batch that was cut off.
+
+## Spiral formula, any size
+
+The same numbers as the spiral formula, |z^L − i|² with z = a + bi, but tested with roomier arithmetic (`gpu/gpu_spiral_wide.py`, round 43): each digit is carried in two words instead of one, so z can be much larger. That means any number of digits, not only the fixed bands of the spiral formula, and an endless supply of candidates. Every prime it finds is proven by the same curve proof (`formulas/spiral_proof.py`).
+
+- *Size*: type the digits (300 or more). The panel picks L, a power of two: the smallest one for which the grid points needed (a² + b² about 10^(digits / L)) still fit the program's arithmetic (a² + b² up to 2^59 / L, with a quarter to spare). A smaller L with fuller numbers is faster. The page says which L it chose, for example "Uses 3,000 digits with L = 256".
+- *How many*: how many candidates to test (default 1,024). Up to 8,192 go to the card at once; more go in several batches, and the batch is made smaller if the card's memory is short.
+- *Candidates*: a patch of the grid 400 columns by 120 rows, starting near the needed size, sieved on the card (the primes 1 mod 4L below 4 billion; below 100 million when L is under 256, where listing those primes takes long). When a patch is used up, the next one to the right is sieved. The next run at the same size carries on where the last one stopped.
+- *Phases*: listing the sieve primes, the sieve, the test on the card (with "% of the squarings done"), then each find is checked with GMP and PARI's BPSW and proven on the processor, several at once.
+- Timed sizes: 24,662 digits (L = 2,048, 8.0 tests a second) and 35,072 digits (L = 4,096, 3.2 tests a second). Every other size is untested: no estimate at first, every prime re-checked with GMP, and the measured speed is saved. At 3,000 digits a batch of 1,000 takes under half a minute and found 5 proven primes in the panel's test run.
+
+## Space spiral
+
+|z^L − i·w^L|², with w = c + di a grid point and z = 3w + 1 (`gpu/gpu_space.py`, round 46). **Its primes are probable primes: no proof is known for this shape.** The page, the table, the primes file and the end of the run all say so.
+
+- *Size*, *how many* and *candidates*: as for the spiral formula, any size (the room here is a bit smaller: up to 2^58 / L).
+- *Checks*: each candidate the card passes is checked again on the processor with GMP's Fermat test to base 3 and PARI's BPSW; only then is it listed as probable. The card can also flag a candidate whose carry did not settle; that is not a verdict, so it is re-tested with GMP and kept only if GMP passes it.
+- Timed size: 35,222 digits (L = 4,096, 3.2 tests a second). Other sizes are untested.
+- Clicking one of its primes says that no proof is known for the shape; the panel does not offer a proof for it.
+
+## Step-changing spiral, faster arithmetic
+
+The same numbers, the same sieve, the same checks and the same proof as the step-changing spiral; only the test on the card is different. It uses `gpu/gpu_step2.py` (round 45: Montgomery's method with McLaughlin's moduli), which needs shorter transforms and is about 1.5 times as fast (10.6 against 7.0 tests a second at about 8,200 digits; 1.9 against 1.3 at about 20,300). The original step-changing spiral is still offered as it was.
+
+- If a carry does not settle on the card for some candidate, that candidate is re-tested with GMP on the processor. A number that shares a factor with the method's modulus gets the program's own verdict. The program's log line says how many of each there were.
+- Below 2,000 digits the candidates are tested on the processor with GMP, exactly as in the step-changing spiral.
+- Timed sizes: 1,500 steps and 3,300 steps. At 600 steps (about 2,800 to 3,400 digits) the panel's test run found and proved one prime in about half a minute.
 
 ## No fixed limits
 

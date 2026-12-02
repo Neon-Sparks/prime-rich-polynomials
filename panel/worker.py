@@ -533,6 +533,145 @@ def run_spiral(L, count, start, work, opt, **_):
     return f"{len(za):,} candidates tested; {len(found)} passed on the graphics card."
 
 
+# ------------------------------------------------------------------ spiral formula, any size (gpu_spiral_wide.py) and space spiral (gpu_space.py)
+def run_grid(method, digits, count, start, batch, work, opt, **_):
+    """As the programs' own hunt commands do: sieve a patch of the grid on the card, test the survivors on the card, then
+    check them on the processor (and, for the wide spiral, prove them). Candidates are taken patch after patch to the right;
+    the start point is patch * 10^6 + position among that patch's survivors. Nothing is written to the programs' own records."""
+    from multiprocessing import Pool
+    import numpy as np
+    import catalog
+    import gpu_spiral as gs
+    import spiral_lab as sl
+    wide = method == "wide"
+    if wide:
+        import gpu_spiral_wide as mod
+    else:
+        import gpu_space as mod
+    L = catalog.grid_L(method, digits)
+    if L is None:
+        raise SystemExit("This size is beyond the program's arithmetic.")
+    num = (lambda x, y: sl.spiral(x, y, L)) if wide else (lambda x, y: mod.number(x, y, L))
+    limit, W, H = catalog.grid_limit(L), catalog.GRID_COLS, catalog.GRID_ROWS
+    f = mod.Wide(L) if wide else mod.Space(L)
+    A0 = (mod.window_for(L, int(10 ** (digits / L)) + 1, rows=H, cols=W) if wide else mod.window_for(L, digits, rows=H, cols=W))[0]
+    if wide:
+        form = lambda x, y: f"|({x} + {y}i)^{L} − i|²"
+        plain = lambda x, y: f"|({x} + {y}i)^{L} - i|^2"
+        coords = "z = a + bi, columns a"
+    else:
+        form = lambda x, y: f"|z^{L} − i·w^{L}|² with w = {x} + {y}i, z = 3w + 1"
+        plain = lambda x, y: f"|z^{L} - i*w^{L}|^2 with w = {x} + {y}i, z = 3w + 1"
+        coords = "w = c + di, columns c"
+    pf = opt["file"]([(f"Spiral formula, any size |z^{L} - i|^2 (gpu/gpu_spiral_wide.py); proven by the curve proof on the processor" if wide else
+                       f"Space spiral |z^{L} - i*w^{L}|^2 with z = 3w + 1 (gpu/gpu_space.py); probable primes; no proof is known for this shape"),
+                      "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
+    emit("constants", L=L, first_column=A0, columns=W, rows=H, sieved_to=limit)
+    emit("phase", text=f"Listing the sieve primes (the primes 1 mod {4 * L:,} below {catalog.fmt_big(limit)})")
+    ps, hs = gs.Spiral.sieve_primes(f, limit)
+    k, pos = divmod(max(0, start), 10 ** 6)
+    first_k = k
+    cache = {}
+
+    def survivors(k):
+        if k not in cache:
+            cache.clear()
+            emit("phase", text=f"Sieving patch {k + 1:,} of the grid on the graphics card ({coords} {A0 + k * W:,} to {A0 + (k + 1) * W - 1:,}, rows 1 to {H})")
+            a, b, fac, _, secs = f.sieve(A0 + k * W, W, 1, H, limit, primes=(ps, hs))
+            if len(a) == 0:
+                raise SystemExit("The grid points at this size have run out within the program's arithmetic. Choose a slightly different size.")
+            keep = fac == 0
+            cache[k] = (a[keep], b[keep])
+        return cache[k]
+
+    def take(n):
+        nonlocal k, pos
+        xa, xb, empty = [], [], 0
+        while n > 0:
+            a, b = survivors(k)
+            ga, gb = a[pos:pos + n], b[pos:pos + n]
+            xa.append(ga)
+            xb.append(gb)
+            n -= len(ga)
+            pos += len(ga)
+            empty = empty + 1 if len(ga) == 0 else 0
+            if empty > 50:
+                raise SystemExit("The sieve left no candidates in 50 patches of the grid in a row.")
+            if pos >= len(a):
+                k, pos = k + 1, 0
+        return np.concatenate(xa), np.concatenate(xb)
+
+    chk = Checker(opt["check"], digits)
+    out, found, flagged, tested = Primes(), [], [], 0
+    batch = max(1, batch or count)
+    nb = -(-count // batch)
+    note = ""
+    for j in range(nb):
+        za, zb = take(min(batch, count - tested))
+        note = used(f"{'|z^L − i|²' if wide else '|z^L − i·w^L|² with z = 3w + 1'}, with L = {L:,}; {coords} from {A0 + first_k * W:,} to "
+                    f"{A0 + (k + 1) * W - 1:,}, rows 1 to {H} (patches {first_k + 1:,} to {k + 1:,} of the grid), sieved with the primes "
+                    f"1 mod {4 * L:,} below {catalog.fmt_big(limit)}; {tested + len(za):,} candidates taken.", L=L)
+        emit("batch", size=int(len(za)))
+        emit("phase", text=f"Batch {j + 1} of {nb}: testing {len(za):,} candidates on the graphics card (Fermat test to base 3)")
+        flags = f.test(za, zb, progress=[time.perf_counter(), 15])
+        tested += len(za)
+        if chk.on and not chk.sampled:
+            emit("phase", text="Re-checking a sample of the candidates the card called composite, with GMP on the processor")
+        chk.composites([f.number(int(x), int(y)) for x, y, fl in zip(za, zb, flags) if fl == 0][:8])
+        for x, y, fl in zip(za, zb, flags):
+            if fl == 1:
+                x, y = int(x), int(y)
+                found.append((out.add(form(x, y), len(str(f.number(x, y))), "checking", **({"a": x, "b": y} if wide else {"c": x, "d": y})), x, y))
+            elif fl == 2:
+                flagged.append((int(x), int(y)))
+        emit("progress", unit="batches", done=j + 1, total=nb, tests=tested, found_total=out.n)
+        emit("next", start=k * 10 ** 6 + pos)
+    del f
+    free_gpu()
+    if flagged:                                                # flagged on the card: not a verdict; GMP decides
+        emit("phase", text=f"{len(flagged)} candidate(s) flagged on the card (a carry did not settle): re-testing them with GMP on the processor")
+        with Pool(min(8, len(flagged))) as pool:
+            again = pool.map(mod._gmp, [(x, y, L) for x, y in flagged])
+        for (x, y), g in zip(flagged, again):
+            if g:
+                found.append((out.add(form(x, y), len(str(num(x, y))), "checking",
+                                      flagged_on_card=True), x, y))
+    proven = confirmed = 0
+    if found:
+        what = (f"Confirming {len(found)} prime(s) with GMP and PARI, then proving them on the processor (several at once)" if wide else
+                f"Checking {len(found)} probable prime(s) with GMP and PARI on the processor")
+        emit("phase", text=what)
+        jobs = [(x, y, L) for _, x, y in found]
+        with Pool(min(8, len(found))) as pool:
+            fermat = pool.map(mod._gmp, jobs)
+            bpsw = pool.map(mod._bpsw, jobs)
+            proofs = pool.map(mod._prove, jobs) if wide else [None] * len(jobs)
+        for (i, x, y), g, p, pr in zip(found, fermat, bpsw, proofs):
+            g, p = bool(g), bool(p)
+            if chk.on and not g:
+                chk.fail(f"the card said {plain(x, y)} is (probably) prime, GMP says it is not.")
+            details = {"gmp_fermat_base_3": g, "pari_bpsw": p}
+            if chk.on:
+                details["recheck"] = "double-checked on the processor (GMP Fermat test to base 3)"
+            if wide:
+                v, secs = pr[2], pr[4]
+                label = "proven" if g and p and v == "PROVEN" else ("probable" if g and p else "not confirmed")
+                details.update(curve_proof=v, proof_seconds=round(secs))
+                proven += label == "proven"
+            else:
+                label = "probable" if g and p else "not confirmed"
+                details["note"] = "probable prime; no proof is known for this shape"
+            confirmed += g and p
+            emit("update", id=i, label=label, details=details)
+            N = num(x, y)
+            pf.write([line(plain(x, y), len(str(N)), label, N if opt["full"] else None)])
+    pf.close(note)
+    if wide:
+        return f"{tested:,} candidates tested; {len(found)} passed on the graphics card; {proven} proven."
+    return (f"{tested:,} candidates tested; {len(found)} passed on the graphics card; {confirmed} probable primes "
+            "(probable primes; no proof is known for this shape).")
+
+
 # ------------------------------------------------------------------ prime maker (gpu_wheel.py)
 def run_wheel(x, opt, **_):
     """Counts every prime up to x. Keeps, as asked: only the count; the largest N primes; or every prime from a start."""
@@ -607,10 +746,38 @@ def _step_try(args):
     return stp._try(args)
 
 
-def run_step(m, count, start, batch, work, opt, **_):
+def step2_card(Ns, chk):
+    """The card test of gpu/gpu_step2.py (Step2): flags for each N. A candidate whose carry did not settle on the card is
+    re-tested with GMP on the processor; numbers sharing a factor with Q get the program's own forced verdict."""
+    import gmpy2
+    import gpu_step2 as g2
+    from gpu_under import cp
+    f = g2.Step2(max(int(N).bit_length() for N in Ns))
+    flags = [bool(x) for x in f.test(Ns, progress=[time.perf_counter(), 15])]
+    bad = cp.asnumpy(f.bad).astype(bool).tolist()
+    shared = len(f.shared)
+    del f
+    cp.get_default_memory_pool().free_all_blocks()
+    redo = [j for j, b in enumerate(bad) if b]
+    if redo:
+        emit("phase", text=f"{len(redo)} candidate(s) had a carry that did not settle on the card; re-testing them with GMP on the processor")
+        for j in redo:
+            N = gmpy2.mpz(Ns[j])
+            flags[j] = bool(gmpy2.powmod(3, N - 1, N) == 1)
+    print(f"Faster arithmetic: {len(Ns):,} tested on the card; {len(redo)} unsettled carry(s) re-tested with GMP; {shared} number(s) "
+          "sharing a factor with the method's modulus got the program's own verdict.", flush=True)
+    return flags
+
+
+def run_step2(m, count, start, batch, work, opt, **_):
+    """The step-changing spiral with the card test of gpu/gpu_step2.py; everything else as run_step."""
+    return run_step(m, count, start, batch, work, opt, card=step2_card)
+
+
+def run_step(m, count, start, batch, work, opt, card=None, **_):
     """Sieve a block of columns on the card, test the survivors (on the card from 2,000 digits, else with GMP on the
     processor), then confirm each find with GMP and PARI's BPSW and prove it (step_proof.prove). As gpu_step.hunt does,
-    without its record in results/gpu_step.json."""
+    without its record in results/gpu_step.json. With `card` (run_step2), that function does the test on the card."""
     from multiprocessing import Pool
     import gmpy2
     import catalog
@@ -626,7 +793,8 @@ def run_step(m, count, start, batch, work, opt, **_):
     limit = catalog.step_limit(digits0)
     on_card = digits0 >= catalog.STEP_CARD_FROM
     chk = Checker(opt["check"], digits0)
-    pf = opt["file"]([f"Step-changing spiral |z(z+1)...(z+{m - 1}) - i|^2, {m} steps; every prime proven by step_proof.prove",
+    pf = opt["file"]([f"Step-changing spiral |z(z+1)...(z+{m - 1}) - i|^2, {m} steps; every prime proven by step_proof.prove"
+                      + ("; tested on the card with the faster arithmetic (gpu/gpu_step2.py)" if card else ""),
                       "columns: formula with z and m, digits, kind, proof seconds" + (", the number in full" if opt["full"] else "")])
     out, tested, proven = Primes(), 0, 0
     p_guess = catalog.step_chance(digits0, limit)
@@ -649,7 +817,12 @@ def run_step(m, count, start, batch, work, opt, **_):
             # ---- 2. test a batch (on the card, or with GMP on the processor below 2,000 digits)
             part = part_all[i:i + (batch if on_card else 4 * workers)]
             Ns = [stp.number(z, m) for z in part]
-            if on_card:
+            if on_card and card:
+                emit("batch", size=len(part))
+                emit("phase", text=f"Testing {len(part):,} candidates on the graphics card (Fermat test to base 3, faster arithmetic)")
+                flags = card(Ns, chk)
+                chk.composites([N for N, fl in zip(Ns, flags) if not fl][:8], lambda N: "a candidate")
+            elif on_card:
                 emit("batch", size=len(part))
                 emit("phase", text=f"Testing {len(part):,} candidates on the graphics card (Fermat test to base 3)")
                 f = gs.Step(gs.nl_for(Ns))
@@ -712,7 +885,8 @@ def digits_of(bits):
 
 ENGINES = {"factory": run_factory, "deep": run_deep, "kara": run_kara, "roof_ntt": run_roof_ntt,
            "proven_small": run_proven_small, "proven_big": run_proven_big, "spiral": run_spiral, "wheel": run_wheel,
-           "step": run_step}
+           "step": run_step, "step2": run_step2,
+           "wide": lambda *a, **k: run_grid("wide", *a, **k), "space": lambda *a, **k: run_grid("space", *a, **k)}
 
 
 def info():

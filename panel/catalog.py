@@ -17,7 +17,8 @@ CHANCE_K = 1.781                       # the programs' own rule: chance = 1.781 
 # Measured with the panel's own test runs on 2 December 2026 (the routines were already compiled and cached;
 # the very first run on a computer compiles them and takes longer).
 STARTUP = {"factory": 2, "deep": 2, "kara": 3, "roof_ntt": 10, "proven_small": 2, "proven_big": 10,
-           "spiral": 10, "wheel": 1, "step": 10}
+           "spiral": 10, "wheel": 1, "step": 10,
+           "wide": 15, "space": 15, "step2": 10}     # the three newer ones: not timed by the panel (start, list of sieve primes)
 
 
 def load(name):
@@ -188,6 +189,15 @@ METHOD_TEXT = {
     "wheel": ("Prime maker", "proven",
               "Counts every prime up to the number you choose and shows the largest ones. The count is compared with the "
               "known count where one is known."),
+    "wide": ("Spiral formula, any size", "proven",
+             "The spiral formula |z^L − i|² with roomier arithmetic, so z can be large: any number of digits, not only a few "
+             "fixed bands. The candidates come from a patch of the grid sieved on the card; every prime it finds is proven."),
+    "space": ("Space spiral", "probable",
+              "|z^L − i·w^L|² with z = 3w + 1, w = c + di a grid point. Probable primes only: no proof is known for this shape. "
+              "Each one the card passes is checked again on the processor (GMP and PARI)."),
+    "step2": ("Step-changing spiral, faster arithmetic", "proven",
+              "The same numbers as the step-changing spiral, tested on the card with faster general arithmetic (about 1.5 times "
+              "as fast). Every prime it finds is proven the same way."),
 }
 
 
@@ -225,6 +235,8 @@ def ntt_lg(nl):
 def gpu_bytes(eng, v, batch):
     """None per candidate if the size is beyond the transform of gpu_ntt.py (lengths up to 2^26). Otherwise roughly how much card memory a run needs: the fixed part (the list of primes to a billion and its roots,
     the library) and the part per candidate in a batch."""
+    if eng in ("wide", "space", "step2"):
+        return new_gpu_bytes(eng, v)
     base = 1.0e9
     if eng in ("roof_ntt", "proven_big", "step"):
         nl0 = v if eng != "step" else int(step_digits(v, step_width(v) - 1, STEP_ROWS) / LOG10_2) // 32 + 2
@@ -334,6 +346,40 @@ def make_size(method, v, gpu_ok=True, r=None):
             return None
         s.update(label=f"every prime up to {fmt_big(v)}", digits=len(str(v)), engine="wheel", amount={"kind": "none"},
                  tested="wheel" in r and v <= 10 ** 13)
+    elif method in ("wide", "space"):
+        if not (isinstance(v, int) and v >= GRID_MIN_DIGITS):
+            return None
+        L = grid_L(method, v)
+        if L is None:
+            return None
+        row = grid_tested(method, L, v)
+        s.update(label=f"about {fmt_int(v)} digits (L = {fmt_int(L)})", digits=v, L=L, engine=method, tested=row is not None,
+                 rate_row=row, hit=(row or {}).get("hit"),
+                 amount={"kind": "candidates", "min": 1, "max": 10 ** 6, "default": 1024,
+                         "text": "How many candidates to test"})
+        room = "2^59 / L" if method == "wide" else "2^58 / L"
+        s["notes"].append(f"L = {fmt_int(L)}: the smallest power of two for which the grid points needed (norm about "
+                          f"10^(digits / L)) fit the program's arithmetic (norm up to {room}); a smaller L is faster.")
+        s["notes"].append(f"Candidates: a patch of the grid {GRID_COLS} columns by {GRID_ROWS} rows, sieved on the card with the "
+                          f"primes 1 mod {fmt_int(4 * L)} below {fmt_big(grid_limit(L))}; the next patch to the right when it is used up.")
+        if method == "space":
+            s["notes"].append("Probable primes; no proof is known for this shape. Each one is checked again on the processor "
+                              "(GMP Fermat test to base 3 and PARI's BPSW); a candidate the card flags as unsettled is re-tested with GMP.")
+        else:
+            s["notes"].append("Each prime the card finds is then checked with GMP and PARI and proven on the processor "
+                              "(the spiral formula's curve proof, formulas/spiral_proof.py).")
+    elif method == "step2":
+        if not (isinstance(v, int) and v >= 8):
+            return None
+        lo, hi = step_digits(v), step_digits(v, step_width(v) - 1, STEP_ROWS)
+        s.update(label=f"{fmt_int(v)} steps: {fmt_int(lo)} to {fmt_int(hi)} digits", digits=lo, digits_max=hi, engine="step2",
+                 tested=v in STEP2_TESTED,
+                 amount={"kind": "primes", "min": 1, "max": 10 ** 6, "default": 1, "text": "How many proven primes to find"})
+        s["notes"].append(f"Candidates: columns 0 to {step_width(v) - 1}, rows 1 to {STEP_ROWS}, sieved on the card to "
+                          f"{fmt_big(step_limit(lo))}; then " + ("tested on the processor with GMP (below 2,000 digits the card is "
+                                                                   "not worth starting, so this is the same as the step-changing spiral)"
+                                                                   if lo < STEP_CARD_FROM else "tested on the card with the faster arithmetic (gpu/gpu_step2.py)")
+                          + ", and every find confirmed (GMP, PARI BPSW) and proven on the processor.")
     else:
         return None
     return s
@@ -344,7 +390,9 @@ def method_sizes(method, gpu_ok=True, info=None):
     r = rates()
     vals = {"two_d": [20, 100, 300, LIMIT_2D], "roof": [8, 19, 32, 104] + list(KARA) + list(ROOF_NTT),
             "proven": [8, 32] + list(PROVEN_BIG), "spiral": [2048, 4096, 8192, 16384], "wheel": WHEEL_SIZES,
-            "step": [100, 600, 1500, 3300]}[method]
+            "step": [100, 600, 1500, 3300],
+            "wide": [3000] + [x["digits"] for x in grid_rows("wide")], "space": [3000] + [x["digits"] for x in grid_rows("space")],
+            "step2": [600, 1500, 3300]}[method]
     return [s for s in (make_size(method, v, gpu_ok, r) for v in vals) if s]
 
 
@@ -368,6 +416,15 @@ SIZE_INPUT = {
     "wheel": {"kind": "up_to", "text": "Any whole number from 10 up to 10¹⁸ (the limit of the program's arithmetic). "
                                        "Type it in full (1000000000) or as 1e9. Timed up to 10¹³.",
               "hints": [10 ** 9, 10 ** 11, 10 ** 13, 10 ** 15]},
+    "wide": {"kind": "digits", "text": "Any whole number of digits from 300 up; it is used as typed, and the panel picks L. "
+                                       "Timed: 24,662 digits (L = 2,048) and 35,072 digits (L = 4,096).",
+             "hints": [3000, 24662, 35072]},
+    "space": {"kind": "digits", "text": "Any whole number of digits from 300 up; it is used as typed, and the panel picks L. "
+                                        "Timed: 35,222 digits (L = 4,096).",
+              "hints": [3000, 35222]},
+    "step2": {"kind": "digits", "text": "Any size from about 300 digits up; the number of steps m is chosen from the digits. "
+                                        "Timed: 1,500 steps (about 8,200 digits) and 3,300 steps (about 20,300 digits).",
+              "hints": [600, 3000, 8224, 20354]},
 }
 
 
@@ -435,6 +492,21 @@ def resolve(method, body):
             note = (f"Uses exactly {fmt_int(d)} digits." if s["digits"] == d else
                     f"This method works in steps: the nearest size it can do is {fmt_int(s['digits'])} digits.")
             return s, note, None
+        if method == "step2":
+            if d < STEP_MIN_DIGITS:
+                return None, None, f"The step-changing spiral starts at about {STEP_MIN_DIGITS} digits (fewer steps give numbers too small to be worth a proof)."
+            m = step_m_for(d)
+            s = make_size("step2", m)
+            return s, (f"{fmt_int(m)} steps: the candidates have {fmt_int(s['digits'])} to {fmt_int(s['digits_max'])} digits "
+                       f"(the steps are chosen so that the smallest has at least {fmt_int(d)})."), None
+        if method in ("wide", "space"):
+            if d < GRID_MIN_DIGITS:
+                return None, None, f"{METHOD_TEXT[method][0]} starts at {GRID_MIN_DIGITS} digits here."
+            s = make_size(method, d)
+            if s is None:
+                return None, None, (f"{fmt_int(d)} digits is beyond the sizes this program can take here "
+                                    f"(L up to {fmt_int(GRID_LS[-1])}, about {fmt_big(grid_max_digits(method))} digits).")
+            return s, f"Uses {fmt_int(d)} digits with L = {fmt_int(s['L'])} (the smallest power of two that fits).", None
         if method == "step":
             if d < STEP_MIN_DIGITS:
                 return None, None, f"The step-changing spiral starts at about {STEP_MIN_DIGITS} digits (fewer steps give numbers too small to be worth a proof)."
@@ -511,6 +583,10 @@ def expected_primes(s, amount, batch):
         return amount * SPIRAL_HIT.get(v, 0.0) if v in SPIRAL_HIT else None
     if eng == "wheel":
         return PI.get(v) or v / (math.log(v) - 1.08)
+    if eng == "step2":
+        return amount
+    if eng in ("wide", "space"):
+        return amount * s["hit"] if s.get("hit") else None
     return None
 
 
@@ -532,9 +608,11 @@ def estimate(method, s, amount, start=None, left=None, scale=1.0, batch=None, me
                 tests = math.ceil(amount / (2048 * p)) * 2048
             elif eng == "wheel":
                 tests = v
-            elif eng == "step":
+            elif eng in ("step", "step2"):
                 ppt = measured.get("primes_per_test")
                 tests = amount / ppt if ppt else amount / step_chance(digits, step_limit(digits))
+            elif eng in ("wide", "space"):
+                tests = amount
             else:
                 tests = amount * batch
             if tests:
@@ -590,6 +668,38 @@ def estimate(method, s, amount, start=None, left=None, scale=1.0, batch=None, me
         notes.append(f"Sieve about {hours_text(t['sieve'])[6:]}; the card tests about {tps:.2f} candidates a second and about one in "
                      f"{round(1 / p):,} is prime (from round 39), so the time is partly luck. Each prime then needs about "
                      f"{hours_text(proof)[6:]} to prove on 8 processor threads (longer if the processor is busy).")
+    elif eng == "step2":
+        t = STEP2_TESTED[v]
+        p = step_chance(digits, step_limit(digits))
+        tps = t["tps"] * (batch or t["batch"]) / t["batch"] if batch and batch < t["batch"] else t["tps"]
+        proof = t["proof8"] or step_proof_seconds(digits)
+        sec += t["sieve"] + amount / (p * tps) + amount * (proof + 30)
+        notes.append(f"Sieve about {hours_text(t['sieve'])[6:]}; the card tests about {tps:.2f} candidates a second with the faster "
+                     f"arithmetic (round 45) and about one in {round(1 / p):,} is prime, so the time is partly luck. Each prime then needs "
+                     f"about {hours_text(proof)[6:]} to prove on 8 processor threads (longer if the processor is busy).")
+    elif eng in ("wide", "space"):
+        row = s["rate_row"]
+        tps = row["tps"] * (row["digits"] / digits) ** 2
+        full = row["batch"]
+        b = min(batch or full, amount)
+        gpu, left = 0.0, amount
+        while left > 0:                                       # below a full batch the card is not fully used (rounds 31 and 32: 256 took 0.37 of 8,192)
+            n = min(b, left)
+            gpu += n / tps if n >= full else (full / tps) * (n / full) ** GRID_SMALL_K
+            left -= n
+        cpu = GRID_CPU[eng](digits)
+        sec += gpu + (cpu * (1 - math.exp(-primes)) if primes else 0.0)
+        notes.append(f"Graphics card part: {hours_text(gpu)} (measured: {row['tps']:.2f} tests a second at {fmt_int(row['digits'])} digits, "
+                     f"{fmt_int(full)} at once; a smaller batch is less efficient).")
+        if eng == "wide":
+            notes.append(f"Each prime found then needs about {hours_text(cpu)[6:]} on the processor for its proof (several at once).")
+        else:
+            notes.append(f"Each prime found is then checked on the processor (GMP and PARI), about {hours_text(cpu)[6:]}. "
+                         "Probable primes; no proof is known for this shape.")
+        if primes:
+            notes.append(f"Expected primes are based on {row['hit_text']}, so they are rough.")
+        else:
+            notes.append("No primes have been counted at this size, so there is no expected number.")
     elif eng == "wheel":
         above = max(0, v - 10 ** 9)
         sec += above * r["wheel"] * (1 + 0.15 * max(0, math.log10(max(v, 1e11)) - 11))
@@ -811,3 +921,93 @@ def step_proof_seconds(digits, workers=8):
 
 def step_chance(digits, limit):
     return min(1.0, STEP_RICH * chance(limit, digits / LOG10_2))
+
+
+# ---------------------------------------------------------------- the step-changing spiral with faster arithmetic (gpu/gpu_step2.py)
+STEP2_TESTED = {1500: {"tps": 10.58, "batch": 4096, "proof8": 111.0, "sieve": 95.0 * 1500 / 3300},   # results/gpu_step2.json, rate new_1500
+                3300: {"tps": 1.94, "batch": 4096, "proof8": None, "sieve": 95.0}}                  # rate new_3300
+_P = (1 << 64) - (1 << 32) + 1
+
+
+def step2_n(bits):
+    """formulas/mclaughlin.params: the transform length for numbers of `bits` bits, or None if beyond 2^26 (copied: no gmpy2 here)."""
+    for lg in range(4, 27):
+        n = 1 << lg
+        w = -(-(int(bits) + 2) // n)
+        if w <= 31 and 2 * n * ((1 << w) - 1) ** 2 < _P // 2:
+            return n
+    return None
+
+
+# ---------------------------------------------------------------- spiral formula, any size (gpu/gpu_spiral_wide.py) and space spiral (gpu/gpu_space.py)
+GRID_MIN_DIGITS = 300
+GRID_LS = [1 << k for k in range(4, 21)]
+GRID_COLS, GRID_ROWS = 400, 120          # the patch of the grid the programs' own hunt commands use
+GRID_ROOM = {"wide": 59, "space": 58}    # norm up to 2^59 / L (Wide.nmax), 2^58 / L (Space.nmax)
+GRID_SMALL_K = math.log(325.56 / (8192 / 9.365)) / math.log(256 / 8192)   # round 41: 256 candidates took 0.37 of the time of 8,192
+GRID_CPU = {"wide": lambda d: interp([(24604, 1100.0), (35061, 1262.0 + 400.0), (46742, 2600.0)], d),   # proof (+ GMP, BPSW)
+            "space": lambda d: 424.0 * (d / 35222) ** 2}                                                # GMP and BPSW (round 46)
+
+
+def grid_nmax(method, L):
+    return (1 << GRID_ROOM[method]) // L
+
+
+def grid_L(method, digits):
+    """The smallest power of two L for which grid points of norm 10^(digits / L) fit the program's arithmetic, with room
+    (a quarter) for the patches further along the grid."""
+    for L in GRID_LS:
+        if digits / L <= math.log10(grid_nmax(method, L) / 1.25):
+            return L
+    return None
+
+
+def grid_max_digits(method):
+    L = GRID_LS[-1]
+    return int(L * math.log10(grid_nmax(method, L) / 1.25))
+
+
+def grid_limit(L):
+    """Sieve depth: the programs' own (4 billion) from L = 256 up; 100 million below, where listing the sieve primes takes long."""
+    return 4 * 10 ** 9 if L >= 256 else 10 ** 8
+
+
+def grid_rows(method):
+    """The measured speeds (results/gpu_spiral_wide.json, results/gpu_space.json, key "rate"), with any primes counted at that L."""
+    d = load("gpu_spiral_wide.json" if method == "wide" else "gpu_space.json") or {}
+    hunt = d.get("53E" if method == "wide" else "56G") or {}
+    rows = []
+    for k, x in sorted((d.get("rate") or {}).items()):
+        if k.startswith("tuned") or not all(f in x for f in ("L", "digits", "tests_per_second")):
+            continue
+        row = {"L": x["L"], "digits": x["digits"], "tps": x["tests_per_second"], "batch": x.get("batch", 8192)}
+        if hunt.get("L") == x["L"] and hunt.get("tested"):
+            found = hunt.get("proven") if method == "wide" else hunt.get("confirmed")
+            if found:
+                row["hit"] = found / hunt["tested"]
+                row["hit_text"] = (f"the {found} prime{'s' if found != 1 else ''} found among {fmt_int(hunt['tested'])} candidates "
+                                   f"in round {'43' if method == 'wide' else '46'}")
+        rows.append(row)
+    return rows
+
+
+def grid_tested(method, L, digits):
+    """A measured row at the same L within 1% of the digits, else None (an untested size)."""
+    for row in grid_rows(method):
+        if row["L"] == L and abs(row["digits"] - digits) <= 0.01 * row["digits"]:
+            return row
+    return None
+
+
+def new_gpu_bytes(eng, v):
+    """Card memory for the three newer methods: the fixed part and the part per candidate."""
+    if eng == "step2":
+        bits = step_digits(v, step_width(v) - 1, STEP_ROWS) / LOG10_2
+        n = step2_n(bits)
+        if n is None:
+            return 0.4e9, None
+        return 0.4e9, float(4 * n * 8 + 4 * n * 4 + bits / 8 + 64)     # 4 strings of 64-bit words, 4 of 32-bit digits, the exponent
+    L = grid_L(eng, v)
+    if L is None:
+        return 0.4e9, None
+    return 0.4e9, float(24 * L + v / LOG10_2 / 8 + 64)                 # two digit strings (32-bit), two transforms (64-bit), the exponent

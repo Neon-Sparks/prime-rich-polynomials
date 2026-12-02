@@ -335,7 +335,7 @@ function renderMethods() {
 }
 
 function currentMethod() { return S.methods.find(m => m.id === S.method); }
-const PREFER = { two_d: "100", roof: "184", proven: "309", spiral: "24000", wheel: "1e10", step: "3000" };
+const PREFER = { two_d: "100", roof: "184", proven: "309", spiral: "24000", wheel: "1e10", step: "3000", wide: "3000", space: "3000", step2: "3000" };
 const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 function hintLabel(m, v) {
   if (m.id === "wheel") { const e = String(v).length - 1; return "10" + String(e).split("").map(c => SUP[+c]).join(""); }
@@ -609,6 +609,7 @@ function renderPrimes(run) {
     if (d.n !== undefined && p.formula.startsWith("n²")) extra = `, n = ${esc(fmt(Number(d.n)))}`;
     if (d.curve_proof) extra += `<div class="hint">curve proof: ${esc(d.curve_proof)}</div>`;
     if (d.recheck) extra += `<div class="hint">${esc(d.recheck)}</div>`;
+    if (d.note) extra += `<div class="hint">${esc(d.note)}</div>`;
     if (d.proof) extra += `<div class="hint">${esc(d.proof)}, ${esc(dur(d.proof_seconds))}${d.certificate ? "; certificate " + esc(d.certificate) : ""}</div>`;
     const click = run.engine !== "proof" ? ` class="provable" tabindex="0" data-run="${esc(run.id)}" data-pid="${esc(p.id)}"` : "";
     return `<tr${click}><td class="formula">${formulaHtml(p.formula)}${extra}</td><td class="num">${esc(fmt(p.digits))}</td>
@@ -616,7 +617,8 @@ function renderPrimes(run) {
   }).join("");
   const more = run.primes.length > 300 ? `<p class="hint">Showing the latest 300 of ${fmt(run.primes.length)}; all are in the run's file.</p>` : "";
   const a = run.constants && run.constants.A && run.method === "two_d" ? `<p class="hint">A is the same for every prime of this run: ${esc(shortNumber(run.constants.A))}.</p>` : "";
-  box.innerHTML = `${a}<div class="scroll"><table><thead><tr><th>Formula</th><th class="num">Digits</th><th>Kind</th><th class="num">Found after</th></tr></thead><tbody>${rows}</tbody></table></div>${more}`;
+  const sp = run.method === "space" ? `<p class="hint"><strong>Probable primes; no proof is known for this shape.</strong></p>` : "";
+  box.innerHTML = `${a}${sp}<div class="scroll"><table><thead><tr><th>Formula</th><th class="num">Digits</th><th>Kind</th><th class="num">Found after</th></tr></thead><tbody>${rows}</tbody></table></div>${more}`;
 }
 
 // "Try to prove it": the server rebuilds the number from the run's own record; the page sends only the run and the prime's number.

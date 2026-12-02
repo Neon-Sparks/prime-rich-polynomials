@@ -148,6 +148,8 @@ def start_point(method, s):
         return 0, None                                         # the seed: 0 is the program's own choice of A
     if eng == "step":
         return 0, None                                         # column a0 * 10^6 + position in that block's sieved list
+    if eng in ("step2", "wide", "space"):
+        return 0, None                                         # step2 as step; wide, space: patch * 10^6 + position among its survivors
     return 1, None
 
 
@@ -159,9 +161,14 @@ def start_text(method, s, start):
         return "with the program's own constant A" if start == 0 else f"with a new constant A (number {start}), so new primes"
     if eng == "spiral":
         return f"at position {start:,} of the candidate list"
-    if eng == "step":
+    if eng in ("step", "step2"):
         a0, pos = divmod(start, 10 ** 6)
         return f"from column {a0:,}" + (f", candidate {pos:,} of that block, where the last panel run stopped" if pos else "")
+    if eng in ("wide", "space"):
+        k, pos = divmod(start, 10 ** 6)
+        if start == 0:
+            return "at the first patch of the grid (the program's own start)"
+        return f"at patch {k + 1:,} of the grid, candidate {pos:,} of it, where the last panel run stopped"
     if eng == "wheel":
         return ""
     return "at the program's own start" if start <= 1 else f"from {start:,}, where the last panel run stopped"
@@ -244,6 +251,22 @@ def build_estimate(body):
             return None, why
         if batch < start_b:
             mem_note = f"Batch made smaller to fit the card's free memory: {batch:,} candidates at a time instead of {start_b:,}."
+    elif eng == "step2" and s["digits"] >= catalog.STEP_CARD_FROM:
+        want = 3 * amount / catalog.step_chance(s["digits"], catalog.step_limit(s["digits"]))
+        start_b = min(4096, max(256, catalog.pow2_floor(int(want)) * 2))
+        batch, need, why = catalog.fit_batch(eng, s["value"], start_b, free_gpu)
+        if why:
+            return None, why
+        if batch < start_b:
+            mem_note = f"Batch made smaller to fit the card's free memory: {batch:,} candidates at a time instead of {start_b:,}."
+    elif eng in ("wide", "space"):
+        start_b = min(amount, 8192)                            # the programs' own batch; more candidates go in several batches
+        batch, need, why = catalog.fit_batch(eng, s["value"], start_b, free_gpu, smallest=16)
+        if why:
+            return None, why
+        if batch < start_b:
+            mem_note = (f"Batch made smaller to fit the card's free memory ({catalog.fmt_bytes(free_gpu)}): {batch:,} candidates "
+                        f"at a time instead of {start_b:,}.")
     elif eng == "spiral":
         b, need, why = catalog.fit_batch(eng, s["value"], amount, free_gpu, smallest=1)
         if why or b < amount:
@@ -415,7 +438,11 @@ def fraction(run):
         done = p["done"] if p else 0
         total = p["total"] if p else (1 if run.get("engine") == "spiral" else max(1, run.get("amount") or 1))
         return min(1.0, (done + (pct / 100.0 if done < total else 0)) / max(total, 1))
-    if run.get("engine") == "step" and run.get("step_p"):  # proven primes come by luck: count tests by the expected rate
+    if run.get("engine") in ("wide", "space"):                # batches of candidates, as the spiral formula
+        done = p["done"] if p else 0
+        total = p["total"] if p else max(1, -(-(run.get("amount") or 1) // max(1, run.get("batch") or 1)))
+        return min(1.0, (done + (pct / 100.0 if done < total else 0)) / max(total, 1))
+    if run.get("engine") in ("step", "step2") and run.get("step_p"):  # proven primes come by luck: count tests by the expected rate
         exp_tests = (run.get("amount") or 1) / run["step_p"]
         return min(0.99, max(live_tests(run) / exp_tests, p["done"] / p["total"] if p else 0.0))
     if run.get("engine") == "kara":                            # primes come a batch at a time: count batches by the expected rate
@@ -537,7 +564,7 @@ def stop_note(run, unchecked):
             f"Stopped by you. The {n:,} prime{'s' if n != 1 else ''} found before the stop {'are' if n != 1 else 'is'} kept in this record")
     if unchecked:
         kept += f" ({unchecked} not yet checked on the processor, marked so)"
-    if eng == "step":
+    if eng in ("step", "step2"):
         return kept + ("; the primes listed as proven are proven. The next run at this size goes on after the last candidate tested "
                        "(its block of columns is sieved again first); a find whose proof was cut off is listed as not checked.")
     if eng == "proof":
@@ -556,6 +583,10 @@ def stop_note(run, unchecked):
     elif eng == "spiral":
         rest = ("; if the stop came while the graphics card was testing, those candidates are tested again next time; "
                 "if it came during the proofs, the next run moves on and the unproven primes stay listed here.")
+    elif eng in ("wide", "space"):
+        rest = ("; the batch the graphics card was testing is tested again next time (finished batches are not); "
+                "if the stop came during the " + ("proofs" if eng == "wide" else "checks on the processor")
+                + ", the next run moves on and those primes stay listed here as not checked.")
     else:
         rest = "; nothing else is saved, so a new run starts from the beginning."
     return kept + rest
@@ -634,6 +665,16 @@ def proof_target(body):
     if p is None:
         return None, "That run has no prime with that number."
     info = {"run": rid, "id": pid, "formula": p["formula"], "digits": p["digits"], "label": p["label"], "method": run.get("method")}
+    if run.get("method") == "space":
+        info["already"] = True
+        info["text"] = ("Probable prime; no proof is known for this shape. It passed the card's test and GMP's Fermat test and PARI's "
+                        "BPSW on the processor. The panel's general prover only rebuilds numbers of the 2D and roof formulas.")
+        return info, None
+    if run.get("method") == "wide" and p["label"] != "proven":
+        info["already"] = True
+        info["text"] = ("This prime of the spiral formula (any size) has not been proven by its own curve proof in the run; "
+                        "run the spiral proof (formulas/spiral_proof.py, prove_fixed).")
+        return info, None
     if p["label"] == "proven" or run.get("method") in ("proven", "spiral", "wheel"):
         info["already"] = True
         info["text"] = {"proven": "Already proven by Proth's theorem as it was found (the proven shape is built for that).",
@@ -805,8 +846,10 @@ def methods_payload():
             si.update(min=catalog.spiral_band(16)[0], max=catalog.spiral_band(catalog.SPIRAL_LS[-1])[1])
         elif m == "two_d":
             si.update(min=20, max=catalog.LIMIT_2D)
-        elif m == "step":
+        elif m in ("step", "step2"):
             si.update(min=catalog.STEP_MIN_DIGITS, max=None)
+        elif m in ("wide", "space"):
+            si.update(min=catalog.GRID_MIN_DIGITS, max=catalog.grid_max_digits(m))
         else:
             si.update(min=78, max=None)                        # no upper limit but the card's memory
         out.append({"id": m, "name": name, "label": label, "text": text, "sizes": sizes, "size_input": si,
