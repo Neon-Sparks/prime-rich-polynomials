@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime hunt control panel</title>
+<style>
+:root {
+  --paper: #edf1f0; --surface: #fafbfa; --ink: #1d2b2e; --muted: #56676a; --line: #c6d1d0;
+  --accent: #2c5a7a; --accent-ink: #ffffff; --proven: #2f7a4f; --probable: #8f6210; --danger: #a23b2f;
+  --track: #dbe3e2; --fill: #9db8ca;
+  --head: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  --body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141b1d; --surface: #1c2528; --ink: #dce5e4; --muted: #95a5a7; --line: #2f3b3e;
+    --accent: #86b4d4; --accent-ink: #10181b; --proven: #7cc69a; --probable: #d8ad5b; --danger: #e48371;
+    --track: #263236; --fill: #3e5f74; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--body); }
+body { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; letter-spacing: .01em; }
+h1 { font-size: 1.75rem; line-height: 1.2; }
+h2 { font-size: 1.25rem; margin-bottom: .75rem; }
+h3 { font-size: 1rem; margin-bottom: .4rem; }
+p { margin: 0 0 .6rem; }
+a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
+header.top { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: baseline; justify-content: space-between;
+  padding-bottom: 16px; border-bottom: 2px solid var(--ink); margin-bottom: 20px; }
+.card-line { color: var(--muted); }
+.card-line strong { color: var(--ink); font-weight: 600; }
+.notice { margin: 0 0 20px; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--surface); }
+.notice.warn { border-left-color: var(--probable); }
+.notice.bad { border-left-color: var(--danger); }
+
+.grid { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 28px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+section.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px; }
+section + section { margin-top: 28px; }
+
+.methods { display: grid; gap: 6px; margin-bottom: 18px; }
+.method { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 4px; cursor: pointer; background: var(--paper); }
+.method input { margin: 4px 0 0; grid-row: span 2; accent-color: var(--accent); }
+.method .name { font-family: var(--head); font-weight: 600; }
+.method .text { font-size: .875rem; color: var(--muted); grid-column: 2; }
+.method.on { border-color: var(--accent); background: var(--surface); box-shadow: inset 4px 0 0 var(--accent); }
+.method.off { opacity: .55; cursor: not-allowed; }
+.kind { display: inline-block; font-size: .8125rem; padding: 0 6px; border-radius: 3px; margin-left: 6px; font-family: var(--body); font-weight: 600; }
+.kind.proven { color: var(--proven); border: 1px solid var(--proven); }
+.kind.probable { color: var(--probable); border: 1px solid var(--probable); }
+.kind.other { color: var(--muted); border: 1px solid var(--line); }
+
+label.field { display: block; margin: 12px 0 4px; font-weight: 600; }
+.size-note { margin-top: 6px; font-weight: 600; min-height: 1.5em; }
+.size-note.err { color: var(--danger); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); cursor: pointer; font-size: .875rem; }
+.chip:hover { border-color: var(--accent); }
+.chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+#sizeIn { font-family: var(--head); font-size: 1.25rem; }
+select, input[type=number], input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+.hint { font-size: .875rem; color: var(--muted); margin-top: 4px; }
+
+.estimate { margin: 18px 0 12px; padding: 14px; border-radius: 4px; background: var(--paper); border: 1px dashed var(--line); }
+.estimate .big { font-family: var(--head); font-size: 1.5rem; line-height: 1.2; }
+.estimate ul { margin: 8px 0 0; padding-left: 18px; font-size: .875rem; color: var(--muted); }
+.estimate.err { border: 1px solid var(--danger); color: var(--danger); }
+.tick { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; padding: 10px; border: 1px solid var(--probable); border-radius: 4px; }
+.tick input { margin-top: 5px; accent-color: var(--probable); }
+.btn { display: inline-block; padding: 10px 22px; border-radius: 4px; border: 1px solid var(--accent); background: var(--accent);
+  color: var(--accent-ink); font-weight: 600; cursor: pointer; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.stop:disabled { background: transparent; color: var(--muted); border-color: var(--line); opacity: 1; }
+.stopnote { padding: 10px 12px; border-left: 4px solid var(--danger); background: var(--paper); }
+.btn.quiet { background: transparent; color: var(--accent); }
+.btn.stop { background: var(--danger); border-color: var(--danger); color: #fff; }
+.msg { margin-top: 10px; min-height: 1.5em; }
+.msg.err { color: var(--danger); }
+
+/* The time line: the run's clock, with each prime marked where it was found. */
+.timeline { position: relative; height: 46px; margin: 18px 0 6px; }
+.timeline .track { position: absolute; left: 0; right: 0; top: 10px; height: 26px; background: var(--track); border-radius: 3px; overflow: hidden; }
+.timeline .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fill); transition: width .6s linear; }
+.timeline .mark { position: absolute; top: 4px; width: 2px; height: 38px; background: var(--proven); }
+.timeline .mark.probable { background: var(--probable); }
+.timeline .mark.other { background: var(--muted); }
+.timeline .est { position: absolute; top: 0; height: 46px; border-left: 2px dashed var(--ink); }
+.timeline-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; font-size: .875rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .timeline .fill { transition: none; } }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 16px 0; }
+.stat .v { font-family: var(--head); font-size: 1.375rem; line-height: 1.2; }
+.stat .k { font-size: .875rem; color: var(--muted); }
+.phase { font-size: .9375rem; }
+.runhead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+.status-pill { font-weight: 600; }
+.status-pill.finished { color: var(--proven); }
+.status-pill.failed, .status-pill.stopped, .status-pill.interrupted { color: var(--danger); }
+
+table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); }
+td.num, th.num { text-align: right; }
+.formula { font-family: "Cambria Math", "Cambria", Georgia, serif; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.label-proven { color: var(--proven); font-weight: 600; }
+.label-probable { color: var(--probable); font-weight: 600; }
+.label-other { color: var(--danger); font-weight: 600; }
+.scroll { max-height: 420px; overflow: auto; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: var(--paper); }
+
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 700px) { .charts { grid-template-columns: 1fr; } }
+svg.chart { width: 100%; height: 200px; display: block; }
+svg.chart text { fill: var(--muted); font: 12px var(--body); }
+svg.chart .axis { stroke: var(--line); }
+svg.chart .line1 { stroke: var(--proven); fill: none; stroke-width: 2; }
+svg.chart .line2 { stroke: var(--accent); fill: none; stroke-width: 2; }
+.empty { color: var(--muted); padding: 14px 0; }
+
+details.log summary { cursor: pointer; font-weight: 600; margin: 8px 0; }
+pre.log { max-height: 320px; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 10px;
+  font: 12.5px/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+dl.words { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: .9375rem; }
+dl.words dt { font-weight: 600; }
+dl.words dd { margin: 0; color: var(--muted); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Prime hunt control panel</h1>
+    <div class="card-line" id="cardLine">Looking for the graphics card…</div>
+  </header>
+  <p class="notice" id="testedNotice">Tested only on an RTX 4070 (12 GB). Other NVIDIA cards should work but are untested.</p>
+  <div id="sysNotes"></div>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="chooseTitle">
+      <h2 id="chooseTitle">Choose a run</h2>
+      <div class="methods" id="methods" role="radiogroup" aria-label="Method"></div>
+      <label class="field" for="sizeIn" id="sizeLabel">Size in digits</label>
+      <input type="text" id="sizeIn" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="sizeNote sizeHint">
+      <div class="size-note" id="sizeNote" aria-live="polite"></div>
+      <div class="hint" id="sizeHint"></div>
+      <div class="chips" id="sizeChips"></div>
+      <div id="amountBox">
+        <label class="field" for="amount" id="amountLabel">How many</label>
+        <input type="number" id="amount" min="1" step="1">
+        <select id="amountChoice" hidden></select>
+        <div class="hint" id="amountHint"></div>
+      </div>
+      <div class="estimate" id="estimate" aria-live="polite"><span class="hint">Pick a method and a size to see how long it takes.</span></div>
+      <label class="tick" id="longBox" hidden><input type="checkbox" id="longOk"><span id="longText"></span></label>
+      <div class="actions">
+        <button class="btn" id="startBtn" disabled>Start the run</button>
+        <button class="btn stop" id="stopBtn" disabled>Stop the run</button>
+      </div>
+      <div class="hint" id="stopWhy">Stop: nothing is running.</div>
+      <div class="msg" id="startMsg" role="status"></div>
+    </section>
+
+    <div>
+      <section class="panel" aria-labelledby="runTitle">
+        <div class="runhead">
+          <h2 id="runTitle">This run</h2>
+          <div id="runActions"></div>
+        </div>
+        <div id="runBody"><p class="empty">Nothing is running. Choose a run on the left and start it.</p></div>
+      </section>
+
+      <section class="panel" aria-labelledby="primesTitle">
+        <h2 id="primesTitle">Primes found in this run</h2>
+        <div id="primesBody"><p class="empty">The primes appear here as they are found.</p></div>
+      </section>
+
+      <section class="panel" aria-labelledby="graphTitle">
+        <h2 id="graphTitle">Graphs</h2>
+        <div class="charts">
+          <div><h3>Primes found over time</h3><svg class="chart" id="chartPrimes" role="img" aria-label="Primes found over time"></svg></div>
+          <div><h3>Speed over time (numbers tested a second)</h3><svg class="chart" id="chartSpeed" role="img" aria-label="Speed over time"></svg></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <details class="log" id="logBox"><summary>What the program is printing</summary><pre class="log" id="log">(nothing yet)</pre></details>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="pastTitle">
+    <h2 id="pastTitle">Past runs</h2>
+    <p class="hint">Kept in results/panel/, one file per run. Click a row to see it above.</p>
+    <div class="scroll" id="pastBody"><p class="empty">No runs yet.</p></div>
+  </section>
+
+  <section class="panel" aria-labelledby="wordsTitle">
+    <h2 id="wordsTitle">What the words mean</h2>
+    <dl class="words">
+      <dt>Proven</dt><dd>Shown to be prime beyond doubt, by a proof that anyone can repeat.</dd>
+      <dt>Probable</dt><dd>Passed a test that numbers which are not prime almost never pass. Almost certainly prime, but not proven.</dd>
+      <dt>Candidate</dt><dd>A number that might be prime and is about to be tested.</dd>
+      <dt>Batch</dt><dd>A group of candidates the graphics card tests together. The big sizes only report back at the end of each batch.</dd>
+      <dt>Digits</dt><dd>How long the number is when written out. Big primes are shown by their formula instead.</dd>
+      <dt>Estimate</dt><dd>Worked out from speeds measured earlier on this computer. Finding primes is partly luck, so the real time can differ.</dd>
+    </dl>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const S = { methods: [], system: null, method: null, est: null, estSeq: 0, viewing: null, live: null, lastStatus: null };
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmt(n, d = 0) { if (n === null || n === undefined || !isFinite(n)) return "–"; return Number(n).toLocaleString("en-GB", { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
+function dur(sec) {
+  if (sec === null || sec === undefined || !isFinite(sec)) return "–";
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  if (h) return `${h} h ${m} min`;
+  if (m) return `${m} min ${s} s`;
+  return `${s} s`;
+}
+function shortNumber(s) { s = String(s); return s.length <= 30 ? s : `${s.slice(0, 12)}…${s.slice(-8)} (${fmt(s.length)} digits)`; }
+function formulaHtml(f) {
+  // exponents to superscript; the formula strings never hold a number longer than about 20 digits
+  return esc(f).replace(/\^(\d+|L)/g, "<sup>$1</sup>");
+}
+function labelClass(l) { return l === "proven" ? "label-proven" : l === "probable" ? "label-probable" : "label-other"; }
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  try {
+    const r = await fetch(path, opt);
+    return await r.json();
+  } catch (e) {
+    return { ok: false, error: "The panel's server is not answering. Is its window still open?" };
+  }
+}
+
+// ---------------------------------------------------------------- choosing
+function renderMethods() {
+  const box = $("methods");
+  box.innerHTML = "";
+  for (const m of S.methods) {
+    const usable = m.sizes.some(s => s.available);
+    const el = document.createElement("label");
+    el.className = "method" + (S.method === m.id ? " on" : "") + (usable ? "" : " off");
+    const kind = m.id === "wheel" ? "other" : m.label;
+    const kindText = m.id === "wheel" ? "lists primes" : m.label;
+    el.innerHTML = `<input type="radio" name="method" value="${esc(m.id)}" ${S.method === m.id ? "checked" : ""} ${usable ? "" : "disabled"}>
+      <span class="name">${esc(m.name)}<span class="kind ${kind}">${esc(kindText)}</span></span>
+      <span class="text">${esc(m.text)}${usable ? "" : " (Not available here: " + esc(m.sizes[0] ? m.sizes[0].why_not || "no graphics card" : "") + ")"}</span>`;
+    el.querySelector("input").addEventListener("change", () => { S.method = m.id; renderMethods(); renderSizes(); });
+    box.appendChild(el);
+  }
+}
+
+function currentMethod() { return S.methods.find(m => m.id === S.method); }
+const PREFER = { two_d: "100", roof: "184", proven: "309", spiral: "24000", wheel: "1e10" };
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+function hintLabel(m, v) {
+  if (m.id === "wheel") { const e = String(v).length - 1; return "10" + String(e).split("").map(c => SUP[+c]).join(""); }
+  if (m.id === "spiral") return v < 30000 ? "about 24,000 (L = 4,096)" : "about 45,000 (L = 8,192)";
+  return fmt(v);
+}
+
+// The size is typed. The server says which size it will really use; the page only shows that.
+function renderSizes() {
+  const m = currentMethod();
+  if (!m) return;
+  const si = m.size_input, wheel = si.kind === "up_to";
+  $("sizeLabel").textContent = wheel ? "Every prime up to" : "Size in digits";
+  $("sizeIn").value = PREFER[m.id] || "";
+  $("sizeIn").placeholder = wheel ? "for example 1e9" : `${fmt(si.min)} to ${fmt(si.max)}`;
+  $("sizeHint").textContent = si.text;
+  const chips = $("sizeChips");
+  chips.innerHTML = "";
+  for (const v of si.hints) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = hintLabel(m, v);
+    b.dataset.v = v;
+    b.addEventListener("click", () => { $("sizeIn").value = wheel ? "1e" + (String(v).length - 1) : String(v); estimateSoon(); });
+    chips.appendChild(b);
+  }
+  S.amountSpec = null;
+  renderAmount(null, null);
+  estimateSoon();
+}
+
+function renderAmount(spec, value) {
+  const box = $("amountBox"), num = $("amount"), ch = $("amountChoice");
+  S.amountSpec = spec;
+  if (!spec || spec.kind === "none") { box.hidden = true; return; }
+  box.hidden = false;
+  $("amountLabel").textContent = spec.text;
+  if (spec.choices) {
+    num.hidden = true; ch.hidden = false; ch.innerHTML = "";
+    for (const c of spec.choices) { const o = document.createElement("option"); o.value = c; o.textContent = fmt(c); ch.appendChild(o); }
+    ch.value = value ?? spec.default;
+    $("amountLabel").setAttribute("for", "amountChoice");
+    $("amountHint").textContent = "";
+  } else {
+    ch.hidden = true; num.hidden = false;
+    num.min = spec.min; num.max = spec.max; num.value = value ?? spec.default;
+    $("amountLabel").setAttribute("for", "amount");
+    $("amountHint").textContent = `From ${fmt(spec.min)} to ${fmt(spec.max)}.`;
+  }
+}
+
+function amountValue() {
+  const spec = S.amountSpec;
+  if (!spec || spec.kind === "none") return null;
+  if (spec.choices) return Number($("amountChoice").value);
+  const raw = $("amount").value.trim();
+  return /^\d+$/.test(raw) ? Number(raw) : raw;
+}
+
+function sizeBody() {
+  const m = currentMethod(), raw = $("sizeIn").value.trim();
+  if (m.size_input.kind === "up_to") return { up_to: raw };
+  const clean = raw.replace(/[,\s]/g, "");
+  return { digits: /^\d+$/.test(clean) ? Number(clean) : raw };
+}
+
+let estTimer = null;
+function estimateSoon() { S.est = null; updateStart(); clearTimeout(estTimer); estTimer = setTimeout(estimate, 250); }
+
+async function estimate() {
+  const m = currentMethod(), box = $("estimate"), note = $("sizeNote");
+  $("startMsg").textContent = ""; $("startMsg").className = "msg";
+  S.est = null; updateStart();
+  if (!m) return;
+  if (!$("sizeIn").value.trim()) {
+    note.className = "size-note"; note.textContent = "";
+    box.className = "estimate"; box.innerHTML = '<span class="hint">Type a size to see how long it takes.</span>'; return;
+  }
+  const seq = ++S.estSeq;
+  const body = Object.assign({ method: S.method, amount: amountValue() }, sizeBody());
+  if (S.amountSpec) { body.amount_kind = S.amountSpec.kind; body.amount_for = S.amountFor; }
+  const r = await api("/api/estimate", body);
+  if (seq !== S.estSeq) return;
+  if (!r.ok) {
+    note.className = "size-note err"; note.textContent = r.error;
+    box.className = "estimate"; box.innerHTML = '<span class="hint">No estimate until the size and amount above are possible.</span>';
+    $("longBox").hidden = true; return;
+  }
+  const e = r.estimate; S.est = e;
+  note.className = "size-note"; note.textContent = e.size_note || "";
+  if (!S.amountSpec || e.amount_reset || JSON.stringify(S.amountSpec) !== JSON.stringify(e.amount_spec)) renderAmount(e.amount_spec, e.amount || null);
+  S.amountFor = e.size;
+  const used = m.size_input.kind === "up_to" ? e.size : e.digits;
+  document.querySelectorAll("#sizeChips .chip").forEach(c => c.classList.toggle("on", Number(c.dataset.v) === used));
+  box.className = "estimate";
+  const notes = e.notes.slice();
+  if (e.amount_reset) notes.unshift("This size is counted differently, so the amount was set back to its usual value.");
+  if (e.start_text) notes.unshift("Starts " + e.start_text + ".");
+  if (e.left !== null && e.left !== undefined) notes.push(`${fmt(e.left)} prepared candidates are left at this size.`);
+  if (e.resume) notes.unshift("A stopped batch at this size was saved; it will be carried on first, so this run may be shorter.");
+  if (e.last_time) notes.push(`The same run took ${dur(e.last_time.seconds)} last time (${e.last_time.when}).`);
+  box.innerHTML = `<div class="hint">Estimate, from measured speeds</div>
+    <div class="big">${esc(e.time_text)}</div>
+    <div>${esc(e.size_label.charAt(0).toUpperCase() + e.size_label.slice(1))}. Expect ${esc(e.primes_text)}, ${e.method === "wheel" ? "every one certain" : e.label === "proven" ? "each one proven" : "each one probable"}.</div>
+    <ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`;
+  $("longBox").hidden = !e.long;
+  $("longText").textContent = `I know this will take about ${e.hours} hours. The graphics card will be busy all that time.`;
+  if (!e.long) $("longOk").checked = false;
+  updateStart();
+}
+
+function updateStart() {
+  const running = S.lastStatus && (S.lastStatus.running || S.lastStatus.orphan);
+  const ok = S.est && !running && (!S.est.long || $("longOk").checked);
+  $("startBtn").disabled = !ok;
+  $("startBtn").textContent = running ? "A run is going" : "Start the run";
+  const live = S.lastStatus && S.lastStatus.running ? S.lastStatus.run : null;
+  const stopping = live && live.stop_requested;
+  $("stopBtn").disabled = !running || stopping;
+  $("stopWhy").textContent = stopping ? "Stopping…" : live ? `Stop ends ${live.method_name.toLowerCase()} now, at whatever stage it is in. Now: ${(live.phase || "Starting").replace(/\.$/, "")}. What it has found so far is kept.`
+    : running ? "Stop ends the run left going by an earlier panel." : "Stop: nothing is running.";
+}
+
+async function start() {
+  if (!S.est) return;
+  $("startBtn").disabled = true;
+  const r = await api("/api/start", { method: S.est.method, size: S.est.size, amount: S.est.amount === 0 ? null : S.est.amount, confirm_long: $("longOk").checked });
+  const msg = $("startMsg");
+  if (!r.ok) { msg.className = "msg err"; msg.textContent = r.error; updateStart(); return; }
+  msg.className = "msg"; msg.textContent = "Started.";
+  S.viewing = null;
+  poll();
+}
+
+async function stop() {
+  if (!confirm("Stop this run now? The primes it has found so far are kept. The page then says what will be done again next time.")) return;
+  document.querySelectorAll("#runActions button, #stopBtn").forEach(b => { b.disabled = true; });
+  $("stopWhy").textContent = "Stopping…";
+  const r = await api("/api/stop", {});
+  if (!r.ok) alert(r.error);
+  poll(); loadRuns();
+}
+
+// ---------------------------------------------------------------- showing a run
+function renderRun(run, live) {
+  const body = $("runBody"), actions = $("runActions");
+  actions.innerHTML = "";
+  if (!run) { body.innerHTML = '<p class="empty">Nothing is running. Choose a run on the left and start it.</p>'; renderPrimes(null); drawCharts(null); $("log").textContent = "(nothing yet)"; return; }
+  if (live) {
+    const b = document.createElement("button"); b.className = "btn stop"; b.textContent = "Stop the run"; b.onclick = stop; actions.appendChild(b);
+  } else {
+    const b = document.createElement("button"); b.className = "btn quiet"; b.textContent = S.live ? "Back to the live run" : "Close"; b.onclick = () => { S.viewing = null; poll(); }; actions.appendChild(b);
+  }
+  const el = live ? run.elapsed : run.seconds;
+  const left = live ? run.left : 0;
+  const span = Math.max(el + left, run.estimate_seconds || 0, 1);
+  const marks = (run.primes || []).filter(p => p.found_at !== undefined).slice(-400).map(p => {
+    const k = p.label === "proven" ? "" : p.label === "probable" ? " probable" : " other";
+    return `<span class="mark${k}" style="left:${Math.min(99.7, 100 * p.found_at / span)}%"></span>`;
+  }).join("");
+  const estLeft = Math.min(100, 100 * (run.estimate_seconds || 0) / span);
+  const pct = live ? Math.round(100 * run.fraction) : (run.status === "finished" ? 100 : null);
+  const tests = live ? run.tests_live : run.tests;
+  const rate = el > 0 && tests ? tests / el : null;
+  const statusWord = live ? "Running" : ({ finished: "Finished", stopped: "Stopped", failed: "Ended with an error", interrupted: "Interrupted" }[run.status] || run.status);
+  const c = run.constants || {};
+  const constLine = c.A && run.method !== "roof" ? `A = ${esc(shortNumber(c.A))}` : (c.A ? `A = ${esc(shortNumber(c.A))}` : "");
+  body.innerHTML = `
+    <p><strong>${esc(run.method_name)}</strong>, ${esc(run.size_label)}${run.amount ? ", " + esc(fmt(run.amount)) + " " + esc(amountWord(run)) : ""}.
+       <span class="status-pill ${esc(run.status)}">${esc(statusWord)}.</span></p>
+    <p class="phase">${esc(run.phase || "")}</p>
+    ${run.stop_note ? `<p class="stopnote">${esc(run.stop_note)}</p>` : ""}
+    ${run.error ? `<p class="label-other">${esc(run.error)}</p>` : ""}
+    <div class="timeline" aria-hidden="true">
+      <div class="track"><div class="fill" style="width:${Math.min(100, 100 * el / span)}%"></div></div>
+      <span class="est" style="left:${estLeft}%" title="the estimate"></span>${marks}
+    </div>
+    <div class="timeline-legend"><span>start</span><span>dashed line: the estimate (${esc(dur(run.estimate_seconds))}); upright marks: primes</span><span>${esc(dur(span))}</span></div>
+    <div class="stats">
+      <div class="stat"><div class="v">${pct === null ? "–" : pct + "%"}</div><div class="k">done${live && progressWords(run) ? " (" + esc(progressWords(run)) + ")" : ""}</div></div>
+      <div class="stat"><div class="v">${esc(dur(el))}</div><div class="k">time so far</div></div>
+      <div class="stat"><div class="v">${live ? esc(dur(left)) : "–"}</div><div class="k">time left, roughly</div></div>
+      <div class="stat"><div class="v">${rate === null ? "–" : esc(fmt(rate, rate < 10 ? 2 : 0))}</div><div class="k">numbers tested a second</div></div>
+      <div class="stat"><div class="v">${esc(fmt(run.found_total || 0))}</div><div class="k">primes found${(run.found_total || 0) > (run.primes_listed || 0) ? " (" + esc(fmt(run.primes_listed)) + " listed)" : ""}</div></div>
+    </div>
+    ${run.summary ? `<p>${esc(fmt(run.summary.count))} primes counted${run.summary.known_count ? `; the known count is ${esc(fmt(run.summary.known_count))}: ${run.summary.matches ? "the same" : "DIFFERENT"}` : ""}.</p>` : ""}
+    ${run.result_text && !live ? `<p class="hint">${esc(run.result_text)}</p>` : ""}
+    <p class="hint">${constLine ? constLine + ". " : ""}Started ${esc(run.started)}${run.start_text ? ", " + esc(run.start_text) : ""}. Estimate was ${esc(run.estimate_text || dur(run.estimate_seconds))}. Record: results/panel/${esc(run.id)}.json</p>`;
+  renderPrimes(run);
+  drawCharts(run.series || []);
+  const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  log.textContent = (run.log || []).filter(l => !l.startsWith("@@PANEL")).join("\n") || "(nothing yet)";
+  if (atEnd) log.scrollTop = log.scrollHeight;
+}
+
+function amountWord(run) { return { primes: "primes wanted", batches: "batch(es)", candidates: "candidates" }[run.amount_kind] || ""; }
+function progressWords(run) {
+  const p = run.progress;
+  if (!p) return run.batch_pct > 0 ? `this batch ${fmt(run.batch_pct, 1)}%` : "";
+  if (p.unit === "numbers") return "of the range";
+  const batch = p.unit === "primes" && run.batch_pct > 0 ? `; this batch ${fmt(run.batch_pct, 1)}%` : "";
+  return `${fmt(p.done)} of ${fmt(p.total)} ${p.unit}${batch}`;
+}
+
+function renderPrimes(run) {
+  const box = $("primesBody");
+  if (!run || !run.primes || !run.primes.length) { box.innerHTML = `<p class="empty">${run ? "None yet." : "The primes appear here as they are found."}</p>`; return; }
+  const rows = run.primes.slice(-300).reverse().map(p => {
+    const d = p.details || {};
+    let extra = "";
+    if (d.n !== undefined && p.formula.startsWith("n²")) extra = `, n = ${esc(fmt(Number(d.n)))}`;
+    if (d.curve_proof) extra += `<div class="hint">curve proof: ${esc(d.curve_proof)}</div>`;
+    return `<tr><td class="formula">${formulaHtml(p.formula)}${extra}</td><td class="num">${esc(fmt(p.digits))}</td>
+      <td><span class="${labelClass(p.label)}">${esc(p.label)}</span></td><td class="num">${esc(dur(p.found_at))}</td></tr>`;
+  }).join("");
+  const more = run.primes.length > 300 ? `<p class="hint">Showing the latest 300 of ${fmt(run.primes.length)}; all are in the run's file.</p>` : "";
+  const a = run.constants && run.constants.A && run.method === "two_d" ? `<p class="hint">A is the same for every prime of this run: ${esc(shortNumber(run.constants.A))}.</p>` : "";
+  box.innerHTML = `${a}<div class="scroll"><table><thead><tr><th>Formula</th><th class="num">Digits</th><th>Kind</th><th class="num">Found after</th></tr></thead><tbody>${rows}</tbody></table></div>${more}`;
+}
+
+function drawChart(svg, pts, cls, yName) {
+  const W = svg.clientWidth || 400, H = 200, L = 58, R = 10, T = 10, B = 30;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (!pts.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">No data yet</text>`; return; }
+  const xmax = Math.max(1, ...pts.map(p => p[0])), ymax = Math.max(1e-9, ...pts.map(p => p[1])) * 1.1;
+  const X = x => L + (W - L - R) * x / xmax, Y = y => H - B - (H - T - B) * y / ymax;
+  let d = "";
+  pts.forEach((p, i) => { d += (i ? (cls === "line1" ? `H${X(p[0]).toFixed(1)}V${Y(p[1]).toFixed(1)}` : `L${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`) : `M${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`); });
+  let ticks = "";
+  for (let k = 0; k <= 3; k++) {
+    const y = ymax * k / 3;
+    ticks += `<line class="axis" x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}"/><text x="${L - 6}" y="${Y(y) + 4}" text-anchor="end">${esc(compact(y))}</text>`;
+  }
+  ticks += `<text x="${L}" y="${H - 8}">0</text><text x="${W - R}" y="${H - 8}" text-anchor="end">${esc(dur(xmax))}</text>`;
+  svg.innerHTML = `${ticks}<path class="${cls}" d="${d}"/><title>${esc(yName)}</title>`;
+}
+function compact(v) {
+  if (v >= 1e9) return fmt(v / 1e9, 1) + " bn"; if (v >= 1e6) return fmt(v / 1e6, 1) + " m"; if (v >= 1e4) return fmt(v / 1e3, 0) + " k";
+  return fmt(v, v < 10 ? 2 : 0);
+}
+function drawCharts(series) {
+  const s = series || [];
+  drawChart($("chartPrimes"), s.map(p => [p[0], p[1]]), "line1", "primes found");
+  drawChart($("chartSpeed"), s.filter(p => p[2] !== null && p[2] >= 0).map(p => [p[0], p[2]]), "line2", "numbers tested a second");
+}
+
+// ---------------------------------------------------------------- past runs
+async function loadRuns() {
+  const r = await api("/api/runs");
+  const box = $("pastBody");
+  if (!r.ok || !r.runs.length) { box.innerHTML = '<p class="empty">No runs yet.</p>'; return; }
+  box.innerHTML = `<table><thead><tr><th>Started</th><th>Method and size</th><th>Result</th><th class="num">Primes</th><th class="num">Took</th><th class="num">Estimate</th></tr></thead><tbody>${
+    r.runs.map(x => `<tr class="click" tabindex="0" data-id="${esc(x.id)}"><td>${esc(x.started || "")}</td><td>${esc(x.method_name)}, ${esc(x.size_label)}</td>
+      <td><span class="status-pill ${esc(x.status)}">${esc(x.status)}</span></td><td class="num">${esc(fmt(x.found_total || 0))}</td>
+      <td class="num">${esc(dur(x.seconds))}</td><td class="num">${esc(dur(x.estimate_seconds))}</td></tr>`).join("")}</tbody></table>`;
+  box.querySelectorAll("tr.click").forEach(tr => {
+    const open = async () => { const d = await api("/api/runs/" + tr.dataset.id); if (d.ok) { S.viewing = d.run; renderRun(d.run, false); window.scrollTo({ top: 0, behavior: "smooth" }); } };
+    tr.addEventListener("click", open);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+  });
+}
+
+// ---------------------------------------------------------------- polling
+let wasRunning = false;
+async function poll() {
+  const r = await api("/api/status");
+  S.lastStatus = r.ok ? r : null;
+  S.live = r.ok && r.running ? r.run : null;
+  if (!S.viewing) {
+    if (r.ok && r.running) renderRun(r.run, true);
+    else if (r.ok && r.orphan) { $("runBody").innerHTML = `<p>${esc(r.message)}</p>`; const b = document.createElement("button"); b.className = "btn stop"; b.textContent = "Stop it"; b.onclick = stop; $("runActions").innerHTML = ""; $("runActions").appendChild(b); }
+    else if (wasRunning) { loadRuns().then(async () => { const list = await api("/api/runs"); if (list.ok && list.runs.length) { const d = await api("/api/runs/" + list.runs[0].id); if (d.ok) { S.viewing = d.run; renderRun(d.run, false); } } }); }
+    else if (!r.ok) { $("runBody").innerHTML = `<p class="label-other">${esc(r.error)}</p>`; }
+    else renderRun(null);
+  }
+  if (wasRunning && !(r.ok && r.running)) { estimateSoon(); loadMethods(false); }
+  wasRunning = !!(r.ok && r.running);
+  updateStart();
+}
+
+async function loadSystem() {
+  const r = await api("/api/system");
+  if (!r.ok) { $("cardLine").textContent = r.error; return; }
+  S.system = r;
+  const g = r.gpu;
+  $("cardLine").innerHTML = g.found ? `Graphics card: <strong>${esc(g.name)}</strong>, ${esc(fmt(g.memory_mb / 1024, 1))} GB, ${esc(g.load)}% busy` : "<strong>No NVIDIA graphics card found</strong>";
+  $("testedNotice").textContent = r.notice;
+  $("sysNotes").innerHTML = r.notes.map(n => `<p class="notice ${g.found ? "warn" : "bad"}">${esc(n)}</p>`).join("");
+}
+
+async function loadMethods(first) {
+  const r = await api("/api/methods");
+  if (!r.ok) return;
+  S.methods = r.methods;
+  if (first || !S.method) { const m = S.methods.find(m => m.sizes.some(s => s.available)); S.method = m ? m.id : (S.methods[0] || {}).id; }
+  renderMethods();
+  if (first) renderSizes(); else estimateSoon();      // keep what was typed; just ask again where the next run starts
+}
+
+$("sizeIn").addEventListener("input", estimateSoon);
+$("amount").addEventListener("input", estimateSoon);
+$("amountChoice").addEventListener("change", estimateSoon);
+$("longOk").addEventListener("change", updateStart);
+$("startBtn").addEventListener("click", start);
+$("stopBtn").addEventListener("click", stop);
+window.addEventListener("resize", () => drawCharts((S.viewing || S.live || {}).series || []));
+
+(async () => {
+  await loadSystem();
+  await loadMethods(true);
+  await poll();
+  loadRuns();
+  setInterval(poll, 1500);
+  setInterval(loadSystem, 15000);
+  setInterval(loadRuns, 20000);
+})();
+</script>
+</body>
+</html>

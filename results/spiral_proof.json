@@ -1,0 +1,83 @@
+{
+  "count": {
+    "4": {
+      "sampled": 3000,
+      "primes": 221,
+      "count_equals_norm_power": 221,
+      "others": {}
+    },
+    "8": {
+      "sampled": 3000,
+      "primes": 172,
+      "count_equals_norm_power": 172,
+      "others": {}
+    },
+    "16": {
+      "sampled": 3000,
+      "primes": 81,
+      "count_equals_norm_power": 81,
+      "others": {}
+    },
+    "39F_i": true
+  },
+  "small": {
+    "primes": 300,
+    "proven": 300,
+    "average_curves": 0.9966666666666667,
+    "most_curves": 1,
+    "composites": 300,
+    "composites_proven": 0,
+    "seconds": 7.613968099991325,
+    "39F_ii": true
+  },
+  "six": {
+    "L": 4096,
+    "rows": [
+      {
+        "a": 793,
+        "b": 9,
+        "verdict": "PROVEN",
+        "curves": 1,
+        "seconds": 879.8958042000013
+      },
+      {
+        "a": 949,
+        "b": 59,
+        "verdict": "PROVEN",
+        "curves": 1,
+        "seconds": 916.5724775999988
+      },
+      {
+        "a": 866,
+        "b": 76,
+        "verdict": "PROVEN",
+        "curves": 1,
+        "seconds": 873.6263710000057
+      },
+      {
+        "a": 747,
+        "b": 77,
+        "verdict": "PROVEN",
+        "curves": 1,
+        "seconds": 861.3236942999938
+      },
+      {
+        "a": 755,
+        "b": 91,
+        "verdict": "PROVEN",
+        "curves": 1,
+        "seconds": 864.5196559000033
+      },
+      {
+        "a": 750,
+        "b": 106,
+        "verdict": "PROVEN",
+        "curves": 1,
+        "seconds": 806.5389538000018
+      }
+    ],
+    "curves_in_total": 6,
+    "wall_seconds": 917.2094626000035,
+    "39F_iii": true
+  }
+}

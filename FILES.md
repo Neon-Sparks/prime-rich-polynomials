@@ -1,0 +1,93 @@
+# Where the programs are
+
+From 2 December 2026 the programs no longer sit loose in the top folder. They are sorted into four folders:
+
+| Folder | What is in it |
+|---|---|
+| `formulas/` | The formulas themselves and the small experiments that found and measured them (run on the processor). |
+| `gpu/` | The programs that run on the graphics card, mostly the large searches and the big-prime hunts. |
+| `checks/` | Independent checks of the results: proofs, the density constants, timings against the processor. |
+| `tools/` | Helpers that draw pictures, fill the results dashboard and build the public copy of the project. |
+
+Everything else stays where it was: results in `results/`, the paper in `report/`, notes in `research/`.
+
+**How to run a program.** Open a terminal in the project folder and put the folder name in front of the program's name. An old command such as `python gpu_spiral.py selftest` becomes `python gpu/gpu_spiral.py selftest`. The programs still read and write the same `results/` folder as before, and they work from any starting folder. The record of tests (`TESTS.md`) keeps the old commands as they were run on the day; this page, or `report/file_map.json`, gives the new place for each one.
+
+**The small file `_paths.py`.** Each of the four folders, and `panel/`, has an identical copy. It lets the programs find each other across folders; it does no calculation.
+
+## formulas/
+
+| Program | What it does |
+|---|---|
+| `quadratics.py` | Test 2: prime-rich quadratics n^2 + n + A (Ulam spiral diagonals). |
+| `families.py` | Round 5: the dimension ladder. One cyclic polynomial family per dimension, 2D to 6D. |
+| `cubic3d.py` | Round 4: the "third dimension", prime-rich cyclic cubics (Shanks family). |
+| `sixd.py` | Round 6, test 8: a 6D shape made by intersecting a 2D and a 3D shape. |
+| `woven.py` | Round 10: the woven formula. |
+| `woven2.py` | Round 10, pursuit: tightens the woven-formula numbers and improves the search cheaply. |
+| `tuples.py` | Round 7: prime constellations (k-tuplets) with the two-sided graphics-card engine. |
+| `primetool.py` | Prime-finding tool and speed benchmark (round 6, test 9). Other programs borrow its results folder setting. |
+| `primewalk.py` | Round 6, test 10: the prime walk picture. |
+| `riesel_plane.py` | Test 1: the Riesel plane, numbers k*2^n - 1. |
+| `spiral_lab.py` | Round 27: the spiral formula on small numbers. |
+| `neighbour_lab.py` | Round 29: the neighbour rule and the nine grids (the imaginary quadratic fields of class number one). |
+| `spiral_proof.py` | Round 30 (test 39F): the curve proof for the spiral formula, with no search for the curve. |
+
+## gpu/
+
+| Program | What it does |
+|---|---|
+| `gpu_quadratics.py` | Graphics-card search for prime-rich quadratics n^2 + n + A. |
+| `gpu_families.py` | Graphics-card search for prime-rich formulas in 3D, 4D and 5D (cyclic cubic, quartic, quintic families). |
+| `gpu_factory.py` | Round 8: the 2D speed champion (formula plus sieve), with sieve and primality test on the graphics card. |
+| `gpu_woven.py` | Round 11, test 16: graphics-card search for the last constant of a woven formula. |
+| `gpu_mirror.py` | Round 11, test 17: the "imaginary mirror" method on the graphics card. |
+| `gpu_under.py` | Round 12: the roof formula, N(n) = 2^b - (n^2 + n + A), on the graphics card. |
+| `gpu_big.py` | Round 16, test 23: first step towards big primes, the roof formula at 2,004 to 10,019 digits. |
+| `gpu_proven.py` | Round 16, test 24: the proven roof, N(m) = 2^b - 3m*2^a + 1, on the graphics card. |
+| `gpu_deep.py` | Round 17, test 25: a deep sieve for the roof formula. |
+| `gpu_kara.py` | Round 17, test 26: Karatsuba squaring for the roof formula at 2,000 digits and more. |
+| `gpu_proven_big.py` | Rounds 20 and 21: proven primes of 10,000 digits and more. |
+| `tune_proven.py` | Round 22, test 31: tuning the large-number program (`gpu_proven_big.py`). |
+| `gpu_trillion.py` | Round 23: a sieve to a trillion for the large proven roof. |
+| `gpu_ntt.py` | Round 24: squaring huge numbers with an exact transform (a number-theoretic transform), as one graphics-card routine. |
+| `gpu_proven_ntt.py` | Round 24: the large proven roof with the transform squaring of `gpu_ntt.py`. |
+| `gpu_roof_ntt.py` | Round 26: the roof formula itself, N(n) = 2^b - (n^2 + n + A), at 30,000 digits and more. |
+| `gpu_wheel.py` | Round 28: a faster prime maker for the sieve beyond 10^9 (wheel and bit-packing). |
+| `gpu_spiral.py` | Round 30: the spiral formula on the graphics card. |
+| `gpu_spiral2.py` | Round 32: the spiral formula's arithmetic, tuned. Same mathematics as `gpu_spiral.py`, less traffic through memory. |
+
+## checks/
+
+| Program | What it does |
+|---|---|
+| `certify.py` | Certifies the density constant C of n^2 + n + A (A > 0) through the class number. |
+| `certify_woven.py` | Confirms a woven formula's richness through class numbers (round 15, test 21). |
+| `check_big.py` | Round 16, an extra check on test 23: did the graphics card miss any primes at 5,010 and 10,019 digits? |
+| `check_constant.py` | Independent check of a formula's density constant C in plain Python (no graphics-card code). |
+| `bach_bound.py` | Round 19, test 28: an interval for C(D) of n^2 + n + A from the primes below 2T, valid under ERH. |
+| `verify_bach.gp` | The same ERH interval again in plain PARI/GP, sharing nothing with `bach_bound.py`. Run with `gp -q checks/verify_bach.gp`. |
+| `cpu_race.py` | Round 18: a fair race against the processor (test 27), and repeat timings. |
+| `ecpp_time.py` | Round 25: times PARI's general primality prover (ECPP) on roof-formula primes. |
+| `sieve_compare.py` | Round 14: what the Sieve of Eratosthenes adds to each of our formulas. |
+
+## tools/
+
+| Program | What it does |
+|---|---|
+| `visuals.py` | Pictures for the first two tests (Ulam spiral, Riesel plane). |
+| `roof_visual.py` | Picture of the roof formula, N(n) = 2^b - (n^2 + n + A). |
+| `woven_visual.py` | Picture of the woven method: which thread blocks which prime, and what the cloth lets through. |
+| `dashboard_data.py` | Collects every result file into small tables for the results dashboard. |
+| `make_release.py` | Collects everything that belongs in the public repository into the folder `github_release/`. |
+
+## panel/
+
+The control panel: double-click `Start control panel.bat` in the project folder, and a page opens in the browser where you pick a method and a size, see a time estimate, start a run, watch it and see the primes it finds. `panel/README.md` explains every control. Panel runs are kept in `results/panel/`, one file per run.
+
+| Program | What it does |
+|---|---|
+| `server.py` | The small local web server (on this computer only, 127.0.0.1). Starts one run at a time and keeps its record. |
+| `index.html` | The page itself: controls, progress, the primes found, graphs and past runs. Works offline. |
+| `catalog.py` | The methods and sizes on offer, the checks on what the page sends, and the time estimates from the measured speeds. |
+| `worker.py` | Runs one method by calling the programs' own classes (the same ones their `find` and `hunt` commands use) and reports progress to the server. |

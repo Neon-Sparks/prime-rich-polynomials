@@ -1,0 +1,119 @@
+{
+  "selftest": {
+    "exact_L256": {
+      "pairs": 200,
+      "square": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 1389
+      },
+      "square_then_times_3": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 1405
+      }
+    },
+    "exact_L4096": {
+      "pairs": 200,
+      "square": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 658
+      },
+      "square_then_times_3": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 660
+      }
+    },
+    "41A": true,
+    "verdicts_L16": {
+      "candidates": 20000,
+      "differ": 0,
+      "primes": 601
+    },
+    "verdicts_L256": {
+      "candidates": 2000,
+      "differ": 0,
+      "primes": 20
+    },
+    "41B": true
+  },
+  "again": {
+    "L4096": {
+      "candidates": 256,
+      "proven_primes_in_the_sample": 6,
+      "passed_tuned": 6,
+      "verdicts_that_differ": 0,
+      "all_proven_primes_pass": true,
+      "seconds_untuned": 548.8199374999967,
+      "seconds_tuned": 325.55807180001284
+    },
+    "L8192": {
+      "candidates": 64,
+      "proven_primes_in_the_sample": 1,
+      "passed_tuned": 1,
+      "verdicts_that_differ": 0,
+      "all_proven_primes_pass": true,
+      "seconds_untuned": 2126.426495199994,
+      "seconds_tuned": 1401.2376700000023
+    },
+    "41C": true
+  },
+  "rate": {
+    "old_4096": {
+      "program": "old",
+      "L": 4096,
+      "batch": 8192,
+      "bits": 81732,
+      "digits": 24604,
+      "seconds_per_squaring_step": 0.019510590280778933,
+      "tests_per_second": 5.137211054261279
+    },
+    "new_4096": {
+      "program": "new",
+      "L": 4096,
+      "batch": 8192,
+      "bits": 81732,
+      "digits": 24604,
+      "seconds_per_squaring_step": 0.010702497445644981,
+      "tests_per_second": 9.365105721783229
+    },
+    "roof_4096": {
+      "program": "roof",
+      "L": 4096,
+      "batch": 8192,
+      "bits": 79872,
+      "digits": 24044,
+      "seconds_per_squaring_step": 0.02470885640744958,
+      "tests_per_second": 4.1509044721786506
+    },
+    "new_8192": {
+      "program": "new",
+      "L": 8192,
+      "batch": 8192,
+      "bits": 155273,
+      "digits": 46742,
+      "seconds_per_squaring_step": 0.0226406530944642,
+      "tests_per_second": 2.3302635888545793
+    },
+    "old_8192": {
+      "program": "old",
+      "L": 8192,
+      "batch": 8192,
+      "bits": 155273,
+      "digits": 46742,
+      "seconds_per_squaring_step": 0.03955137053139849,
+      "tests_per_second": 1.3339282261289618
+    }
+  },
+  "41D": {
+    "untuned": 5.137211054261279,
+    "tuned": 9.365105721783229,
+    "roof": 4.1509044721786506,
+    "tuned_over_untuned": 1.8229941543894606,
+    "tuned_over_roof": 2.256160262071231,
+    "untuned_over_roof": 1.2376124501764199,
+    "41D": true
+  }
+}

@@ -2,6 +2,8 @@
 
 Date written: 2026-12-01. Results get added underneath each test afterwards; the criteria above them do not change.
 
+Note added 2026-12-02: from 2 December 2026 the programs live in four folders (`formulas/`, `gpu/`, `checks/`, `tools/`). The commands below are kept exactly as they were run; to repeat one today, put the program's folder in front of its name, so `python gpu_spiral.py selftest` becomes `python gpu/gpu_spiral.py selftest`. `FILES.md` (and `report/file_map.json`) gives the folder of every program.
+
 Machine: i5-11400F (12 threads), 32 GB RAM, RTX 4070 12 GB. Round 1 runs on the CPU with only Python + numpy, so nothing has to be installed.
 
 ## Test 1: the Riesel plane (numbers k·2^n − 1, k across, n down)
@@ -1420,6 +1422,302 @@ What it means. With the transform squaring and the sieve to ten trillion togethe
 What is left on the table: the squaring now takes 80 of the 111 milliseconds of a step at 101,108 digits. The rest is the fold below the roof and the copying around it, which nobody has tuned because it used to be negligible. And testing 16,384 at once is no faster than 8,192, so the card is now limited by how fast it can move memory, as predicted.
 
 Why the attempt in round 16 failed and this one worked: that one used decimals (which forces small digits and rounding checks) and a dozen separate library calls per squaring. This one is whole-number arithmetic modulo 2^64 - 2^32 + 1, in a single routine per candidate.
+
+## Round 25: a full proof for a prime of the "hard" kind (written 2026-12-01, before any run)
+
+Why. Our largest proven primes (30,209 digits) have a special shape, N = 2^b − n·2^a + 1, chosen so that one calculation proves them. The roof formula's own primes, 2^b − c with c a 17-digit number, have no such shape: nothing useful is known about N − 1 or N + 1, so the only proof is a general one (ECPP, elliptic curve primality proving). Our largest of that kind, nine numbers of 10,019 digits from round 17, are probable primes only. The largest we have actually proven of that kind have 1,002 digits. The user was told that the first kind is "easy" and the second "harder", which is correct, and asked for a real proof of one of the 10,019-digit ones.
+
+What is already installed: PARI 2.15.4 has an ECPP prover (`primecert`) and a checker (`primecertisvalid`). In our setup it uses one processor thread. Published figures for comparison (Enge, "FastECPP over MPI", 2024, first prime after 10^n on a 128-core machine, wall-clock minutes): PARI 0.30, 3.6, 41, 92 and 820 at 1,000, 2,000, 4,000, 5,000 and 10,000 digits; the CM program 5.2, 15, 47, 51 and 220 with all cores, and 0.80, 15, 210 and 510 on one core up to 5,000 digits.
+
+**34A. Does the installed prover work on roof primes?** Run `primecert` on one roof prime 2^b − c at each of 309, 617 and 1,002 digits, and at 2,004 digits if the first three suggest it will finish within about two hours. PASS if every certificate is accepted by `primecertisvalid`.
+
+**34B. Is a 10,019-digit proof within reach of the installed prover?** Fit time = constant × digits^k to the measured times and extrapolate to 10,019 digits. PASS if the extrapolated time is at most 7 days on one processor thread (the same kind of background job as the class-number calculation). Prediction: k close to 4 and an extrapolated time of some weeks, so I expect this to FAIL, which would mean the proof needs either PARI with several threads or the CM program. Both would have to be downloaded, and that is the user's decision.
+
+**34C. The proof itself (only once the tool is settled).** PASS if one of the nine 10,019-digit roof primes 2^33280 − c of round 17 gets a complete ECPP certificate, and the certificate is accepted by a checker (`primecertisvalid`; if CM makes the certificate, the checker is then a different program from the prover). The wall-clock time is to be recorded. FAIL if the run cannot be completed, or if the certificate does not check.
+
+### Round 25 results (2026-12-01, `ecpp_time.py`)
+
+- **34A: PASS.** PARI's ECPP proved a roof prime at each size, and `primecertisvalid` accepted every certificate:
+
+| Roof prime | Digits | Time to prove | Steps in the certificate | Certificate valid |
+|---|---|---|---|---|
+| 2^1024 − 48018522322176963 | 309 | 1.4 s | 44 | yes |
+| 2^2048 − 48018522322192467 | 617 | 12.1 s | 87 | yes |
+| 2^3328 − 48018522323314757 | 1,002 | 102 s | 134 | yes |
+| 2^6656 − 48018522322276049 | 2,004 | 1,859 s (31 minutes) | 205 | yes |
+
+  So **2^6656 − 48018522322276049 is a proven prime of 2,004 digits of the "hard" kind**, twice the length of the largest we had proven of that kind (1,002 digits). The first run did not keep the certificates; the two largest proofs were repeated afterwards with the certificates saved in `results/ecpp_cert_3328.json` and `results/ecpp_cert_6656.json` (`python ecpp_time.py check BITS` re-checks one). The repeat's timings replace the first run's in `results/ecpp_time.json` and can differ a little.
+- **34B: FAIL, as predicted.** The time grows like digits^3.9 over the four sizes and digits^4.2 between the last two. Extrapolated to 10,019 digits that is 10 to 18 days on one processor thread, against a pass mark of 7 days. I had said "some weeks", which was a little pessimistic.
+- **34C: not attempted.** The user decided not to wait days for a proof (2026-12-01), so nothing was downloaded or installed. If it is taken up again: the CM program (Enge) is the faster route, an estimated one to two days on this PC from its published timings, unmeasured; it needs Linux, which this PC does not have installed.
+
+- *Repeat with certificates saved.* 1,002 digits in 101.9 s and 2,004 digits in 1,966 s (the PC was busy with other jobs); both saved certificates re-check as valid and as belonging to the numbers named. With the repeat's timings the extrapolation to 10,019 digits is 10.5 to 21.9 days. The verdicts are unchanged.
+
+What it means. Finding a roof prime and proving it are very different jobs. At 2,004 digits the graphics card tests about 3,400 candidates a second, and a proof of one prime takes half an hour of processor time. The proven primes of rounds 20 to 24 avoid that cost by their shape, which is exactly why that shape counts as "easy".
+
+## Round 26: the roof formula itself at 30,000 digits (written 2026-12-01, before any run)
+
+Why. The transform squaring (round 24) and the sieve beyond a billion (round 23) were built only for the proven shape. The roof formula proper, N = 2^b − (n² + n + A), still stops at 10,019 digits with Karatsuba squaring. Its primes are of the "hard" kind (no shortcut proof), and the user asked for larger probable primes, faster. New program: `gpu_roof_ntt.py`, the framework of `gpu_proven_big.py` (shared memory, slices, checkpoints) with the roof's own fold (2^b ≡ c), a Fermat test to base 3, the round 17 sieve to 10^9, and a new sieve stage from 10^9 to 10^12 that needs square roots modulo 64-bit primes.
+
+**35A. Is it correct?** PASS if all three hold: (i) at 309 digits the verdicts on 20,000 unsieved values of n equal those of the round 12 program (`gpu_under.py`); (ii) at 2,004 digits the verdicts on 2,000 candidates sieved to 10^9 equal PARI's Fermat test to base 3; (iii) at 10,019 digits it finds, among the first 4,096 sieved candidates, exactly the nine probable primes of round 17 (`results/gpu_kara_find1040.json`).
+
+*Amendment to 35A, written 2026-12-01 after the first run and before the replacement check.* Parts (i) and (ii) passed (0 of 20,000 and 0 of 2,000 verdicts differ). Part (iii) failed as written: the new program found 8 probable primes among the first 4,096 sieved candidates, and only two of them are among round 17's nine. The cause is my test, not the program: round 17 did not test the first 4,096 survivors. Its second batch started further along (seven of its nine primes have n between 68,584 and 75,451, beyond the first 8,000 survivors), so the two programs tested different candidates. The failure stands in the record. The check that should have been written is **35A(iii′)**: PASS if (a) on the same first 4,096 candidates the new program's verdicts are identical to those of the round 17 Karatsuba program, (b) all nine primes of round 17 pass the new program, and (c) PARI's Fermat test to base 3 confirms every one of the 8 found.
+
+**35B. Is it as fast as the proven shape?** Tests per second at 30,209 digits with 8,192 candidates at once, timed in a fresh run. PASS if at least 2.5 (the proven shape with the same squaring runs 2.80). Prediction: 2.8 to 3.2, since the roof's fold is simpler.
+
+**35C. Is the new sieve stage right?** PASS if all hold: (i) for the primes of a short stretch just above 10^9, the set of candidates struck equals the set computed on the CPU with Python; (ii) every strike of the sieve from 10^9 to 10^12 is a true divisor (2^b − c ≡ 0 modulo the recorded prime), at 10,019 and at 30,209 digits; (iii) the share of candidates removed is within 2 points of the predicted 25%; (iv) none of the nine known 10,019-digit probable primes is struck.
+
+**35D. A roof prime of 30,209 digits.** One batch of 8,192 candidates sieved to 10^12 (about 50 minutes). PASS if it contains at least one probable prime that the CPU confirms twice: GMP's Fermat test to base 3 and PARI's stronger BPSW test. Prediction: 5 or 6 in the batch. These would be probable primes, three times the length of our largest of this kind; no proof is attempted (round 25).
+
+### Round 26 results (2026-12-01, `gpu_roof_ntt.py`)
+
+- **35A: FAIL as written; the replacement check passes.** (i) 309 digits: 0 of 20,000 verdicts differ from the round 12 program (199 primes). (ii) 2,004 digits: 0 of 2,000 differ from PARI (17 primes). (iii) failed for the reason in the amendment. **35A(iii′): PASS**: on the same first 4,096 candidates of 10,019 digits the verdicts are identical to the round 17 Karatsuba program's (8 probable primes each), all nine of round 17's primes pass, and PARI confirms all 8. Six of the 8 are not among round 17's nine, because its second batch had skipped that stretch; one of the six had been found in round 16, so five are new to us (fifteen distinct 10,019-digit roof probable primes in all).
+- **35B: PASS.** 30,209 digits, 8,192 at once, fresh run: 25.3 ms per squaring step, **3.22 tests a second** (pass mark 2.5; the proven shape runs 2.80; predicted 2.8 to 3.2). At that rate a roof prime of 30,209 digits is expected every 9.7 minutes with the sieve to 10^9 and every 7.3 minutes with a sieve to 10^12.
+
+- **35C: PASS.** (i) For the 192,878 primes just above 10^9 and 2^24 values of n, the graphics card struck 3,344 candidates and Python the same 3,344. (ii) to (iv) Sieving 20,000 candidates from 10^9 to 10^12: at 10,019 digits 5,017 struck (25.09%; predicted 25.00%), at 30,209 digits 5,024 (25.12%), every recorded prime a true divisor, and none of the nine known 10,019-digit primes struck. The stage took 373 s and 422 s, against about 256 s for the proven shape: the roof needs a square root modulo each prime.
+- **35D: PASS.** One batch of 8,192 candidates of 30,209 digits sieved to 10^12, 42.4 minutes, 3.22 tests a second: **6 probable primes** (predicted 5 or 6), each confirmed on the processor by GMP's Fermat test to base 3 and by PARI's BPSW test (about 4 minutes each). They are 2^100352 − c for c = 44852151724782387, 44852151762434379, 44852151776609759, 44852152142345927, 44852152452964997 and 44852154841576617. These are our largest primes of the "hard" kind, three times the length of the previous ones (10,019 digits). They are probable primes: no proof exists or was attempted (round 25).
+
+## Round 27: a new shape, tried on small numbers first (written 2026-12-01, before any run)
+
+Why. The user asked for new concepts of our own, "complex math ideas and shapes", tested on small numbers and built on only while they hold. The wish list for a prime-finding shape has four items that have so far pulled against each other: **plentiful** (thousands of candidates at any size), **rich** (few small primes can divide them), **cheap** (the multiplication fits the transform with nothing wasted) and **certain** (a found prime can be proven quickly). The roof formula is plentiful and fairly cheap; the proven roof adds certainty; neither is rich, and both waste half of the transform.
+
+The idea (provisional name: the **spiral formula**). Take a point of the square grid, z = a + bi, as a complex number. Raise it to a power-of-two power L (its powers wind outwards in a spiral), subtract i, and take the squared size:
+
+    N(z) = |z^L − i|²  =  (a² + b²)^L − 2·Im(z^L) + 1,     L = 4, 8, 16, …,   a ≡ b (mod 2).
+
+Four claims, each derived here on paper and each to be tested on small numbers before anything is built on it:
+
+1. *Rich.* If a prime p divides N(z), then z has order exactly 4L in the complex numbers modulo p, which forces p ≡ 1 (mod 4L); the only other possibility is p ≡ −1 (mod 2L) with p² dividing N.
+2. *Plentiful.* The candidates of a given size fill a quarter-disc of the grid, not a line, so there are far more of them than of the one-variable shape a^(2L) + 1 (which is the special case b = 0).
+3. *Certain.* For a prime N(z), one of the four curves y² = x³ − kx has exactly (a² + b²)^L points modulo N. That number is completely factored as soon as a² + b² is, so one calculation on that curve proves N prime (a point whose order is the whole of (a² + b²)^L leaves no room for a factor of N below √N).
+4. *Cheap.* Arithmetic modulo N can be done on strings of L "digits" in the complex base z, where multiplying is a single wrap-around transform of length L with no zero half and no fold.
+
+I have not searched the literature before writing this; the user asked that it be built from nothing. The ingredients are classical (numbers of the form a^(2^k) + 1; elliptic-curve primality proofs), so some or all of this may be known. A literature check comes after the tests, and its outcome will be reported whatever it is.
+
+**36A. The factor law.** For L = 4, 8 and 16 and every admissible z with 1 ≤ a ≤ 40, 0 ≤ b ≤ 40: find all prime factors below 100,000 of N(z). PASS if every one satisfies p ≡ 1 (mod 4L), or p ≡ −1 (mod 2L) with p² dividing N. One exception fails it.
+
+**36B. Plentiful and equally rich.** For L = 8 and all admissible z with a² + b² ≤ 2,000², count the probable primes N(z); do the same for the one-variable shape a^16 + 1 with even a ≤ 2,000 (the same range of sizes). PASS if the spiral gives at least 100 times as many primes, and its richness (primes found divided by the number expected of ordinary numbers of the same sizes) is at least 0.8 of the one-variable shape's. Because a ≤ 2,000 gives only a few dozen one-variable primes, the richness of the one-variable shape is measured on the larger sample of even a ≤ 200,000 (richness does not depend on size). Prediction: about 1,000 times as many, and equal richness within noise.
+
+**36C. The curve count.** For 200 primes N(z) below 10^30 (L = 4 and 8), compute with PARI the number of points on y² = x³ − kx modulo N for k = 1, 2, 3, … until all four possible counts have appeared. PASS if (a² + b²)^L is among them every time.
+
+**36D. Certainty.** A proof procedure of our own: pick a random point and the curve y² = x³ − kx through it, multiply the point by (a² + b²)^L and by that number with each prime of a² + b² removed in turn; PROVEN if the first gives the point at infinity and none of the others shares a factor with N. PASS if (a) for 300 probable primes N(z) of 100 to 300 digits it returns PROVEN within 40 curves each, and PARI's `isprime` agrees on every one; (b) for 300 composite N(z) of the same sizes it never returns PROVEN.
+
+**36E. The cheap arithmetic.** (a) Multiply in the complex base: digit strings of length L, a wrap-around product with the twist X^L = i, carries in base z. PASS if for 1,000 random pairs (L from 16 to 1,024) the result equals the ordinary product modulo N, and if a Fermat test run entirely in digit strings gives the same verdict as the ordinary one on 300 candidates. (b) Capacity: with digits kept inside |d|² ≤ |z|²/2, the largest coefficient a product can produce at L = 8,192 must stay below 2^31 in each component (what one 64-bit transform word can carry for a complex digit). PASS if that allows a² + b² of at least 2^16.3, which is 1.3 times the bits per transform word that the roof program carries now (12.5). Prediction: 2^19, about 1.5 times. (c) One transform word per complex digit: a prototype transform modulo 2^64 − 2^32 + 1, in which i is the number 2^48 (its square is −1 there), must reproduce the exact twisted product on 200 random pairs at L = 64 and 256 with a² + b² near the capacity limit for that L. PASS if every coefficient is recovered exactly.
+
+*Amendment to 36D, written 2026-12-01 after its first run and before the replacement.* 36D failed outright: 0 of 300 probable primes were PROVEN. The failure stands. The cause is an error in my proof step, found by checking against PARI's own curve arithmetic on small cases: the curve really does have (a² + b²)^L points (36C), and multiplying any of its points by that number does give the point at infinity, but no point has that number as its exact order. The points form a group shaped like the whole numbers of the complex plane modulo z^L, and because a ≡ b (mod 2) makes z divisible by 1 + i, that group is "square" in its 2-part: the largest order any point can have is e = (a² + b²)^L divided by the largest whole number that divides z^L (for a, b odd and coprime, e = (a² + b²)^L / 2^(L/2)). My procedure demanded a point that cannot exist. **36D′**, the corrected procedure: with u + vi = z^L and e = (u² + v²)/gcd(u, v), PROVEN if e > (N^(1/4) + 1)², the point times e is the point at infinity, and the point times e/q shares no factor with N for every prime q dividing e. Pass marks as for 36D: (a) all 300 probable primes PROVEN within 40 curves each, with PARI's `isprime` agreeing; (b) none of the 300 composites PROVEN.
+
+*Follow-up to 36D′, written after its first line of output (299 of 300 PROVEN within 40 curves, 6.4 curves on average) and before running the follow-up.* One prime was not proven within 40 curves, so 36D′ part (a) fails on the letter. Whether a curve works is partly luck (about one random curve in four is the right one, and then the random point must have the full order), so a fixed limit of 40 was a poor pass mark: with a success chance of about 0.15 a try, roughly one prime in a few hundred is expected to need more than 40. **36D″**: the same 300 probable primes with up to 400 curves each. PASS if all 300 are PROVEN; the number of curves the worst one needed is to be recorded.
+
+*Second note, written before running 36D″.* A diagnostic on the same 300 primes showed that my explanation in the follow-up was wrong: the one unproven prime is not bad luck. It is z = 6912 + 0i, L = 32, that is N = 6912^64 + 1, a number of the old one-variable shape. On the axis b = 0 (and on the diagonal a = b) z^L is an ordinary whole number, the largest order of a point is only about √N, and the curve proof cannot work. Those numbers do not need it: N − 1 is a perfect power of a small number, so the classical test (Pocklington) proves them. So 36D″ will also fail on the letter, 299 of 300, whatever the number of curves; it is run as registered for the record. **36D‴**, the complete procedure: the curve proof of 36D′ with up to 400 curves, and, only when z^L is a whole number, the classical proof from the complete factorisation of N − 1 = (a² + b²)^L. PASS if all 300 probable primes are PROVEN and none of the 300 composites is.
+
+What would count as worth building on: all five passing. What would kill it: an exception to 36A or 36C (the theory is wrong), a composite PROVEN in 36D, or a capacity in 36E(b) no better than the roof's.
+
+### Round 27 results (2026-12-01, `spiral_lab.py`)
+
+- **36A: PASS.** 820 values of z at each of L = 4, 8 and 16. Of the prime factors below 100,000 found, 1,107, 812 and 793 are ≡ 1 (mod 4L) and 86, 9 and 13 are ≡ −1 (mod 2L) dividing twice. Exceptions: none.
+- **36B: PASS.** L = 8, a² + b² ≤ 2,000² (values up to 53 digits): 1,570,806 spiral candidates, of which **101,803 are prime**; the one-variable shape a^16 + 1 in the same range has 1,000 candidates and 78 primes. That is 1,305 times as many (I predicted about 1,000). Richness 7.32 for the spiral against 7.35 for the one-variable shape measured on 100,000 candidates: ratio 1.00.
+- **36C: PASS.** For 200 of 200 primes N(z) below 10^30, (a² + b²)^L is one of the four point counts of the curves y² = x³ − kx.
+- **36D: FAIL.** 0 of 300 probable primes PROVEN (PARI's `isprime` says all 300 are prime; no composite was PROVEN either). My proof step was wrong; see the amendment above. The count of points is right, the demand for a point of that exact order was not.
+- **36D′: FAIL on the letter.** With the corrected proof step, 299 of 300 probable primes PROVEN within 40 curves (6.4 curves on average), PARI's `isprime` agreeing on all 300, and none of 300 composites PROVEN. The pass mark was all 300.
+- **36D″: FAIL on the letter**, as the second note said it would: 299 of 300 with up to 400 curves. The exception is 6912^64 + 1, on the axis.
+- **36D‴: PASS.** The complete procedure (curve proof off the axis and diagonal, classical proof on them): **300 of 300 probable primes PROVEN**, the hardest needing 39 curves, and none of 300 composites PROVEN. (The agreement with PARI's `isprime`, 300 of 300, is the check made in the 36D′ run on the same numbers.)
+- **36E: PASS.** (a) 1,000 of 1,000 random products in the complex base (L from 16 to 1,024, numbers of up to 6,135 digits) equal the ordinary product modulo N; a Fermat test run entirely in digit strings gave the same verdict as the ordinary one on 300 of 300 candidates (150 of them probable primes). (b) At L = 8,192 the largest coefficient stays below 2^31 for a² + b² up to 2^18.99, the bound being reached exactly by the worst case: 19.0 bits per transform word against 12.5 now, 1.52 times (predicted 1.5). (c) A transform modulo 2^64 − 2^32 + 1 with one word per complex digit reproduced the exact product on 200 of 200 pairs.
+
+What it means. On small numbers the spiral formula does all four things at once. It is rich in the way the theory says (36A), it has about 1,300 times as many primes as the one-variable shape in the same size range (36B), every prime it produced was proven by one short calculation that needs no factoring beyond a² + b² (36C, 36D‴), and its arithmetic fits a transform with nothing wasted, carrying 1.5 times as much per step as the roof program (36E). Three things went wrong on the way and are recorded above: my first proof step was mathematically wrong, my explanation of the one remaining miss was wrong, and two pass marks failed on the letter. None of them touches the four claims as now stated.
+
+What has NOT been shown. Nothing has been run on the graphics card, so the speed is a prediction: about 1.5 times the roof program's tests per second at equal size, before counting a cheaper sieve. The largest primes proven here have 284 digits. The proof costs several curve multiplications (each roughly ten times a primality test), paid only for numbers that have already passed the test. A sieve for a two-dimensional family has not been written.
+
+Literature check (2026-12-01, after the tests, as promised; five web searches and one paper read in part). The *proof idea is known*. Primality proofs from elliptic curves with complex multiplication go back to Bosma, Chudnovsky and Chudnovsky, and Gross, with tests for particular sequences by Denomme and Savin, Tsumura, and Gurevich and Kunyavskiĭ; Abatzoglou, Silverberg, Sutherland and Wong (Math. Comp. 85, 2016; arXiv:1404.0107) give a general framework for numbers of the form Norm(1 + γ·α^k) and used it to prove a prime of 419,110 digits. Our N(z) is exactly of that form, with γ = i, α = z and k = L. What they do is fix α and let the exponent k run. They do not fix the exponent and let the base run over the grid, and they do not use a complex-base transform. *The family and its arithmetic were not found*: two targeted searches for norms of z^(2^n) ± i with a general Gaussian base, or "Gaussian generalised Fermat" numbers, returned nothing relevant; the nearest things are Gaussian Mersenne primes ((1 + i)^n − 1) and the ordinary generalised Fermat numbers a^(2^n) + 1, which are our axis b = 0. That is weak evidence from a short search. It is not a claim that the spiral formula is new, and a specialist may well recognise it.
+
+## Round 28: a faster prime maker (written 2026-12-01, before any run)
+
+Why. The user asked for this to be added to the round's ideas: rebuild the round 23 prime maker in the best-known form of the sieve, with a wheel (skipping multiples of 2, 3, 5 and 7) and one bit per number where it now uses one byte. In round 23 making the primes took 234.5 of the 256.5 seconds of a sieve from 10^9 to 10^12 (packing them 14.3 s, the striking of our candidates 7.7 s), so this is the part worth speeding up.
+
+What is built (`gpu_wheel.py`). Only numbers with no factor 2, 3 or 5 are stored, 8 of every 30, so that one byte holds a block of 30 numbers. The primes 7, 11 and 13 are not struck at all: their combined pattern repeats every 1,001 bytes and is copied in. That does the work of a wheel on 2, 3, 5 and 7 and a little more. Primes from 17 up to a few thousand are struck by threads that each own a piece of the slice; larger primes by one thread each, which must clear bits "atomically" because several threads can touch the same word. The primes are then counted and written out in the same form as before, so nothing downstream changes.
+
+What I expect, said before measuring: about a third as many strikes as now, on a block of memory fifteen times smaller, so the prime making should be 2 to 3 times faster. What that buys is modest: the sieve to 10^13 is 43 minutes of an 11-hour batch at 101,108 digits, and the sieve to 10^12 is 4 minutes of a 42-minute batch at 30,209 digits. I do NOT expect it to make a sieve to 10^12 pay at 10,019 digits for a single batch (that would need about 16 times), only when several batches share one sieve.
+
+**37A. Exactly the same primes.** PASS if (i) the numbers of primes it makes in (10^9, 10^10], (10^10, 10^11] and (10^11, 10^12] equal the known counts, and (ii) on three slices (starting at 10^9, at 10^11 and just below 10^12) the list of primes is identical to the present prime maker's.
+
+**37B. Faster.** Time to make and pack the primes of (10^9, 10^11], present maker and new one, each in a fresh process with nothing else on the graphics card. PASS if the new one is at least 1.5 times faster. Prediction: 2 to 3 times.
+
+**37C. Nothing changes downstream.** PASS if the roof formula's deeper sieve (`gpu_roof_ntt.py`, 20,000 candidates of 10,019 digits, from 10^9 to 10^11) strikes exactly the same candidates with the new prime maker as with the present one.
+
+After the tests: the break-even depths of round 23 recomputed with the measured cost, reported whether or not they move.
+
+## Round 29: the neighbour rule and the eight sibling grids (written 2026-12-01, before any run)
+
+Why. The user asked for the next unique ideas and suspects a relationship we are missing. Looking again at why the spiral formula can be proven, the reason is not special to the square grid. Stated here before testing:
+
+*The neighbour rule.* On the number line a number N has two neighbours, N − 1 and N + 1, and the classical proofs (Proth, Pocklington, Lucas) work when one of them is completely factored. A number that is the "size" (norm) of a point π of a special grid has more neighbours: the grid points next to π. The claim is that the numbers of points on the special curve belonging to that grid, counted modulo a prime N = Norm(π), are exactly the norms of the neighbours of π. So N is provable whenever one grid neighbour of π is completely factored. The spiral formula is the case where the neighbour z^L is a perfect power.
+
+*The nine grids.* There are exactly nine grids for which the curve is an ordinary curve with whole-number coefficients (the nine imaginary quadratic fields of class number one). Seven of them have the norm x² + xy + m·y² with m = 1, 2, 3, 5, 11, 17, 41, and six of those seven values are Euler's "lucky numbers", the constants A for which n² + n + A is prime for every n from 0 to A − 2 (the formula this project started from; m = 1 is the triangular grid). The other two are the square grid (x² + y², the spiral formula) and x² + 2y². So each of Euler's formulas should carry a spiral formula of its own:
+
+    N(z) = Norm(z^L + 1),  z = x + y·τ,  τ² = τ − m,  Norm(x + yτ) = x² + xy + m·y²      (m = 2, 3, 5, 11, 17, 41; also x² + 2y²)
+    N(z) = Norm(z^L + ω)   on the triangular grid (m = 1; ω a cube root of 1, six neighbours)
+    N(z) = Norm(z^L − i)   on the square grid (four neighbours; round 27)
+
+None of this has been checked against the literature by me; the deep search started today covers it. The neighbour rule is, I believe, the principle behind the general proof method ECPP, which looks for a grid in which a given number has a helpful neighbour; here the numbers are built with one.
+
+**38A. The neighbour rule.** For each of the nine grids, 100 random grid points π whose norm N is prime (12 to 20 digits). With PARI, count the points on the grid's curve and its twists modulo N. PASS if in all 900 cases the set of counts equals the set of norms of π's neighbours (2 neighbours, 4 on the square grid, 6 on the triangular one).
+
+**38B. The factor law in every grid.** For L = 4 and 8 and all z in a small box, every prime factor p from 5 to 100,000 of N(z) (taking only N coprime to 6) must satisfy p ≡ 1 (mod w·L), or p² dividing N with w·L dividing p² − 1, where w = 2, 4 or 6 is the number of neighbours. PASS if there is no exception in any of the nine grids.
+
+**38C. Certainty in every grid.** For each of the nine grids, 100 probable primes N(z) of 60 to 230 digits (L = 16 and 32). The proof is that of round 27 (third revision): a point of the largest possible order on a twist of the grid's curve, with up to 400 curves, and the classical proof in the rare case where z^L is a whole number. PASS if all 900 are PROVEN and none of 900 composites (100 per grid, 10 curves each) is.
+
+**38D. A measurement, no pass mark.** For each grid, the number of candidates and of primes with N below 10^40 at L = 8, and the richness, to see which grids are the most productive.
+
+What would kill it: one failure in 38A (the rule is wrong), or a composite PROVEN in 38C.
+
+*Amendment to 38C, written 2026-12-01 after its first run stalled and before the rerun.* 38A and 38B passed for all nine grids, and 38C proved 100 of 100 on the square and triangular grids. It then stalled on the grid x² + 2y²: no prime N(z) at all in 200,000 tries. The claim "nine grids" was wrong for the formulas as I wrote them. In that grid x⁴ + 1 splits into (x² + √−2·x − 1)(x² − √−2·x − 1), so z^L + 1 is never prime there once L is 4 or more, and N(z) is always a product of two smaller numbers. (The square grid has the same split, which is why its formula uses z^L − i.) So there are **eight** sibling formulas of this shape, not nine; the neighbour rule itself (38A) is unaffected. 38C fails as written. **38C′**: the same test on the other eight grids, with a cap of 400,000 tries when looking for primes so that it cannot stall. PASS if all 800 probable primes are PROVEN and no composite is.
+
+### Deep prior-art search for the spiral formula (2026-12-01; full report in `research/10_spiral_prior_art.md`)
+
+The user asked for a deeper search by a separate agent. Its verdicts, each with the queries and sources tried:
+
+- **The family (base running over the grid, exponent fixed): NOT FOUND.** Only slices of it are in print: a^(2L) + 1 (the axis), Gaussian Mersenne numbers and OEIS A103329 (base fixed at 1 + i, exponent varying), and Φ₃(−b^(2^n)) (the rational-base slice of the triangular-grid sibling). The OEIS has no entry matching our small prime values.
+- **The proof: PARTLY.** The mechanism is Theorem 2.3 of Abatzoglou, Silverberg, Sutherland and Wong (2016), with our N as their Norm(1 + γα^k). Their deterministic version restricts the base, and their Remarks 4.11 and 4.12 call the choice of base an open obstacle. No paper citing them was found that varies the base.
+- **The arithmetic: PARTLY.** Each ingredient has a precedent (right-angle convolution, nearest-to-zero Gaussian digits, polynomial-form moduli, 2^48 as a square root of −1 modulo 2^64 − 2^32 + 1); the combination was not found.
+- **The siblings: PARTLY.** The known cases all have a rational or a fixed base.
+
+Three corrections to how I had put things, all accepted:
+1. *Plentiful is not unique to us.* Riesel's two-base numbers a^(2^n) + b^(2^n) (Björn and Riesel, Math. Comp. 67, 1998) are an older two-variable family at fixed exponent with the same advantage over a^(2L) + 1. Our comparison in 36B was only against the one-variable shape. What that older family does not have, as far as the search found, is a proof for its large members.
+2. *The proof needs its exceptions stated.* The "point of order e" form fails for z a whole number or a whole multiple of 1 + i (our axis and diagonal, found the hard way in 36D). The form in the 2016 paper covers those too.
+3. *One word per complex digit needs the coefficient bound* (ours: below 2^31), which 36E(b) states.
+
+Not reached by the search: several full texts behind paywalls or login, two theses, and one forum thread whose title suggests it may be relevant. Overall, in the agent's words, this is a negative result from public web sources and not proof of novelty; a short question to one of the authors of the 2016 paper would settle it better than more searching.
+
+**36F (measurement, written before running).** To put correction 1 in numbers: count the primes a^16 + b^16 (a > b ≥ 1, one even and one odd, no common factor) with values up to 2,000^16, the same size range as 36B, and compare with the spiral's 101,803.
+
+**36F result.** The two-base family a^16 + b^16 has 805,680 candidates and **52,690 primes** in that range, richness 7.39. The spiral formula has 1,570,806 candidates and 101,803 primes, richness 7.32. So the spiral gives about twice as many primes as the older two-variable family, with the same richness: the same order of size, not a thousand times. The "1,305 times" of 36B is true only against the one-variable shape. What separates the spiral from the two-base family is the proof, not the number of candidates.
+
+### Round 29 results (2026-12-01, `neighbour_lab.py`)
+
+- **38A: PASS.** In every one of the nine grids, for 100 of 100 primes N = Norm(π), the numbers of points on the grid's curve and its twists modulo N are exactly the norms of π's neighbours (4 on the square grid, 6 on the triangular one, 2 on the rest). 900 of 900.
+- **38B: PASS.** No exception to the factor law in any of the nine grids (about 16,500 factors that are 1 mod w·L and 2,100 that divide twice).
+- **38C: FAIL as written** (the grid x² + 2y² produces no primes; see the amendment). **38C′: PASS.** On the other eight grids all 800 probable primes of 69 to 230 digits were PROVEN and none of 800 composites was. Curves needed on average: 5.9 (square), 6.9 (triangular), and 2.2 to 3.4 on the six grids with two neighbours, where every second random curve is the right one.
+- **38D (measurement).** Primes N(z) below 10^40 at L = 8, and richness:
+
+| Grid (norm) | Odd candidates | Primes | Richness |
+|---|---|---|---|
+| square, x² + y² | 78,385 | 6,788 | 7.20 |
+| triangular, x² + xy + y² | 135,730 | 12,064 | 7.39 |
+| x² + 2y² | 55,378 | 0 | (always factors) |
+| x² + xy + 2y² | 29,535 | 2,880 | 8.11 |
+| x² + xy + 3y² | 70,877 | 4,726 | 5.54 |
+| x² + xy + 5y² | 53,894 | 1,964 | 3.03 |
+| x² + xy + 11y² | 35,764 | 778 | 1.81 |
+| x² + xy + 17y² | 28,635 | 736 | 2.14 |
+| x² + xy + 41y² | 18,308 | 1,334 | 6.06 |
+
+What it means. The reason the spiral formula can be proven is general: a prime that is the norm of a grid point is provable whenever one grid neighbour of that point is completely factored, and the formula simply arranges for a neighbour to be a perfect power. That works on eight grids, six of which belong to Euler's lucky numbers 2, 3, 5, 11, 17 and 41. Together the eight give about 31,000 primes below 10^40 at L = 8 where the square grid alone gives 6,800 and the one-variable shape a handful. The triangular grid is the most productive and x² + xy + 2y² the richest. What went wrong: I claimed nine grids and one of them cannot work. Not shown: anything at large size, any arithmetic for the grids other than the square one, and whether any of this is new (the deep search is not back yet; I expect the neighbour rule to be textbook material for specialists, since it is the principle the general proof method ECPP runs on).
+
+## Round 30: the spiral formula on the graphics card (written 2026-12-01, before any run)
+
+Why. The user chose this as the next step: nothing about the spiral formula has run at real size, and that is where it will hold or break. First version (`gpu_spiral.py`), square grid only:
+
+- A candidate is z = a + bi with a ≡ b (mod 2). Its number N(z) = |z^L − i|² is never written out on the graphics card: a residue is a string of L complex digits in base z, squared by ONE transform of length L (no zero half, no fold) modulo 2^64 − 2^32 + 1, each complex digit packed into one word and recovered by rounding to the nearest point of a lattice, then carried in base z with the top carry coming back in multiplied by i.
+- The test is Fermat's to base 3. The exponent N − 1 is worked out on the processor and sent over as bits. The verdict needs no big number either: the result is 1 exactly when, after subtracting 1 and carrying fully, every digit is zero (a normalised string is smaller in size than z^L − i, so it can only be a multiple of it by being zero).
+- Capacity: L·(a² + b²)/2 must stay below 2^31 with a margin, so a² + b² < 2^20 at L = 4,096 (numbers of about 24,000 digits) and < 2^19 at L = 8,192 (about 46,000 digits). The candidates at one L are therefore a finite set, a quarter-ring of the grid: about 200,000 at L = 4,096.
+- Sieve: only primes p ≡ 1 (mod 4L) can divide N. For each such prime below 4 × 10^9 and each of the 2L roots r of r^(4L) = 1 with r^(2L) = −1, the candidates on the line a + b·J ≡ r (mod p) are struck, J being r^L.
+- Proof: on the processor, for each probable prime found, the curve proof of round 27 (third revision), in a form without divisions so that it is fast at this size.
+
+**39A. Is it correct?** PASS if all hold: (i) at L = 256 and L = 4,096, 200 random squarings each, the graphics card's result maps to the same number modulo N as the ordinary square of the input; (ii) at L = 16, the verdicts on 20,000 candidates equal the ordinary Fermat test's (GMP), and there are primes among them; (iii) at L = 256 (numbers of about 1,400 digits), the verdicts on 2,000 sieved candidates equal GMP's.
+
+**39B. Is it faster than the roof formula at the same size?** Tests per second at L = 4,096 with 8,192 candidates at once, against the roof program (`gpu_roof_ntt.py rate 2496`, numbers of the same 24,000 digits), each in a fresh run. PASS if at least 1.3 times. Prediction: about 1.5 times (the roof needs a transform twice as long at this size).
+
+**39C. Is the sieve right?** PASS if (i) every strike is a true divisor of N(z), checked on the processor; (ii) for 2,000 candidates left standing, no prime ≡ 1 (mod 4L) below the sieve bound divides N; (iii) the share left standing is within a tenth of the product over those primes of (1 − 2L/p) predicted by the factor law.
+
+**39D. Proven primes of about 24,000 digits.** One batch of 8,192 sieved candidates at L = 4,096. PASS if at least one passes on the graphics card AND is then confirmed three ways on the processor: GMP's Fermat test to base 3, PARI's BPSW test, and the curve proof (PROVEN). Prediction: 5 or 6 in the batch. FAIL if none is found, or if one that passes cannot be proven.
+
+**39E. The fast proof routine.** The curve proof rewritten without divisions (projective coordinates; the last short stage with explicit checks so that an exceptional case cannot fake a proof). PASS if on the 300 probable primes and 300 composites of round 27 it gives PROVEN for all 300 primes (classical proof on the axis) and for no composite.
+
+What would kill it: verdicts that disagree with GMP in 39A, or a speed in 39B no better than the roof's.
+
+### Round 28 results (2026-12-01, `gpu_wheel.py`)
+
+- **37A: PASS.** (i) Primes made in (10^9, 10^10], (10^10, 10^11] and (10^11, 10^12]: 404,204,977, 3,663,002,302 and 33,489,857,205, each equal to the known count. (ii) On three stretches of 10^8 numbers (at 10^9, at 10^11, just below 10^12) the lists of primes are identical to the present maker's. It was right at the first attempt.
+- **37B: PASS.** Primes of (10^9, 10^11], each maker in a fresh process with the card to itself: present maker 23.2 s (sieve 21.8, pack 1.4), new maker 3.3 s (sieve 3.0, pack 0.3). **7.1 times faster.** The pass mark was 1.5 and I predicted 2 to 3, so my prediction was far too low: I had counted strikes and not allowed for how much faster a block of memory fifteen times smaller is to work on.
+- **37C: PASS.** The roof formula's deeper sieve on 20,000 candidates of 10,019 digits from 10^9 to 10^11 strikes the same 3,651 candidates with either maker. The whole sieve took 36 s with the present maker and 17 s with the new one; what is left is now mostly the square roots for the roof's quadratic, not the prime making.
+
+Break-even depths, recomputed (one batch pays for the whole sieve; "pays" means the tests saved take longer than the sieve step costs). Prime making now costs about 3.3 s per 10^11 at the low end and scales with the range, so 10^11 to 10^12 costs roughly 35 s and 10^12 to 10^13 roughly 350 s for the proven shape, whose striking positions are cheap; for the roof formula proper the square roots about double that.
+- 10,019 digits (a batch of 4,096 takes about 3 minutes): the step from 10^11 to 10^12 saves 8.3% of that, 15 s, and costs about 35 s. Still does not pay for one batch, as predicted; it pays from three batches sharing a sieve.
+- 30,209 digits (8,192 at 3.2 a second, 42 minutes): the step from 10^12 to 10^13 saves 7.7%, 195 s, and costs about 350 s (more for the roof formula). Does not pay for one batch; pays for two.
+- 101,108 digits (8,192 in about 10 hours): the step from 10^13 to 10^14 would save 7.1%, about 44 minutes, and cost about an hour. Not worth it; 10^13 remains the depth, but it now costs about 7 minutes where it cost 43.
+So the break-even depths do not move for a single batch. The gain is the cost: about 36 minutes saved on every 101,108-digit batch and about 3 on every 30,209-digit batch. These figures are estimates from the measured rate, not separate runs.
+
+### Round 30 results so far (2026-12-01, `gpu_spiral.py`)
+
+- **39A: PASS.** (i) 200 of 200 squarings on the graphics card map to the ordinary square modulo N, at L = 256 (numbers of up to 1,587 digits) and at L = 4,096 (up to 23,959 digits); no carry failed to settle. (ii) L = 16: 0 of 20,000 verdicts differ from GMP (601 primes). (iii) L = 256: 0 of 2,000 verdicts on sieved candidates of about 1,770 digits differ from GMP (20 primes). The first run stopped on a test point for which my checking formula does not apply (a z where Im(z^L) − 1 shares a factor with N); such points are now skipped in the check. That was a fault in the test harness, not in the program.
+- **39E: PASS.** The division-free proof routine: 300 of 300 probable primes of round 27 PROVEN (6.2 curves on average, at most 29), none of 300 composites, in 12 seconds for all 600.
+- **39C: PASS.** L = 4,096: 199,466 candidates with a² + b² between 507,904 and 1,015,808 (numbers of 23,408 to 24,604 digits). The 23,103 primes ≡ 1 (mod 16,384) below 4 × 10^9 struck 113,087 of them, every strike a true divisor; none of 2,000 candidates left standing has such a factor; and the share left, 0.4331, matches the 0.4334 the factor law predicts. 86,379 candidates remain, each with no prime factor at all below 4 × 10^9. (My first run of this test crashed in its own checking code, on a function name that does not exist; fixed and rerun.)
+- **39B: FAIL.** L = 4,096 with 8,192 at once: 19.4 ms per squaring step, **5.17 tests a second** at 24,604 digits. The roof program at 24,044 digits, same batch, fresh run: 24.2 ms, 4.23 tests a second. That is **1.22 times**, below the pass mark of 1.3 and well below my prediction of 1.5. The transform is half as long, as planned, but the work around it (packing and unpacking the complex digits, and the carries in base z, both with floating-point steps) costs more than the roof's fold. Nothing has been tuned; whether tuning would reach 1.3 is not known.
+- **39D: PASS.** One batch of 8,192 sieved candidates at L = 4,096 took 26.4 minutes on the graphics card (5.17 tests a second). **Six passed, and all six are PROVEN prime**, each also confirmed by GMP's Fermat test to base 3 and PARI's BPSW test. The prediction was 5 or 6. They are N = |z^4096 − i|² for z = 793 + 9i (23,752 digits), 949 + 59i (24,397 digits), 866 + 76i (24,078), 747 + 77i (23,558), 755 + 91i (23,602) and 750 + 106i (23,588). No carry failed to settle. The proofs were the slow part: 2, 3, 4, 6, 7 and 11 curves were tried before the right one turned up, 27 to 105 minutes each on one processor core (run side by side, about 1 hour 45 minutes in all), four times as long as the search that found them. Record: `results/gpu_spiral4096.json`.
+
+### Round 30, an addition: no search for the curve (39F, written 2026-12-02, before any run)
+
+Why. The proof tries curves y² = x³ − kx with k at random until one has the right number of points; one in four does, and each try costs 10 minutes at this size. Looking at why one in four: a classical theorem (the point count of y² = x³ − Dx in terms of the fourth-power character of D; Ireland and Rosen, chapter 18) says the count is Norm(π′ − u), where π′ is the "primary" multiple of the grid point π = z^L − i and u is the fourth-power character of D. Because a ≡ b (mod 2) and L ≥ 4, z^L is a multiple of 4, so π ≡ −i (mod 4) and π′ = iπ always. Then D a fourth power (u = 1) gives Norm(iπ − 1) = Norm(π + i) = Norm(z^L) = (a² + b²)^L. If I have this right, **the plain curve y² = x³ − x always has the right number of points for every prime of the family**, and no search is needed. I got the group structure wrong in round 27, so this is tested on small numbers first.
+
+The routine, if (i) holds: pick x at random until w = x³ − x has Jacobi symbol +1 modulo N; the point (wx, w²) lies on Y² = X³ − w²X, which is the plain curve in disguise when N is prime (no square root needed). Second change: a point need not be good for every prime q dividing a² + b². The primes q for which [e/q]P is a true point are collected, and the proof stands if their full powers in e multiply to more than (N^(1/4) + 1)². The soundness argument is the usual one and does not depend on how the curve was chosen: modulo any prime factor p of N the point's order is a multiple of that product, which cannot exceed (√p + 1)².
+
+**39F.** PASS if all hold: (i) for every prime of the family with L = 4, 8 or 16 among the first 3,000 admissible z per L in a fixed random sample, PARI's point count of y² = x³ − x modulo N equals (a² + b²)^L exactly; (ii) on the 300 probable primes and 300 composites of 39E the new routine gives PROVEN for all 300 primes and for no composite, using 1.5 curves or fewer on average (it was 6.2); (iii) on the six primes of 39D it gives PROVEN for all six with 9 curves or fewer in total (it was 33). Prediction: one curve each almost always; about 10 to 12 minutes per prime at 24,000 digits. If (i) fails the idea is wrong and the old routine stays.
+
+**39F results (2026-12-02, `spiral_proof.py`): PASS.**
+- (i) PASS. Of 3,000 sampled z per L, 221 (L = 4), 172 (L = 8) and 81 (L = 16) give primes; for all 474 the curve y² = x³ − x has exactly (a² + b²)^L points (PARI's count).
+- (ii) PASS. 300 of 300 probable primes PROVEN with exactly one curve each (1.00 on average; the old routine needed 6.2 and up to 29); none of 300 composites; 7 seconds for all 600.
+- (iii) PASS. The six primes of 39D proven again, one curve each: 6 curves in total where the old routine used 33. Each took 807 to 917 seconds (about 14 minutes; I predicted 10 to 12, and the processor was shared with the 46,000-digit hunt and a paper rebuild at the time). Side by side: 15.3 minutes against 1 hour 45 minutes. Processor time in total: 5,204 seconds against 20,844, **4.0 times less**.
+
+What it means. The spiral formula's proof is now one curve multiplication of fixed cost, with no luck involved, and takes about half as long as the search that finds the primes rather than four times as long. This is not a new theorem: it is the classical point count for y² = x³ − Dx applied to our family, and it is in print for special cases (Ruiz Duarte 2017 for p²·16^n + 1; Denomme and Savin 2008 for Fermat numbers). The random curve search of rounds 27 to 30 was my inefficiency; I should have asked which twist is the right one when the neighbour rule was written down in round 29.
+
+## Round 31: a proven prime of about 46,000 digits from the spiral formula (written 2026-12-01, before any run)
+
+Why. The user said to continue in order; this is the step after the first spiral hunt. At L = 8,192 the capacity limit is a² + b² ≤ 507,904, so the numbers have 44,000 to 47,000 digits: longer than our largest proven prime (30,209 digits, of the easy shape) and of the new kind. Same program, `gpu_spiral.py`, nothing changed.
+
+**40A. The sieve at L = 8,192.** The same three checks as 39C (true divisors; nothing missed in a sample of 2,000; share left within a tenth of the factor law's prediction). PASS if all hold.
+
+**40B. A proven prime of at least 44,000 digits.** One batch of 8,192 sieved candidates at L = 8,192, expected to take a little under two hours on the graphics card. PASS if at least one passes and every one that passes is confirmed by GMP's Fermat test to base 3, by PARI's BPSW test, and PROVEN by the curve proof. Prediction: about 3 in the batch (one candidate in about 2,700), so roughly a 1 in 20 chance of none at all, which would be a FAIL by bad luck and would be reported as such. A candidate that passes but cannot be proven is a FAIL of the method.
+
+Amendment (2026-12-02, before the hunt started). "Nothing changed" no longer holds for the processor stage. The first hunt's proofs took 27 to 105 minutes each at 24,000 digits, which at 46,000 digits would be several hours each. The hunt now (a) writes the graphics card's finds to `results/gpu_spiral8192_found.json` before any proof starts, and (b) proves with the routine of 39F (`spiral_proof.prove_fixed`: the plain curve, no search). The search on the graphics card and the sieve are unchanged. When this was written 39F (i) and (ii) had passed and (iii) was still running; if (iii) fails, the finds will be proven again with the old routine and that will be said here. (It passed, about a quarter of an hour after the hunt started.) The first start of this run, with the old routine, was stopped by me one minute in (during the sieve) for this reason; nothing had been found or tested.
+
+### Round 31 results (2026-12-02)
+
+- **40A: PASS.** L = 8,192: 99,720 candidates with a² + b² between 253,952 and 507,904 (numbers of 44,277 to 46,740 digits). The 11,598 primes ≡ 1 (mod 32,768) below 4 × 10^9 struck 58,332 of them, every strike a true divisor; none of 2,000 left standing has such a factor; the share left, 0.4150, matches the predicted 0.4166. 41,388 candidates remain.
+
+- **40B: PASS.** One batch of 8,192 candidates took 100.5 minutes on the graphics card (1.36 tests a second; no unsettled carries). One passed: z = 526 + 24i, N = |z^8192 − i|², **44,589 digits**. GMP's Fermat test to base 3 and PARI's BPSW test both agree, and the curve proof returned PROVEN with one curve in 1,974 seconds (33 minutes). It is the longest proven prime of this project (the previous longest was 30,209 digits, of the easy shape) and the longest from the spiral formula.
+
+  What did not match the prediction. I predicted about 3 primes in the batch and there was 1. With 3 expected, 1 or none turns up about one time in five, so this is within ordinary luck and not evidence that the count is off, but one batch cannot settle it either way: the richness of the formula at this size is measured by one prime only. The time on the graphics card matched ("a little under two hours": 1 hour 40). Record: `results/gpu_spiral8192.json`.
+
+## Round 32: tuning the spiral arithmetic (written 2026-12-02, before any change to the program or any run)
+
+Why. Test 39B failed: the spiral program ran at 1.22 times the roof formula's tests per second, against a pass mark of 1.3 and my prediction of 1.5. The program was never tuned. The user's order puts tuning next.
+
+What I think is wasting time. Counting how many bytes each squaring moves through the card's memory per digit: packing the digits into words (16), six transform passes (96), unpacking (16), carrying (16), and on about half the steps a multiplication by 3 followed by a second carry (32, so 16 on average): about 160 bytes. At the measured speed that is roughly 270 GB a second, about half of what the card's memory can move at all, so memory traffic is probably the limit and not the arithmetic. Three changes, none of which alters the mathematics:
+
+1. Pack the digits inside the first transform pass instead of in a pass of their own.
+2. Unpack inside the last pass of the inverse transform.
+3. Multiply by 3 inside the carry pass that follows the squaring, so the extra pass and the second carry go.
+
+That brings the count to about 112 bytes per digit. The new routine goes in a new file, `gpu_spiral2.py`; `gpu_spiral.py` stays as it is so that rounds 30 and 31 can be repeated.
+
+**41A. Exact.** At L = 256 and L = 4,096, 200 random digit strings each: one squaring, and one squaring followed by the multiplication by 3, both compared with ordinary arithmetic modulo N. PASS if none differs and no carry is left unsettled.
+
+**41B. Same verdicts as GMP.** The same samples as 39A: 20,000 candidates at L = 16 and 2,000 sieved candidates at L = 256. PASS if no verdict differs from GMP's Fermat test to base 3.
+
+**41C. It finds the proven primes again.** At L = 4,096: the six proven primes of 39D mixed with 250 other sieved candidates. At L = 8,192: the proven prime z = 526 + 24i with 63 other sieved candidates. PASS if every proven prime passes and the tuned routine's verdicts equal the untuned routine's on all 320.
+
+**41D. Faster.** L = 4,096, 8,192 candidates at once, 90 seconds each after a warm-up, each program in a fresh process, all three on the same day: the untuned spiral, the tuned spiral, and the roof formula at the same size (2,496 limbs). PASS if the tuned spiral reaches at least 1.15 times the untuned one AND at least 1.3 times the roof formula (the mark 39B missed). Prediction: 1.2 to 1.35 times the untuned (about 6.2 to 7.0 tests a second). My speed predictions in this project have missed in both directions (1.22 where I said 1.5; 7.1 where I said 2 to 3), so this one is a guess from the byte count. The rate at L = 8,192 is measured too, for information, with no pass mark.
+
+If 41A, 41B or 41C fails, the tuned routine is not used for anything. If only 41D fails, it is recorded as a fail and the faster of the two routines is used from then on. 39B stays a FAIL in the record whatever happens here.
+
+### Round 32 results (2026-12-02)
+
+- **41A: PASS.** L = 256 and L = 4,096, 200 digit strings each: 0 squarings and 0 squarings-then-times-3 differ from ordinary arithmetic modulo N; no carry left unsettled. Largest digit after a step: 1,405 at L = 256 and 660 at L = 4,096, the same size as with the untuned routine.
+- **41B: PASS.** L = 16: 20,000 candidates, 0 verdicts differ from GMP (601 primes). L = 256: 2,000 sieved candidates, 0 differ (20 primes). Both are the same counts as 39A.
+- **41C: PASS.** L = 4,096: 256 candidates holding the six proven primes of 39D; exactly those six pass, and no verdict differs from the untuned routine. L = 8,192: 64 candidates holding z = 526 + 24i; it alone passes, and no verdict differs. (The runs took 549 s untuned against 326 s tuned, and 2,126 s against 1,401 s. These are small batches with start-up time included, so they are not the speed test; 41D is.)
+- **41D: PASS.** L = 4,096, 8,192 candidates at once, 90 seconds each after a warm-up, each in a fresh process, one after another: untuned spiral 5.137 tests a second (19.51 ms per squaring step), tuned spiral **9.365** (10.70 ms), roof formula 4.151 (24.71 ms). The tuned routine is **1.82 times** the untuned (pass mark 1.15) and **2.26 times** the roof formula (pass mark 1.3, the mark 39B missed). For information, at L = 8,192 (about 46,000 digits): 2.330 tests a second tuned against 1.334 untuned, 1.75 times.
+
+  Where my prediction was wrong. I said 1.2 to 1.35 times; it is 1.82. The count of bytes moved fell by about 30%, which on its own allows at most 1.43 times, so the three passes that went were costing more than their share of bytes. I have not measured why (the likely suspects are that each was a separate sweep over memory spread across 8,192 candidates, and that the times-3 step ran a whole extra carry pass); the gain is measured, the explanation is not.
+
+  What it means. A batch of 8,192 candidates of about 24,000 digits now takes about 15 minutes where it took 26, and at 46,000 digits about 59 minutes where it took 100. Nothing about the mathematics or the verdicts changed. This is a comparison with our own programs only, as always. `gpu_spiral2.py` is the routine to use from now on; `gpu_spiral.py` is unchanged. Record: `results/gpu_spiral2.json`.
 
 ## What would count as a real speed-up
 

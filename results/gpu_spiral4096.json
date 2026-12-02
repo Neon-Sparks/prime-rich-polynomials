@@ -1,0 +1,84 @@
+{
+  "L": 4096,
+  "tested": 8192,
+  "seconds": 1585.8899277000019,
+  "tests_per_second": 5.165553962424595,
+  "found_by_gpu": 6,
+  "unsettled_carries": 0,
+  "primes": [
+    {
+      "a": 793,
+      "b": 9,
+      "form": "|(793 + 9i)^4096 - i|^2",
+      "digits": 23752,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "curves_tried": 4,
+      "proof_seconds": 2812.8630456999963,
+      "proven": true
+    },
+    {
+      "a": 949,
+      "b": 59,
+      "form": "|(949 + 59i)^4096 - i|^2",
+      "digits": 24397,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "curves_tried": 2,
+      "proof_seconds": 1650.3589629000053,
+      "proven": true
+    },
+    {
+      "a": 866,
+      "b": 76,
+      "form": "|(866 + 76i)^4096 - i|^2",
+      "digits": 24078,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "curves_tried": 11,
+      "proof_seconds": 6323.991727900007,
+      "proven": true
+    },
+    {
+      "a": 747,
+      "b": 77,
+      "form": "|(747 + 77i)^4096 - i|^2",
+      "digits": 23558,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "curves_tried": 3,
+      "proof_seconds": 2159.797931299996,
+      "proven": true
+    },
+    {
+      "a": 755,
+      "b": 91,
+      "form": "|(755 + 91i)^4096 - i|^2",
+      "digits": 23602,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "curves_tried": 6,
+      "proof_seconds": 3835.363930000007,
+      "proven": true
+    },
+    {
+      "a": 750,
+      "b": 106,
+      "form": "|(750 + 106i)^4096 - i|^2",
+      "digits": 23588,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "curves_tried": 7,
+      "proof_seconds": 4062.4386374000023,
+      "proven": true
+    }
+  ],
+  "proven": 6,
+  "39D": true
+}

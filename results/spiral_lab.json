@@ -1,0 +1,169 @@
+{
+  "36A": {
+    "4": {
+      "candidates": 820,
+      "with_a_factor_below_100000": 650,
+      "factors_1_mod_4L": 1107,
+      "factors_minus1_mod_2L_squared": 86,
+      "exceptions": 0,
+      "examples": []
+    },
+    "8": {
+      "candidates": 820,
+      "with_a_factor_below_100000": 533,
+      "factors_1_mod_4L": 812,
+      "factors_minus1_mod_2L_squared": 9,
+      "exceptions": 0,
+      "examples": []
+    },
+    "16": {
+      "candidates": 820,
+      "with_a_factor_below_100000": 516,
+      "factors_1_mod_4L": 793,
+      "factors_minus1_mod_2L_squared": 13,
+      "exceptions": 0,
+      "examples": []
+    },
+    "36A": true
+  },
+  "36C": {
+    "4": {
+      "primes_tried": 100,
+      "norm_power_is_a_point_count": 100
+    },
+    "8": {
+      "primes_tried": 100,
+      "norm_power_is_a_point_count": 100
+    },
+    "failures": [],
+    "36C": true
+  },
+  "36E": {
+    "a": {
+      "products": 1000,
+      "products_wrong": 0,
+      "fermat_candidates": 300,
+      "fermat_probable_primes": 150,
+      "fermat_verdicts_differ": 0,
+      "pass": true
+    },
+    "b": {
+      "L": 8192,
+      "best": {
+        "log2_norm": 18.994358961875243,
+        "a": 511,
+        "b": 511,
+        "largest_coefficient_seen": 2139103232,
+        "proven_bound": 2139103232
+      },
+      "bits_per_word_now": 12.5,
+      "ratio": 1.5195487169500195,
+      "pass": true
+    },
+    "c": {
+      "pairs": 200,
+      "pairs_with_a_wrong_coefficient": 0,
+      "pass": true
+    },
+    "36E": true
+  },
+  "36D": {
+    "primes": 300,
+    "proven": 0,
+    "average_curves": 40.0,
+    "most_curves": 40,
+    "seconds_proving": 135.67056190001313,
+    "pari_isprime_agrees": 300,
+    "seconds_pari": 112.40483949999907,
+    "composites": 300,
+    "composites_proven": 0,
+    "composites_exposed_during_the_arithmetic": 182,
+    "curves_per_composite": 10,
+    "digits": [
+      100,
+      284
+    ],
+    "36D": false
+  },
+  "36B": {
+    "L": 8,
+    "radius": 2000,
+    "spiral_candidates": 1570806,
+    "spiral_primes": 101803,
+    "spiral_richness": 7.319128121692727,
+    "largest_spiral_prime_digits": 53,
+    "one_variable_candidates_same_range": 1000,
+    "one_variable_primes_same_range": 78,
+    "one_variable_candidates_wide": 100000,
+    "one_variable_primes_wide": 4145,
+    "one_variable_richness": 7.353848183351627,
+    "times_as_many_primes": 1305.1666666666667,
+    "richness_ratio": 0.9952786540062789,
+    "seconds": 21.949348699999973,
+    "36B": true
+  },
+  "36D2": {
+    "primes": 300,
+    "proven": 299,
+    "average_curves": 6.423333333333333,
+    "most_curves": 39,
+    "seconds_proving": 30.262664900001255,
+    "pari_isprime_agrees": 300,
+    "seconds_pari": 122.40981620000093,
+    "composites": 300,
+    "composites_proven": 0,
+    "composites_exposed_during_the_arithmetic": 180,
+    "curves_per_composite": 10,
+    "digits": [
+      100,
+      284
+    ],
+    "36D2": false
+  },
+  "36D3": {
+    "primes": 300,
+    "proven": 299,
+    "average_curves": 6.423333333333333,
+    "most_curves": 39,
+    "seconds_proving": 28.012140799997724,
+    "pari_isprime_agrees": 300,
+    "seconds_pari": 3.00002284348011e-07,
+    "composites": 300,
+    "composites_proven": 0,
+    "composites_exposed_during_the_arithmetic": 180,
+    "curves_per_composite": 10,
+    "curve_limit": 400,
+    "digits": [
+      100,
+      284
+    ],
+    "36D3": false
+  },
+  "36D4": {
+    "primes": 300,
+    "proven": 300,
+    "average_curves": 6.423333333333333,
+    "most_curves": 39,
+    "seconds_proving": 27.023943200008944,
+    "pari_isprime_agrees": 300,
+    "seconds_pari": 4.00003045797348e-07,
+    "composites": 300,
+    "composites_proven": 0,
+    "composites_exposed_during_the_arithmetic": 180,
+    "curves_per_composite": 10,
+    "curve_limit": 400,
+    "digits": [
+      100,
+      284
+    ],
+    "36D4": true
+  },
+  "36F": {
+    "family": "a^16 + b^16, a > b >= 1, opposite parity, coprime",
+    "top": "2000^16",
+    "candidates": 805680,
+    "primes": 52690,
+    "richness": 7.385586524906125,
+    "seconds": 7.574552800011588
+  }
+}

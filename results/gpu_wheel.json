@@ -1,0 +1,76 @@
+{
+  "same_lists": {
+    "rows": [
+      {
+        "from": 1000000000,
+        "to": 1100000000,
+        "primes_old": 4814936,
+        "primes_new": 4814936,
+        "identical": true
+      },
+      {
+        "from": 100000000000,
+        "to": 100100000000,
+        "primes_old": 3948161,
+        "primes_new": 3948161,
+        "identical": true
+      },
+      {
+        "from": 999800000000,
+        "to": 999900000000,
+        "primes_old": 3619460,
+        "primes_new": 3619460,
+        "identical": true
+      }
+    ],
+    "all_identical": true
+  },
+  "count": {
+    "rows": [
+      {
+        "from": 1000000000,
+        "to": 10000000000,
+        "primes": 404204977,
+        "known_count": 404204977,
+        "equal": true,
+        "seconds_so_far": 0.310020800010534,
+        "seconds_sieve": 0.2559499000344658,
+        "seconds_pack": 0.053441399984876625
+      }
+    ],
+    "all_equal": true
+  },
+  "time_old": {
+    "maker": "old",
+    "from": 1000000000,
+    "to": 100000000000,
+    "primes": 4067207279,
+    "correct": true,
+    "seconds": 23.18606420001015,
+    "seconds_sieve": 21.75660520006204,
+    "seconds_pack": 1.4259116001921939
+  },
+  "time_new": {
+    "maker": "new",
+    "from": 1000000000,
+    "to": 100000000000,
+    "primes": 4067207279,
+    "correct": true,
+    "seconds": 3.262975400008145,
+    "seconds_sieve": 2.955255000037141,
+    "seconds_pack": 0.30503929998667445
+  },
+  "37B": {
+    "times_faster": 7.105804168781743,
+    "pass": true
+  },
+  "downstream": {
+    "candidates": 20000,
+    "struck_with_present_maker": 3651,
+    "struck_with_new_maker": 3651,
+    "identical": true,
+    "seconds_present": 36.48141700000269,
+    "seconds_new": 16.543266199994832,
+    "37C": true
+  }
+}

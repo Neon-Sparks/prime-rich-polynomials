@@ -1,0 +1,25 @@
+{
+  "L": 8192,
+  "tested": 8192,
+  "seconds": 6028.681204599998,
+  "tests_per_second": 1.3588378157646401,
+  "found_by_gpu": 1,
+  "unsettled_carries": 0,
+  "primes": [
+    {
+      "a": 526,
+      "b": 24,
+      "form": "|(526 + 24i)^8192 - i|^2",
+      "digits": 44589,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "curves_tried": 1,
+      "proof_seconds": 1974.32648660001,
+      "proven": true
+    }
+  ],
+  "proven": 1,
+  "proof_routine": "spiral_proof.prove_fixed (39F)",
+  "40B": true
+}

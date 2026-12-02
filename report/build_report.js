@@ -104,10 +104,16 @@ function table(head, rows, weights, opts = {}) {
   ];
 }
 
+// round 25: general proofs (ECPP) of roof primes; only rows whose certificate was accepted count as proofs
+const ECPP = DATA.ecpp && DATA.ecpp.fit && DATA.ecpp.rows && DATA.ecpp.rows.filter((r) => r.certificate_valid).length >= 2
+  ? { ...DATA.ecpp, proved: DATA.ecpp.rows.filter((r) => r.certificate_valid).sort((a, b) => a.bits - b.bits) } : null;
 // figures in the order they appear; fn("key") gives a figure's number for use in the text
 const ORDER = ["progress", "sievedemo", "ulam", "ladder", "gaps", "woven", "size", "published", "sieve", "speed", ...(DATA.deep ? ["sievegain"] : []),
   ...(DATA.trillion && DATA.trillion.stages ? ["deepshare", "deepgain"] : []),
-  ...(DATA.trillion && DATA.trillion.stages && DATA.ntt && DATA.ntt.best && DATA.ntt_rate ? ["transform", "bigprime"] : []), "walk"];
+  ...(DATA.trillion && DATA.trillion.stages && DATA.ntt && DATA.ntt.best && DATA.ntt_rate ? ["transform", "bigprime"] : []),
+  ...(ECPP ? ["ecpp"] : []), ...(DATA.spiral && DATA.spiral["36A"] && DATA.spiral_map ? ["spiral"] : []),
+  ...(DATA.wheel && DATA.wheel.count && DATA.wheel_figure ? ["wheel"] : []), ...(DATA.neighbour && DATA.neighbour["38D"] && DATA.neighbours ? ["neighbours", "grids"] : []),
+  ...(DATA.family_compare ? ["family_compare"] : []), ...(DATA.spiral_hunt ? ["spiral_hunt"] : []), ...(DATA.spiral_tuned_fig ? ["spiral_tuned"] : []), "walk"];
 const EXP = DATA.examples;
 const fn = (key) => { const i = ORDER.indexOf(key); if (i < 0) throw new Error("no figure " + key); return i + 1; };
 let figN = 0;
@@ -380,9 +386,253 @@ const round24Plain = () => {
   out.push(...figure("bigprime", fig("fig_bigprime.png"), 540, "Expected hours of running for each proven prime of 100,000 digits, after each of the last four rounds. The time spent sieving is included."));
   return out;
 };
+// the distinct probable primes of 10,019 digits from the roof formula (rounds 16 and 17; listed in the paper's Appendix A)
+// round 26: the roof formula itself with the transform squaring and a sieve to 10^12 (gpu_roof_ntt.py).
+// The sieve test, the 30,209-digit window and the hunt may not exist yet: each is used only when its data is there.
+const RN = DATA.roofntt && DATA.roofntt.selftest && DATA.roofntt.crosscheck ? DATA.roofntt : null;
+const RN_RATE = RN && RN.rate ? RN.rate.filter((r) => r.limbs === 3136 && r.batch === 8192).slice(-1)[0] || null : null;
+const RN_SIEVE = RN && RN.sievetest && "35C_so_far" in RN.sievetest ? RN.sievetest : null;
+const RN_PREP = RN && RN.prepare_3136 && "strikes_with_a_wrong_factor" in RN.prepare_3136 ? RN.prepare_3136 : null;
+const RN30 = DATA.roofntt_30k && "35D" in DATA.roofntt_30k && DATA.roofntt_30k.primes ? DATA.roofntt_30k : null;
+const RN30_OK = RN30 ? RN30.primes.filter((x) => x.confirmed) : [];
+// the distinct probable primes of 10,019 digits from the roof formula (rounds 16, 17 and 26; listed in the paper's Appendix A)
+const C10K = [...new Set([...(BIG && BIG.rows[2].prime_c_values ? BIG.rows[2].prime_c_values : []), ...(KFIND ? KFIND.c_values : []), ...(RN ? RN.crosscheck.found : [])])];
+const N10K = C10K.length;
+const ecppForm = (r) => `2^{${r.bits}} − ${r.c}`;
+if (ECPP) {
+  const f = ECPP.fit, pr = ECPP.proved;
+  REG.push(["34A", "Does PARI's general prover (ECPP) prove roof primes, with certificates that check?", ECPP.rows.every((r) => r.certificate_valid) ? "Pass" : "Fail",
+    pr.map((r) => fmt(r.digits)).join(", ") + " digits proved; " + pr.length + " of " + ECPP.rows.length + " certificates accepted by `primecertisvalid`; the largest took " + fmt(pr[pr.length - 1].seconds_proof / 60) + " minutes"]);
+  REG.push(["34B", "Is a 10,019-digit proof extrapolated to take at most 7 days on one thread?", Math.max(f.days_from_fit, f.days_from_last_two) <= 7 ? "Pass" : "Fail",
+    `Time grows like digits^${f.exponent_all_points.toFixed(1)} (digits^${f.exponent_last_two.toFixed(1)} between the last two sizes); ${f.days_from_fit.toFixed(1)} to ${f.days_from_last_two.toFixed(1)} days extrapolated`]);
+}
+const round25Plain = () => {
+  if (!ECPP) return [];
+  const f = ECPP.fit, pr = ECPP.proved, top = pr[pr.length - 1], out = [];
+  out.push(p("Round 25 asked a different question: can one of the roof formula's own primes be proven? The proven primes above have a special shape, and that shape is what lets one short calculation prove them. The roof formula's primes have no such shape. For them only a general method works. It is called ECPP (elliptic curve primality proving). It builds a chain of steps. Each step shows that the number is prime if a certain smaller number is prime, and the chain ends at a number small enough to check directly. The chain is saved as a **certificate**, and anyone can check a certificate much faster than it took to make."));
+  out.push(p("We used the prover that comes with PARI, on one processor thread. It proved roof primes of " + pr.slice(0, -1).map((r) => fmt(r.digits)).join(", ") + " and " + fmt(pr[pr.length - 1].digits) + " digits, and a separate checking routine accepted every certificate. So **" + ecppForm(top) + " is a proven prime of " + fmt(top.digits) + " digits** of the hard kind. Its proof took " + fmt(top.seconds_proof / 60) + " minutes. Its certificate is saved with the results, so anyone can check it."));
+  out.push(p("The catch is how fast the time grows. Each time the length of the number doubles, the proof takes about " + Math.pow(2, f.exponent_all_points).toFixed(0) + " times as long. Carried on to 10,019 digits, that means about **" + f.days_from_fit.toFixed(0) + " to " + f.days_from_last_two.toFixed(0) + " days** of running. The pass mark was one week, so this test failed, as we had predicted. That proof was not attempted, and the " + (N10K || "") + " roof primes of 10,019 digits are still probable primes only. For this kind of prime, finding it is the quick part and proving it is the slow part. That is exactly why the special shape of rounds 20 to 24 counts as the easy kind."));
+  out.push(...figure("ecpp", fig("fig_ecpp.png"), 520, "How long a general proof takes, against the length of the prime. Both axes are stretched (logarithmic). Blue dots are our proofs; the dashed line carries the trend on to 10,019 digits, where no proof was made."));
+  return out;
+};
+if (RN) {
+  const s = RN.selftest, c = RN.crosscheck;
+  REG.push(["35A", "Roof formula with the transform squaring: right at 309 and 2,004 digits, and round 17's nine primes among the first 4,096 at 10,019?", s["35A"] ? "Pass" : "Fail",
+    `${s["309_digits"].differ} of ${fmt(s["309_digits"].candidates)} and ${s["2004_digits"].differ} of ${fmt(s["2004_digits"].candidates)} verdicts differ; at 10,019 digits ${s["10019_digits"].found} primes found, not round 17's nine: round 17 had tested other candidates`]);
+  REG.push(["35A′", "On the same 4,096 candidates: same verdicts as round 17's program, its nine primes pass, PARI confirms the finds?", c["35A_iii_prime"] ? "Pass" : "Fail",
+    `${c.verdicts_differ_from_round_17_program} verdicts differ; ${c.round_17_primes_passing} of 9 pass; PARI confirms ${c.found_confirmed_by_pari} of ${c.found.length}`]);
+}
+if (RN_RATE) REG.push(["35B", "At least 2.5 tests a second at 30,209 digits?", RN_RATE.tests_per_second >= 2.5 ? "Pass" : "Fail",
+  `${RN_RATE.tests_per_second.toFixed(2)} tests a second` + (NTT ? ` (the proven shape: ${nttRate(3136).tests_per_second.toFixed(2)})` : "")]);
+if (RN_SIEVE && RN_PREP) {
+  const t = RN_SIEVE["10019_digits"];
+  REG.push(["35C", "Is the sieve stage from 10^9 to 10^12 right?",
+    RN_SIEVE["35C_so_far"] && RN_PREP.strikes_with_a_wrong_factor === 0 && Math.abs(RN_PREP.share_removed - RN_PREP.predicted_share) <= 0.02 ? "Pass" : "Fail",
+    `Same strikes as Python: ${RN_SIEVE.stretch.identical ? "yes" : "no"}; wrong factors ${t.strikes_with_a_wrong_factor} and ${RN_PREP.strikes_with_a_wrong_factor}; removed ${(100 * t.share_removed).toFixed(1)}% and ${(100 * RN_PREP.share_removed).toFixed(1)}% (theory 25%); known primes lost: ${t.known_primes_lost.length}`]);
+}
+if (RN30) REG.push(["35D", "A roof prime of 30,209 digits, confirmed by GMP and by BPSW?", RN30["35D"] ? "Pass" : "Fail",
+  `${RN30.confirmed} confirmed of ${RN30.found_by_gpu} found among ${fmt(RN30.tested)} candidates`]);
+// round 27: the spiral formula on small numbers (spiral_lab.py)
+const SP = DATA.spiral && DATA.spiral["36A"] ? DATA.spiral : null;
+const SPV = (k) => SP && SP[k] ? SP[k] : null;
+if (SP) {
+  const A = SP["36A"], Ls = ["4", "8", "16"].filter((L) => A[L]);
+  REG.push(["36A", "Spiral formula: does every prime factor below 100,000 obey the factor law?", A["36A"] ? "Pass" : "Fail",
+    `${fmt(Ls.reduce((t, L) => t + A[L].factors_1_mod_4L + A[L].factors_minus1_mod_2L_squared, 0))} factors at L = 4, 8, 16; ${Ls.reduce((t, L) => t + A[L].exceptions, 0)} exceptions`]);
+  const B = SPV("36B");
+  if (B) REG.push(["36B", "At least 100 times as many primes as a^16 + 1, and at least 0.8 of its richness?", B["36B"] ? "Pass" : "Fail",
+    `${fmt(B.spiral_primes)} against ${B.one_variable_primes_same_range} (${fmt(B.times_as_many_primes)} times); richness ${B.spiral_richness.toFixed(2)} against ${B.one_variable_richness.toFixed(2)}`]);
+  const C = SPV("36C");
+  if (C) REG.push(["36C", "Is (a² + b²)^L always one of the four curve point counts?", C["36C"] ? "Pass" : "Fail",
+    `${["4", "8"].reduce((t, L) => t + C[L].norm_power_is_a_point_count, 0)} of ${["4", "8"].reduce((t, L) => t + C[L].primes_tried, 0)} primes`]);
+  const D = [["36D", "36D", "Does the first proof step prove 300 primes and no composite?", (x) => `${x.proven} of ${x.primes} proven: it asked for a point order that cannot exist`],
+    ["36D2", "36D′", "Corrected proof step: all 300 proven within 40 curves, no composite?", (x) => `${x.proven} of ${x.primes} within 40 curves (${x.average_curves.toFixed(1)} on average); ${x.composites_proven} composites proven`],
+    ["36D3", "36D″", "The same with up to 400 curves?", (x) => `${x.proven} of ${x.primes}; the one miss lies on the axis b = 0, where the curve proof cannot work`],
+    ["36D4", "36D‴", "Curve proof, and the classical proof on the axis and diagonal: all 300, no composite?", (x) => `${x.proven} of ${x.primes} proven (the hardest needed ${x.most_curves} curves); ${x.composites_proven} of ${x.composites} composites proven`]];
+  for (const [k, label, q, txt] of D) { const x = SPV(k); if (x) REG.push([label, q, x[k] ? "Pass" : "Fail", txt(x)]); }
+  const E = SPV("36E");
+  if (E) REG.push(["36E", "Complex-base arithmetic exact, capacity at least 2^16.3 per word, one-word transform exact?", E["36E"] ? "Pass" : "Fail",
+    `${E.a.products - E.a.products_wrong} of ${fmt(E.a.products)} products exact; ${E.b.best.log2_norm.toFixed(2)} bits per word (${E.b.ratio.toFixed(2)} times the roof program); ${E.c.pairs - E.c.pairs_with_a_wrong_coefficient} of ${E.c.pairs} transform products exact`]);
+}
+const round26Plain = () => {
+  if (!RN) return [];
+  const s = RN.selftest, c = RN.crosscheck, out = [h3("Round 26: the roof formula at 30,000 digits")];
+  out.push(p("Round 26 gave the roof formula itself the two improvements that until now only the proven shape had: the transform squaring and the sieve beyond a billion. Before this, the roof formula stopped at 10,019 digits. Its primes are of the hard kind, so the new ones are probable primes. No quick proof exists for them (round 25)."));
+  out.push(p("First the checks. At 309 and 2,004 digits the new program agreed with the old ones on every candidate (" + fmt(s["309_digits"].candidates) + " and " + fmt(s["2004_digits"].candidates) + " of them). One check failed as we had written it. We expected the new program to find round 17's nine primes of 10,019 digits among the first 4,096 candidates, but round 17 had never tested those candidates. The mistake was in our test, not in the program, and the failure stays in the record. A corrected check passed: on the same candidates both programs gave identical answers, all nine old primes pass, and a separate program confirmed all " + c.found.length + " new finds."));
+  if (RN_RATE) out.push(p("Speed: at 30,209 digits the program runs **" + RN_RATE.tests_per_second.toFixed(2) + " tests a second**" + (NTT ? ", a little faster than the proven shape (" + nttRate(3136).tests_per_second.toFixed(2) + ")" : "") + ". The pass mark was 2.5."));
+  if (RN_SIEVE && RN_PREP) out.push(p("The deeper sieve was checked too. Every candidate it threw out really is divisible by the prime it recorded, it removed " + (100 * RN_PREP.share_removed).toFixed(0) + "% of the candidates at 30,209 digits (theory: 25%), and none of the known primes was lost."));
+  else if (RN_SIEVE) {
+    const t = RN_SIEVE["10019_digits"], good = RN_SIEVE.stretch.identical && t.strikes_with_a_wrong_factor === 0 && t.known_primes_lost.length === 0;
+    out.push(p((good ? "The deeper sieve passed its checks at 10,019 digits: every candidate it threw out really is divisible by the prime it recorded, it removed " + (100 * t.share_removed).toFixed(0) + "% of the candidates (theory: 25%), and none of the known primes was lost."
+      : "The deeper sieve did NOT pass all its checks at 10,019 digits.") + " The same check at 30,209 digits had not finished when this draft was built."));
+  } else out.push(p("The check of the deeper sieve had not finished when this draft was built."));
+  if (RN30) out.push(p(RN30_OK.length ? "In one batch of " + fmt(RN30.tested) + " candidates of " + fmt(RN30.digits) + " digits the program found **" + RN30_OK.length + " probable prime" + (RN30_OK.length > 1 ? "s" : "") + "**, each confirmed by two separate checks on the processor. They are three times as long as our largest earlier primes of this kind. They are probable primes only." : "One batch of " + fmt(RN30.tested) + " candidates of " + fmt(RN30.digits) + " digits contained no probable prime that the processor confirmed."));
+  else out.push(p("The hunt for a roof prime of 30,209 digits had not finished when this draft was built."));
+  return out;
+};
+const round27Plain = () => {
+  if (!SP) return [];
+  const A = SP["36A"], B = SPV("36B"), D4 = SPV("36D4"), E = SPV("36E"), out = [h3("Round 27: a new shape, the spiral formula")];
+  out.push(p("Round 27 tried a new idea of our own, on small numbers first. A formula for finding primes has four things on its wish list. It should be **plentiful** (many candidates of any size), **rich** (few small primes can divide them), **cheap** (its arithmetic suits the graphics card) and **certain** (a prime it finds can be proven quickly). Until now each of our formulas had at most two of these."));
+  out.push(p("Here is the new formula. Take a point on a square grid, with coordinates a and b, and treat it as one complex number, z = a + bi. Raise it to a power such as 8 or 16; its powers wind outwards in a spiral. Subtract i, and take the squared distance from zero. The result is an ordinary whole number, and that number is the candidate. Every point of the grid gives a candidate, so there are far more of them than in a formula with a single counter." + (DATA.spiral_map ? " Figure " + fn("spiral") + " shows where they are prime." : "")));
+  if (DATA.spiral_map) out.push(...figure("spiral", fig("fig_spiral.png"), 440, "Each dot is a point of the grid whose spiral number (power 8) is prime. Orange dots lie on the bottom edge, where the formula becomes the old one-line shape a^16 + 1."));
+  out.push(p("Four findings, all on small numbers:"));
+  out.push(...bullets([
+    "**Rich, as the theory says.** Only certain primes can divide a spiral number. Among " + fmt(["4", "8", "16"].reduce((t, L) => t + (A[L] ? A[L].candidates : 0), 0)) + " grid points, no small factor broke that rule.",
+    ...(B ? ["**Plentiful.** Up to " + B.largest_spiral_prime_digits + " digits the spiral gave " + fmt(B.spiral_primes) + " primes, " + fmt(B.times_as_many_primes) + " times as many as the old one-line shape in the same range, and it is just as rich (" + B.spiral_richness.toFixed(2) + " against " + B.one_variable_richness.toFixed(2) + "). But an older two-variable family has about half as many, so this advantage is not ours alone (see below)."] : []),
+    ...(D4 ? ["**Certain.** For a spiral prime, one of four related curves has a number of points that is known in advance, and that gives a short proof. With the corrected method all " + D4.proven + " test primes, up to " + D4.digits[1] + " digits, were proven, and none of " + D4.composites + " non-primes was."] : []),
+    ...(E ? ["**Cheap.** The numbers can be written with \"digits\" in base z itself. Multiplication then fits the transform with nothing wasted, and each step carries about " + E.b.ratio.toFixed(1) + " times as much as in the roof program."] : []),
+  ]));
+  out.push(p("Three things went wrong on the way, and all are recorded as failures. Our first proof step asked for something that cannot exist, so the first proof test proved none of the 300 primes. Our explanation of the one prime that the corrected method still missed was also wrong: it lay on the bottom edge of the grid, where the curve proof cannot work and an older proof has to be used. And two pass marks failed on the letter."));
+  out.push(p("What round 27 did not show (rounds 30 and 31, below, take it further). Nothing had run on the graphics card, so the speed was only a prediction. The largest prime proven this way had " + (D4 ? D4.digits[1] : 284) + " digits. A proof costs several curve calculations, each roughly ten times a primality test. And there is no sieve yet for a formula with two counters."));
+  out.push(p("Only after the tests did we search the literature. The proof idea is known: a 2016 paper by Abatzoglou, Silverberg, Sutherland and Wong covers numbers of exactly this form, with the base fixed and the power growing. A deeper search followed; it is described below."));
+  return out;
+};
+// round 28: a faster prime maker (gpu_wheel.py); round 29: the neighbour rule (neighbour_lab.py)
+const WHL = DATA.wheel && DATA.wheel.count && DATA.wheel.same_lists ? DATA.wheel : null;
+const NBR = DATA.neighbour && DATA.neighbour["38A"] && DATA.neighbour["38B"] && DATA.neighbour["38C"] ? DATA.neighbour : null;
+const NB_KEYS = ["square (x^2 + y^2)", "triangular (x^2 + xy + y^2)", "x^2 + 2y^2", "x^2 + xy + 2y^2", "x^2 + xy + 3y^2", "x^2 + xy + 5y^2", "x^2 + xy + 11y^2", "x^2 + xy + 17y^2", "x^2 + xy + 41y^2"];
+const nbSum = (o, f) => NB_KEYS.reduce((t, k) => t + (o && o[k] ? f(o[k]) : 0), 0);
+if (WHL) {
+  REG.push(["37A", "Does the wheel prime maker make exactly the same primes?", WHL.count.all_equal && WHL.same_lists.all_identical ? "Pass" : "Fail",
+    `Counts equal the known ones on ${WHL.count.rows.length} intervals up to 10^12; ${WHL.same_lists.rows.filter((r) => r.identical).length} of ${WHL.same_lists.rows.length} slices give identical lists`]);
+  if (WHL["37B"] && WHL.time_old && WHL.time_new) REG.push(["37B", "Is it at least 1.5 times faster, from 10^9 to 10^11?", WHL["37B"].pass ? "Pass" : "Fail",
+    `${WHL["37B"].times_faster.toFixed(2)} times: ${fmt(WHL.time_new.seconds, 1)} s against ${fmt(WHL.time_old.seconds, 1)} s`]);
+  if (WHL.downstream && "37C" in WHL.downstream) REG.push(["37C", "Does the roof formula's deeper sieve strike the same candidates with it?", WHL.downstream["37C"] ? "Pass" : "Fail",
+    `${fmt(WHL.downstream.struck_with_new_maker)} and ${fmt(WHL.downstream.struck_with_present_maker)} of ${fmt(WHL.downstream.candidates)} struck`]);
+}
+if (NBR) {
+  const A = NBR["38A"], B = NBR["38B"], C = NBR["38C"];
+  const good = NB_KEYS.filter((k) => C[k] && C[k].primes), bad = NB_KEYS.filter((k) => C[k] && !C[k].primes);
+  REG.push(["38A", "Neighbour rule: are the curve point counts the norms of the neighbours, on all nine grids?", A["38A"] ? "Pass" : "Fail",
+    `${fmt(nbSum(A, (r) => r.counts_equal_neighbour_norms))} of ${fmt(nbSum(A, (r) => r.primes))}`]);
+  REG.push(["38B", "Does the factor law hold on all nine grids?", B["38B"] ? "Pass" : "Fail",
+    `${fmt(nbSum(B, (r) => r.factors_1_mod_wL + r.factors_dividing_twice))} factors, ${nbSum(B, (r) => r.exceptions)} exceptions`]);
+  REG.push(["38C", "All primes proven and no composite, on all nine grids?", bad.length ? "Fail" : "Pass",
+    bad.length ? `The grid ${bad.map((k) => k.replace(/\^2/g, "²")).join(", ")} has no primes: its formula always factors` : "all nine grids"]);
+  REG.push(["38C′", "The same on the eight other grids?", C["38C"] && good.every((k) => C[k].proven === C[k].primes && C[k].composites_proven === 0) ? "Pass" : "Fail",
+    `${fmt(nbSum(C, (r) => r.proven || 0))} of ${fmt(nbSum(C, (r) => r.primes || 0))} proven; ${nbSum(C, (r) => r.composites_proven || 0)} of ${fmt(nbSum(C, (r) => r.composites || 0))} composites proven`]);
+}
+const round28Plain = () => {
+  if (!WHL) return [];
+  const rows = WHL.count.rows, top = rows[rows.length - 1], out = [h3("Round 28: a faster prime maker")];
+  out.push(p("The deeper sieve spends most of its time making the primes it sieves with. Round 28 rebuilt that part in the best-known form of the old Sieve of Eratosthenes. It never stores multiples of 2, 3 or 5, so one byte holds a block of 30 numbers. It copies in the pattern of 7, 11 and 13 instead of striking them one by one. It made exactly the same primes as before: " + fmt(top.primes) + " between a hundred billion and a trillion, the known number, and identical lists on three test slices."));
+  if (WHL["37B"] && WHL.time_old && WHL.time_new) out.push(p("Timed fairly, each in a fresh run with nothing else on the graphics card, it is **" + WHL["37B"].times_faster.toFixed(1) + " times faster** (" + fmt(WHL.time_new.seconds, 1) + " seconds against " + fmt(WHL.time_old.seconds, 1) + ")."));
+  else out.push(p("A first timing, taken while the graphics card was busy with another job, already shows it " + (DATA.wheel_figure ? "about " + (DATA.wheel_figure.rows[0].seconds / DATA.wheel_figure.rows[1].seconds).toFixed(1) + " times faster (Figure " + fn("wheel") + ")" : "faster") + ". The fair timing had not been run when this draft was built."));
+  if (DATA.wheel_figure) out.push(...figure("wheel", fig("fig_wheel.png"), 500, DATA.wheel_figure.fair ? "Time to make the primes, old maker and new one, timed fairly." : "Time to make the primes up to a trillion, old maker and new one. The new one was timed while the card was shared with another job, so the real gap is larger."));
+  out.push(p("What it buys is modest: making primes is a small part of a many-hour test run at 100,000 digits."));
+  return out;
+};
+const round29Plain = () => {
+  if (!NBR || !DATA.neighbour["38D"]) return [];
+  const D = DATA.neighbour["38D"], C = NBR["38C"], out = [h3("Round 29: the neighbour rule, and eight sibling grids")];
+  const total = nbSum(D, (r) => r.primes);
+  out.push(p("Why can a spiral prime be proven so easily? On the number line every number has two neighbours, one below and one above. The old proofs of primality work when one of the neighbours splits completely into small factors. A point on the square grid has four neighbours, and on the triangular grid six. The rule we tested says that the possible point counts of the grid's special curve, for a prime N, are exactly the sizes of those neighbours (Figure " + fn("neighbours") + "). The spiral formula simply makes sure that one neighbour is a perfect power, which is easy to factor."));
+  out.push(...figure("neighbours", fig("fig_neighbours.png"), 540, "Two neighbours on the number line, four on the square grid, six on the triangular grid, with a real example underneath."));
+  out.push(p("The rule held in all " + fmt(nbSum(NBR["38A"], (r) => r.primes)) + " cases tried, on all nine special grids. It is surely known to experts: it is the idea behind the general proof method ECPP. It means the spiral trick works on other grids too. Six of them belong to Euler's lucky numbers 2, 3, 5, 11, 17 and 41, the constants of the formulas n² + n + 41 and its relatives that started this project. One grid cannot work: there the formula always splits into two factors, and we had wrongly claimed nine grids instead of eight. On the eight that work, all " + fmt(nbSum(C, (r) => r.primes || 0)) + " test primes were proven and no non-prime was. Below 10^{40} the eight grids together give " + fmt(total) + " primes (Figure " + fn("grids") + ")."));
+  out.push(...figure("grids", fig("fig_grids.png"), 540, "Primes below 10^40 on each grid. Orange: the grids of Euler's lucky numbers. One grid has none, because its formula always factors."));
+  return out;
+};
+const deepSearchPlain = () => {
+  const F = SP && SP["36F"] ? SP["36F"] : null, B = SP && SP["36B"] ? SP["36B"] : null;
+  if (!F || !B) return [];
+  const out = [h3("A deeper search of the literature")];
+  out.push(p("A separate, deeper search looked for the spiral formula in print. It did not find the family itself, with the power fixed and the point moving over the grid. It did find that the proof idea is known (the 2016 paper above), that each piece of the arithmetic has been used before, and that some neighbouring cases are known. Several sources behind paywalls could not be read. So this is not proof that the idea is new; the authors of the 2016 paper could settle it."));
+  out.push(p("It also corrected us. An older two-variable family, a^16 + b^16 (Björn and Riesel, 1998), also has many more primes than the one-line shape. In the same range it has " + fmt(F.primes) + " primes against the spiral's " + fmt(B.spiral_primes) + ": the spiral has about twice as many, not a thousand times (Figure " + fn("family_compare") + "). What the older family lacks, as far as the search found, is a short proof for its primes."));
+  out.push(...figure("family_compare", fig("fig_family_compare.png"), 540, "Primes in the same size range for three families. The axis is stretched (logarithmic). Only the spiral formula comes with a built-in proof."));
+  return out;
+};
+// rounds 30 and 31: the spiral formula on the graphics card (gpu_spiral.py) and the proof with no search (spiral_proof.py).
+// 39F (iii) and the 46,000-digit hunt (40B) may not have finished: each is used only when its data is there.
+const SG = DATA.spiral_gpu || null;
+const S4 = DATA.spiral4096 && "39D" in DATA.spiral4096 ? DATA.spiral4096 : null;
+const SPF = DATA.spiral_proof || null;
+const SIX = SPF && SPF.six && "39F_iii" in SPF.six ? SPF.six : null;
+const S8 = DATA.spiral8192 && "40B" in DATA.spiral8192 ? DATA.spiral8192 : null;
+const S8F = DATA.spiral8192_found && DATA.spiral8192_found.found ? DATA.spiral8192_found : null;
+const SGRATE = SG && SG.rate ? SG.rate.filter((r) => r.L === 4096 && r.batch === 8192).slice(-1)[0] || null : null;
+const ROOF24 = RN && RN.rate ? RN.rate.filter((r) => r.limbs === 2496 && r.batch === 8192).slice(-1)[0] || null : null;
+const S4P = S4 ? S4.primes.filter((x) => x.proven) : [];
+const S8P = S8 ? S8.primes.filter((x) => x.proven) : [];
+if (SG && SG.selftest) {
+  const t = SG.selftest;
+  REG.push(["39A", "Spiral formula on the graphics card: squarings exact, and verdicts equal GMP's?", t["39A"] ? "Pass" : "Fail",
+    `${t.squarings_L256.pairs - t.squarings_L256.wrong} of ${t.squarings_L256.pairs} and ${t.squarings_L4096.pairs - t.squarings_L4096.wrong} of ${t.squarings_L4096.pairs} squarings exact; ${t.verdicts_L16.differ} of ${fmt(t.verdicts_L16.candidates)} and ${t.verdicts_L256.differ} of ${fmt(t.verdicts_L256.candidates)} verdicts differ`]);
+}
+if (SGRATE && ROOF24) REG.push(["39B", "At least 1.3 times the roof formula's tests per second at about 24,000 digits?", SGRATE.tests_per_second >= 1.3 * ROOF24.tests_per_second ? "Pass" : "Fail",
+  `${SGRATE.tests_per_second.toFixed(2)} against ${ROOF24.tests_per_second.toFixed(2)}: ${(SGRATE.tests_per_second / ROOF24.tests_per_second).toFixed(2)} times (predicted 1.5)`]);
+if (SG && SG.sieve_4096) {
+  const v = SG.sieve_4096;
+  REG.push(["39C", "Is the spiral sieve right at L = 4,096?", v["39C"] ? "Pass" : "Fail",
+    `${fmt(v.left)} of ${fmt(v.candidates)} left; ${v.strikes_with_a_wrong_factor} wrong strikes; share ${v.share_left.toFixed(4)} against ${v.predicted_share_left.toFixed(4)} predicted`]);
+}
+if (S4) REG.push(["39D", "Proven primes of about 24,000 digits from one batch?", S4["39D"] ? "Pass" : "Fail",
+  `${S4.found_by_gpu} found in ${fmt(S4.tested)} candidates, ${S4.proven} proven (${fmt(Math.min(...S4P.map((x) => x.digits)))} to ${fmt(Math.max(...S4P.map((x) => x.digits)))} digits)`]);
+if (SG && SG.prooftest) REG.push(["39E", "Division-free proof: all 300 primes proven, no composite?", SG.prooftest["39E"] ? "Pass" : "Fail",
+  `${SG.prooftest.proven} of ${SG.prooftest.primes} proven (${SG.prooftest.average_curves.toFixed(1)} curves on average); ${SG.prooftest.composites_proven} composites`]);
+if (SPF && SPF.count && SPF.small && SIX) REG.push(["39F", "The plain curve always right; proofs with at most 1.5 curves on average; the six re-proven with 9 curves or fewer?",
+  SPF.count["39F_i"] && SPF.small["39F_ii"] && SIX["39F_iii"] ? "Pass" : "Fail",
+  `Point counts right for ${fmt(["4", "8", "16"].reduce((t, L) => t + (SPF.count[L] ? SPF.count[L].count_equals_norm_power : 0), 0))} primes; ${SPF.small.average_curves.toFixed(2)} curves on average; the six with ${SIX.curves_in_total} curves in total`]);
+if (SG && SG.sieve_8192) {
+  const v = SG.sieve_8192;
+  REG.push(["40A", "Is the spiral sieve right at L = 8,192?", v["39C"] ? "Pass" : "Fail",
+    `${fmt(v.left)} of ${fmt(v.candidates)} left (${fmt(v.digits[0])} to ${fmt(v.digits[1])} digits); share ${v.share_left.toFixed(4)} against ${v.predicted_share_left.toFixed(4)}`]);
+}
+if (S8) REG.push(["40B", "A proven prime of at least 44,000 digits?", S8["40B"] ? "Pass" : "Fail",
+  `${S8.found_by_gpu} found in ${fmt(S8.tested)} candidates, ${S8.proven} proven`]);
+// Round 32: the tuned arithmetic (gpu_spiral2.py). Used only when all four tests have been run.
+const S2 = DATA.spiral_tuned && DATA.spiral_tuned.selftest && DATA.spiral_tuned.again && DATA.spiral_tuned["41D"] ? DATA.spiral_tuned : null;
+const S2WRONG = S2 ? ["exact_L256", "exact_L4096"].reduce((n, k) => n + S2.selftest[k].square.wrong + S2.selftest[k].square_then_times_3.wrong, 0) : null;
+if (S2) {
+  const t = S2.selftest, g = S2.again, d = S2["41D"];
+  REG.push(["41A", "Tuned spiral arithmetic: every step still exact?", t["41A"] ? "Pass" : "Fail", `${S2WRONG} of 800 steps differ from ordinary arithmetic`]);
+  REG.push(["41B", "Tuned spiral arithmetic: verdicts equal GMP's?", t["41B"] ? "Pass" : "Fail",
+    `${t.verdicts_L16.differ} of ${fmt(t.verdicts_L16.candidates)} and ${t.verdicts_L256.differ} of ${fmt(t.verdicts_L256.candidates)} verdicts differ`]);
+  REG.push(["41C", "Does the tuned routine find the proven primes again?", g["41C"] ? "Pass" : "Fail",
+    `all ${g.L4096.proven_primes_in_the_sample + g.L8192.proven_primes_in_the_sample} found; ${g.L4096.verdicts_that_differ + g.L8192.verdicts_that_differ} of ${g.L4096.candidates + g.L8192.candidates} verdicts differ from the untuned routine`]);
+  REG.push(["41D", "Tuned spiral at least 1.15 times the untuned and 1.3 times the roof formula?", d["41D"] ? "Pass" : "Fail",
+    `${d.tuned.toFixed(2)} tests a second: ${d.tuned_over_untuned.toFixed(2)} times the untuned, ${d.tuned_over_roof.toFixed(2)} times the roof (predicted 1.2 to 1.35 times the untuned)`]);
+}
+const round30Plain = () => {
+  if (!SG || !S4) return [];
+  const out = [h3("Round 30: the spiral formula on the graphics card")];
+  out.push(p("Round 30 took the spiral formula from small numbers to numbers of about 24,000 digits, on the graphics card. The card never writes the number out. It works only with strings of complex \"digits\" in base z, as planned in round 27, and squares them with one transform. A sieve that uses only the primes the theory allows left " + fmt(SG.sieve_4096.left) + " of " + fmt(SG.sieve_4096.candidates) + " candidates, almost exactly the share the theory predicts. All the checks against ordinary arithmetic agreed."));
+  out.push(p("Then one batch of " + fmt(S4.tested) + " candidates. It took " + fmt(S4.seconds / 60) + " minutes and gave **" + S4.found_by_gpu + " primes of " + fmt(Math.min(...S4P.map((x) => x.digits))) + " to " + fmt(Math.max(...S4P.map((x) => x.digits))) + " digits, and all " + S4.proven + " are proven**. Each was also checked by two other programs. Figure " + fn("spiral_hunt") + " shows where they lie on the grid."));
+  out.push(...figure("spiral_hunt", fig("fig_spiral_hunt.png"), 480, "The candidates for the spiral formula fill a quarter-ring of the grid. Blue: the batch tested in round 30. Stars: the six proven primes found in it."));
+  if (SGRATE && ROOF24) out.push(p("One test failed. We expected the spiral formula to test numbers about 1.5 times as fast as the roof formula at the same size, with a pass mark of 1.3. It managed **" + (SGRATE.tests_per_second / ROOF24.tests_per_second).toFixed(2) + " times** (" + SGRATE.tests_per_second.toFixed(2) + " tests a second against " + ROOF24.tests_per_second.toFixed(2) + "). The transform is half as long, as planned, but the extra work around it costs more than we thought. Nothing had been tuned at that point" + (S2 ? "; round 32, below, tuned it and ran the test again." : ".")));
+  out.push(p("The proofs were the slow part: up to " + fmt(Math.max(...S4P.map((x) => x.proof_seconds)) / 60) + " minutes each, because the program tried curves at random until one fitted. That was our own inefficiency, and the next paragraph removes it."));
+  return out;
+};
+const round30bPlain = () => {
+  if (!SPF || !SPF.count || !SPF.small) return [];
+  const out = [h3("Round 30, an addition: no search for the curve")];
+  out.push(p("A proof needs one special curve with the right number of points. The first program tried curves at random, and one in four was right. A classical theorem, which other people have already applied to special cases, says which curve it is. For every prime of the spiral formula it is the same plain curve, y² = x³ − x. We checked this on " + fmt(["4", "8", "16"].reduce((t, L) => t + (SPF.count[L] ? SPF.count[L].primes : 0), 0)) + " small primes: right every time. On 300 test primes the proof now needs just one curve each (it needed " + (SG && SG.prooftest ? SG.prooftest.average_curves.toFixed(1) : "about six") + " on average), and it still proves no non-prime."));
+  if (SIX) {
+    const t = SIX.rows.reduce((a, r) => a + r.seconds, 0) / SIX.rows.length / 60;
+    out.push(p("The six 24,000-digit primes were proven again this way, with " + SIX.curves_in_total + " curves in total (it was " + S4P.reduce((a, x) => a + x.curves_tried, 0) + "), about " + fmt(t) + " minutes each."));
+  } else out.push(p("Proving the six 24,000-digit primes again this way had not finished when this draft was built."));
+  return out;
+};
+const round32Plain = () => {
+  if (!S2) return [];
+  const d = S2["41D"], r = S2.rate, out = [h3("Round 32: the spiral program, tuned")];
+  out.push(p("The speed test that failed in round 30 was run again after tuning, and this time it passed. The program was moving the same digits through the graphics card's memory more often than it needed to. Three of those trips were folded into their neighbours; the mathematics did not change. The tuned program tests **" + d.tuned.toFixed(2) + " numbers a second** at about 24,000 digits, where it tested " + d.untuned.toFixed(2) + " before: **" + d.tuned_over_untuned.toFixed(2) + " times as fast**, and " + d.tuned_over_roof.toFixed(2) + " times as fast as the roof formula at the same size (Figure " + fn("spiral_tuned") + ")." + (r.new_8192 && r.old_8192 ? " At about 46,000 digits the gain is " + (r.new_8192.tests_per_second / r.old_8192.tests_per_second).toFixed(2) + " times." : "")));
+  out.push(...figure("spiral_tuned", fig("fig_spiral_tuned.png"), 480, "Numbers tested each second before and after tuning the spiral program, with the roof formula for comparison."));
+  out.push(p("Before any timing, the tuned program had to give the same answers as before: every step exact, the same verdicts as an independent program on 22,000 candidates, and the seven proven primes of rounds 30 and 31 found again. It did. We had predicted a gain of 1.2 to 1.35 times, so the prediction was too cautious, and we have not measured why the gain is larger. As always, this compares our own programs with each other, not with specialist software."));
+  return out;
+};
+const round31Plain = () => {
+  if (!SG || !SG.sieve_8192) return [];
+  const v = SG.sieve_8192, out = [h3("Round 31: about 46,000 digits")];
+  out.push(p("Round 31 doubled the power to 8,192, which gives numbers of " + fmt(v.digits[0]) + " to " + fmt(v.digits[1]) + " digits, longer than any prime this project has proven so far. The sieve passed its checks and left " + fmt(v.left) + " candidates."));
+  if (S8) out.push(p(S8P.length ? "One batch of " + fmt(S8.tested) + " candidates gave **" + S8P.length + " proven prime" + (S8P.length > 1 ? "s" : "") + " of " + fmt(Math.max(...S8P.map((x) => x.digits))) + " digits" + (S8P.length > 1 ? " and less" : "") + "**, using the curve with no search. The batch took " + fmt(S8.seconds / 60) + " minutes on the graphics card and the proof " + fmt(S8P[0].proof_seconds / 60) + " minutes." + (S8.found_by_gpu < 3 ? " We had predicted about 3 primes in the batch; getting " + S8.found_by_gpu + " is within ordinary luck (about one time in five), but it means the richness at this size rests on a single prime so far." : "") : "One batch of " + fmt(S8.tested) + " candidates gave no proven prime" + (S8.found_by_gpu ? ": " + S8.found_by_gpu + " passed on the card but were not all proven" : "; bad luck was about a 1 in 20 chance") + "."));
+  else if (S8F) out.push(p("The graphics card has finished its batch and found " + S8F.found.length + " candidate" + (S8F.found.length === 1 ? "" : "s") + " that pass. Their proofs had not finished when this draft was built."));
+  else out.push(p("The hunt itself, one batch of 8,192 candidates, had not finished when this draft was built."));
+  return out;
+};
 const round20Plain = () => {
   if (!PB) return [];
-  const out = [h3("Rounds 20 to 24: proven primes of 10,000 digits and more")];
+  const out = [h3("Rounds 20 to 25: proven primes of 10,000 digits and more")];
   out.push(p("Until now our fast primes were only \"probable\". In round 16 we built a variant of the roof formula whose primes are proven by the test itself, but it only reached 309 digits. In round 20 it was given the deep sieve and the faster multiplication, and it found **" + PB.proven + " proven primes of 10,019 digits in " + fmt(PB.seconds) + " seconds**. The proof now costs nothing extra: it runs at " + PB.tests_per_second.toFixed(1) + " tests a second, as fast as the ordinary roof formula at that size."));
   out.push(p("What \"proven\" means here. A theorem from 1878 (Proth's) says that for numbers of this particular shape one calculation settles the matter: if 3 raised to a certain power leaves a certain remainder, the number is prime, with certainty. The graphics card finds the numbers; the calculation is then repeated on the ordinary processor by two unrelated programs, and a third program using a different method agrees. Anyone can repeat it. The largest is:"));
   out.push(mono(PB.primes[0].form, 20));
@@ -438,14 +688,14 @@ const part1 = [
   h1("The project in plain terms", { newPage: true }),
 
   h2("The short version"),
-  p("This project set out to find prime numbers faster on an ordinary home computer, and to come up with formulas of our own for doing it. This report covers everything done so far: twenty-four rounds of experiments, all run on one PC with one graphics card. It is a working draft and will change as the work goes on."),
+  p("This project set out to find prime numbers faster on an ordinary home computer, and to come up with formulas of our own for doing it. This report covers everything done so far: thirty-one rounds of experiments, all run on one PC with one graphics card. It is a working draft and will change as the work goes on."),
   ...bullets([
-    "**A formula of our own that is richer in primes than any we could find in print.** We call it the woven formula. Its values are up to 15.8 times as likely to be prime as ordinary numbers of the same size. At 111 digits about 1 of its values in 16 is prime. An ordinary number of that size is prime about 1 time in 255.",
+    "**A formula of our own that is richer in primes than any we could find in print.** We call it the woven formula. As a kind of polynomial it turned out to be known already (see below); using it for richness is our part. Its values are up to 15.8 times as likely to be prime as ordinary numbers of the same size. At 111 digits about 1 of its values in 16 is prime. An ordinary number of that size is prime about 1 time in 255.",
     "**A formula of our own that is faster than the best method we had before.** We call it the roof formula. On one home graphics card it produced about 7.9 million primes of 78 digits a second and about 34,700 primes of 309 digits a second, 1.5 to 2.1 times the rate of our previous fastest method on the same card. "
       + (DATA.deep ? `With the deeper sieve added in round 17 those figures are now ${(DATA.deep.rows[0].deep_primes_per_second / 1e6).toFixed(1)} million and ${fmt(DATA.deep.rows[2].deep_primes_per_second)}. ` : "") + roofPlain,
     "**A search engine and a primality test written for the graphics card.** The search covers candidate formulas about 240 million times faster than our first version. The test checks hundreds of thousands to hundreds of millions of numbers a second, depending on their size.",
     "**A negative result that shaped everything else.** A prime-rich formula does the same job as crossing out multiples of small primes (the sieve). Once both are used, no formula we tried makes a candidate more likely to be prime than any other. Speed has to come from cheaper arithmetic or faster hardware. Ours came from both.",
-    "**What is not done.** Most of the primes from the speed runs are \"probable primes\": they passed a strong check but were not individually proven" + (DATA.proven_big ? " (the exceptions are the proven primes of rounds 20 and 21, described below)" : "") + ". " + (BACHP ? "Our record-level 2D value is known only as a narrow range, and only on a standard unproven assumption" : "One of our record-level values is still being verified") + ". The method needed for much larger primes (hundreds of thousands of digits) has only been started.",
+    "**What is not done.** Most of the primes from the speed runs are \"probable primes\": they passed a strong check but were not individually proven" + (DATA.proven_big ? " (the exceptions are the proven primes of rounds 20 and 21" + (ECPP ? ", and one roof prime of " + fmt(ECPP.proved[ECPP.proved.length - 1].digits) + " digits proven in round 25" : "") + (S4 ? ", and " + S4.proven + " spiral-formula primes of about 24,000 digits proven in round 30" : "") + ", described below)" : "") + ". " + (BACHP ? "Our record-level 2D value is known only as a narrow range, and only on a standard unproven assumption" : "One of our record-level values is still being verified") + ". The method needed for much larger primes (hundreds of thousands of digits) has only been started.",
   ]),
   note("**How to read the numbers.** \"Richness\" is used throughout. A richness of 10 means a formula's values are 10 times as likely to be prime as ordinary whole numbers of the same size."),
 
@@ -504,7 +754,7 @@ const part1 = [
   p("So the project's working hypothesis became: **richness rises with dimension, provided the shape is free to dodge every small prime.** With that condition it held at every step tested, from 2D to 6D."),
 
   h3("Our own formula: the woven formula"),
-  p("The families above were found by other people. The woven formula was built here, from the simplest shape there is, n² + n + A, used several times over."),
+  p("The families above were found by other people. The woven formula was built here, from the simplest shape there is, n² + n + A, used several times over. An outside reviewer later pointed out that, as a kind of polynomial, it was already known (mathematicians call such polynomials generalised Swinnerton-Dyer polynomials) and our searches had missed the name; what is ours is using it to get high richness, the search for its constants, and the examples."),
   p("Think of each copy as a thread. One thread blocks about half of the small primes: those primes can never divide its values. Weave several threads into one formula and a prime can only get through if it gets past every thread. The constants are chosen one at a time. The second is picked to block the primes the first lets through, the third to block what both miss, and so on (Figure " + fn("gaps") + ")."),
   ...figure("gaps", fig("fig_gaps.png"), 520, `How the gaps close for our three-shape formula. Of the ${DATA.gaps.odd_primes_below_1789} odd primes below 1,789, ${DATA.gaps.past_1} get past one shape, ${DATA.gaps.past_1_2} get past two, and none gets past all three.`),
   p("With three shapes woven together, no prime below 1,789 can divide any value of the formula. With four, no prime below 4,507 can. The price is that the numbers get bigger: weaving two shapes gives a formula with n⁴ in it, three give n⁸, four give n¹⁶."),
@@ -557,6 +807,16 @@ const part1 = [
   ...round20Plain(),
   ...round23Plain(),
   ...round24Plain(),
+  ...round25Plain(),
+  ...round26Plain(),
+  ...round27Plain(),
+  ...round28Plain(),
+  ...round29Plain(),
+  ...deepSearchPlain(),
+  ...round30Plain(),
+  ...round30bPlain(),
+  ...round31Plain(),
+  ...round32Plain(),
 
   h2("Other ideas we tested"),
   ...table(["Idea", "What we found"], [
@@ -570,7 +830,7 @@ const part1 = [
 
   h2("What is ours, and how sure we are"),
   ...table(["Result", "Where it stands"], [
-    ["Woven formula: the construction, the one-constant-at-a-time search, the examples", "Built here. Two literature searches found nothing like it in print. That is not proof that it is new. The richness values are confirmed by class numbers. Our own review judged it enough for a short note, not a research paper. No mathematician has reviewed it yet."],
+    ["Woven formula: the construction, the one-constant-at-a-time search, the examples", "Built here, but as a kind of polynomial it is already known (generalised Swinnerton-Dyer polynomials); our two literature searches missed that. Its use to get high richness was not found in print, which is not proof that it is new. The richness values are confirmed by class numbers. Our own review judged it enough for a short note, not a research paper. No mathematician has reviewed it yet."],
     ["Roof formula", "Our combination of a prime-dodging formula with numbers just under a power of two. The cheap arithmetic for such numbers is standard in cryptography. A short search found each ingredient in print but not the combination; the search was shallow, so this is not proof that it is new."],
     ["2D formula with richness 10.88 (19-digit constant)", "Verified by class numbers. The highest value we know of for constants of up to 30 digits."],
     ["2D formula with richness 11.68 (69-digit constant)", BACHP ? `Its richness is guaranteed to lie between ${lo69} and ${hi69}, above the published record of 11.31, provided the Extended Riemann Hypothesis is true. The published record depends on the same assumption. The exact value is still being calculated, and nobody independent has checked our working.` : "Calculated and cross-checked. Not yet verified. Above the published 11.31."],
@@ -578,11 +838,15 @@ const part1 = [
     ["Primes produced in the speed runs", "\"Probable primes\": each passed one strong test. Thousands were re-checked with a stronger test and none failed. They are not individually proven unless this report says so."],
   ], [1, 2.2]),
 
+  h2("Running it yourself: the control panel"),
+  p("The project now has a control panel. Double-click `Start control panel.bat` in the project folder and a page opens in your browser. Pick a method (the 2D formula, the roof formula, the proven shape, the spiral formula or the prime maker), type the size you want in digits, and the page tells you roughly how long it will take and how many primes to expect before you start. While it runs you see the progress, the speed and each prime as it is found, labelled probable or proven, with graphs; a Stop button ends the run and keeps what it has found."),
+  p("It runs only on your own computer and sends nothing anywhere. It uses the same programs as the rest of this report and changes none of them. Two honest limits: it has been tested on one graphics card only (an RTX 4070 with 12 GB; other NVIDIA cards should work but are untested), and the woven formula is not in it, because we have no program that produces primes from that formula on demand."),
+
   h2("Can you check this?"),
   p("This work was done at home, outside any university, and no expert has reviewed it. Everything needed to check it is public: the programs, every result file and the full test record. If you are a mathematician or a programmer, these are the checks that would help most."),
   ...bullets([
-    "**The 69-digit formula.** The companion paper (its Section 9 and Appendix G) sets out the theorem we used and the exact formulas. A separate 40-line program, `verify_bach.gp`, repeats the calculation in about a minute on any computer without a graphics card.",
-    "**The woven formula.** Is it already known? The paper lists the numbers needed to recompute its richness independently.",
+    "**The 69-digit formula.** The companion paper (its Section 10 and Appendix G) sets out the theorem we used and the exact formulas. A separate 40-line program, `verify_bach.gp`, repeats the calculation in about a minute on any computer without a graphics card.",
+    "**The woven formula.** As a polynomial it is a known kind (Swinnerton-Dyer); has it been used before to get high richness? The paper lists the numbers needed to recompute its richness independently.",
     "**The roof formula.** Has anyone used this trick before?",
     "**The primes themselves.** The lists of primes are in the result files and can be tested with any prime-testing program. The proven ones need only one calculation each to re-check.",
   ]),
@@ -590,7 +854,8 @@ const part1 = [
 
   h2("What comes next"),
   ...bullets([
-    "**Bigger primes.** The roof formula now runs at 10,000 digits with a deep sieve and Karatsuba squaring. The next steps are to push the same program to 20,000 digits and beyond, and to build the FFT squaring as a single fast routine for sizes where it wins.",
+    "**Bigger primes.** The roof formula now runs at 30,000 digits with the transform squaring and a sieve to a trillion. A proven prime of 100,000 digits is within reach but has not been attempted.",
+    "**The spiral formula on the graphics card.** Build its arithmetic and a sieve for a two-counter formula, and measure whether it is really faster. Ask the authors of the 2016 paper whether the formula is known.",
     "**One formula that is both rich and cheap to test.** An idea only, so far.",
     "**The 69-digit formula.** Have the new result checked by someone independent, and let the exact calculation keep running.",
     "**Have the woven formula checked by a mathematician**, and search for earlier work on the roof formula.",
@@ -643,7 +908,7 @@ const front = [
   new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "A plain-language summary of the project", size: 30, color: INK2 })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Malcolm Christopher", size: 26 })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Working draft, 1 December 2026", size: 24 })] }),
-  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "Covers rounds 1 to 24 of the project. Figures and text will change as the work continues.", size: 22, color: INK2 })] }),
+  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "Covers rounds 1 to 31 of the project. Figures and text will change as the work continues.", size: 22, color: INK2 })] }),
   note("This summary is written for anyone and needs no mathematics. The definitions, exact formulas, proofs, data and the commands needed to repeat every result are in the companion paper, `Prime_project_paper.docx`. Graphs are drawn from the project's saved result files. Everything is public at https://github.com/Neon-Sparks/prime-rich-polynomials."),
   new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: "Contents", bold: true, size: 34 })] }),
 ];
@@ -697,4 +962,4 @@ Packer.toBuffer(doc).then((buf) => {
   console.log(`wrote ${out} (${(buf.length / 1e6).toFixed(1)} MB), ${figN} figures, ${REG.length} tests: ${nPass} pass, ${nFail} fail, ${nPart} part`);
 });
 
-module.exports = { REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, PB, P30, PRATE, TUNE, TGAIN, tuneRow, TR, PSV, trStage, trWorth, trSecs, NTT, nttRate, nttHours, fmt };
+module.exports = { S2, S2WRONG, REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, PB, P30, PRATE, TUNE, TGAIN, tuneRow, TR, PSV, trStage, trWorth, trSecs, NTT, nttRate, nttHours, ECPP, N10K, C10K, RN, RN_RATE, RN_SIEVE, RN_PREP, RN30, RN30_OK, SP, WHL, NBR, SG, S4, S4P, SPF, SIX, S8, S8F, S8P, SGRATE, ROOF24, fmt };

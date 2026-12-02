@@ -293,7 +293,7 @@ def is_prime(n):
 def examples(data):
     """Small worked examples for both documents, computed here so that the text cannot drift from the arithmetic."""
     import sys
-    sys.path.insert(0, os.path.join(HERE, ".."))
+    sys.path.insert(0, os.path.join(HERE, "..", "formulas"))      # woven2.py lives in formulas/ (2 Dec 2026)
     import woven2
     ex = {}
     # 1. Euler's polynomial: no root modulo any prime below 41
@@ -564,11 +564,487 @@ def fig_bigprime(data):
     save(fig, "fig_bigprime.png")
 
 
+def spell_time(s):
+    if s < 600:
+        return f"{s:.1f} s" if s < 10 else f"{s:.0f} s"
+    if s < 5400:
+        return f"{s / 60:.0f} min"
+    if s < 2 * 86400:
+        return f"{s / 3600:.1f} hours"
+    return f"{s / 86400:.1f} days"
+
+
+def fig_ecpp(data):
+    """Round 25: time for a general proof (PARI's ECPP) of roof primes, and the fit continued to 10,019 digits."""
+    if not have("ecpp_time.json"):
+        return
+    e = load("ecpp_time.json")
+    fit = e.get("fit")
+    rows = [r for r in e.get("rows", []) if r.get("certificate_valid")]
+    if not fit or len(rows) < 2:
+        return
+    k, target = fit["exponent_all_points"], fit["target_digits"]
+    at = lambda d: fit["days_from_fit"] * 86400 * (d / target) ** k      # the fitted line, as stored by ecpp_time.py
+    fig, ax = plt.subplots(figsize=(6.6, 3.8))
+    lo = min(r["digits"] for r in rows) * 0.8
+    xs = [lo * (target * 1.05 / lo) ** (i / 200) for i in range(201)]
+    last = max(r["digits"] for r in rows)
+    ax.plot([x for x in xs if x <= last], [at(x) for x in xs if x <= last], color=NEUTRAL, linewidth=2, zorder=2,
+            label=f"Fit: time grows like digits^{k:.1f}")
+    ax.plot([x for x in xs if x >= last], [at(x) for x in xs if x >= last], color=NEUTRAL, linewidth=2, linestyle=(0, (4, 3)), zorder=2,
+            label="The same fit continued (not measured)")
+    ax.scatter([r["digits"] for r in rows], [r["seconds_proof"] for r in rows], s=52, color=BLUE, edgecolor="white", linewidth=1.2,
+               zorder=3, label="Measured: proof with a valid certificate")
+    for r in rows:
+        ax.annotate(spell_time(r["seconds_proof"]), (r["digits"], r["seconds_proof"]), xytext=(-8, 6), textcoords="offset points",
+                    ha="right", fontsize=9, color=INK)
+    t = at(target)
+    ax.scatter([target], [t], s=52, facecolor="white", edgecolor=ORANGE, linewidth=1.6, zorder=4)
+    ax.annotate(f"about {fit['days_from_fit']:.1f} days at {target:,} digits\n({fit['days_from_last_two']:.1f} days from the last two points)",
+                (target, t), xytext=(-10, 8), textcoords="offset points", ha="right", va="bottom", fontsize=8.5, color=INK2)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ticks = sorted({r["digits"] for r in rows} | {target})
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([f"{d:,}" for d in ticks])
+    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    ax.tick_params(axis="x", which="minor", length=0)
+    ax.set_xlim(lo, target * 1.4)
+    ax.set_ylim(0.5, 4e7)
+    ax.set_yticks([1, 60, 3600, 86400, 864000])
+    ax.set_yticklabels(["1 second", "1 minute", "1 hour", "1 day", "10 days"])
+    ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+    ax.set_xlabel("Digits of the roof prime 2^b − c (log scale)")
+    ax.set_ylabel("Time to prove, one thread (log scale)")
+    ax.legend(loc="lower right", fontsize=8.5)
+    data["ecpp_figure"] = [{"digits": r["digits"], "seconds": round(r["seconds_proof"], 1)} for r in rows]
+    save(fig, "fig_ecpp.png")
+
+
+def fig_spiral(data):
+    """Round 27: where the spiral formula N(z) = |z^8 - i|^2 is prime, on the grid of z = a + bi."""
+    import gmpy2
+    R, L = 240, 8
+    pts, primes = [], []
+    for a in range(1, R + 1):
+        for b in range(a % 2, R + 1, 2):
+            x, y = gmpy2.mpz(a), gmpy2.mpz(b)
+            for _ in range(3):                                # z^8 by three squarings
+                x, y = x * x - y * y, 2 * x * y
+            n = x * x + (y - 1) * (y - 1)
+            pts.append((a, b))
+            if n > 3 and gmpy2.is_prime(n, 8):
+                primes.append((a, b))
+    line = [(a, b) for a, b in primes if b == 0]
+    off = [(a, b) for a, b in primes if b != 0]
+    data["spiral_map"] = {"L": L, "radius": R, "grid_points": len(pts), "primes": len(primes), "primes_on_the_line_b_0": len(line)}
+    fig, ax = plt.subplots(figsize=(6.2, 6.0))
+    ax.scatter([p[0] for p in off], [p[1] for p in off], s=2.2, color=BLUE, linewidths=0, label=f"z off the axis: {len(off):,} primes")
+    ax.scatter([p[0] for p in line], [p[1] for p in line], s=30, color=ORANGE, edgecolor="white", linewidth=0.8, zorder=3,
+               label=f"z on the axis (the one-variable shape a^16 + 1): {len(line)} primes")
+    ax.set_xlim(0, R + 2)
+    ax.set_ylim(-6, R + 2)
+    ax.set_aspect("equal")
+    ax.set_xlabel("a")
+    ax.set_ylabel("b")
+    ax.grid(False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.09), ncol=1, fontsize=8.5)
+    save(fig, "fig_spiral.png")
+
+
+def fig_spiral_how(data):
+    """Round 27: how one spiral number is made, z = 3 + 11i and L = 4, on a logarithmic radius."""
+    a, b, L = 3, 11, 4
+    pw = {1: (a, b)}
+    x, y = a, b
+    k = 1
+    while k < L:                                              # z^2, z^4 by squaring
+        x, y = x * x - y * y, 2 * x * y
+        k *= 2
+        pw[k] = (x, y)
+    u, v = pw[L]
+    N = u * u + (v - 1) ** 2
+    data["spiral_how"] = {"a": a, "b": b, "L": L, "powers": {str(k): list(p) for k, p in pw.items()}, "N": N, "norm": a * a + b * b}
+    th, r1 = math.atan2(b, a), math.log10(math.hypot(a, b))
+    fig, ax = plt.subplots(figsize=(6.6, 4.4))
+    for rr in (1, 2, 3, 4):                                   # circles |w| = 10, 100, 1,000, 10,000
+        t = [i / 200 * 2 * math.pi for i in range(201)]
+        ax.plot([rr * math.cos(s) for s in t], [rr * math.sin(s) for s in t], color=GRID, linewidth=0.8, zorder=1)
+        ax.text(rr * math.cos(math.radians(-25)), rr * math.sin(math.radians(-25)), f"|w| = {10 ** rr:,}", fontsize=7.5, color=MUTED, ha="center", va="center",
+                bbox=dict(facecolor="white", edgecolor="none", pad=0.6))
+    ax.axhline(0, color=AXIS, linewidth=0.8, zorder=1)
+    ax.axvline(0, color=AXIS, linewidth=0.8, zorder=1)
+    ts = [i / 100 * (L + 0.15) for i in range(101)]
+    ax.plot([t * r1 * math.cos(t * th) for t in ts], [t * r1 * math.sin(t * th) for t in ts], color=NEUTRAL, linewidth=2, zorder=2,
+            label="the spiral through the powers of z")
+    sgn = lambda s: f"− {abs(s):,}" if s < 0 else f"+ {s:,}"
+    num = lambda s: f"−{abs(s):,}" if s < 0 else f"{s:,}"
+    names = {1: f"z = {a} + {b}i", 2: f"z² = {num(pw[2][0])} {sgn(pw[2][1])}i", 4: f"z⁴ = {num(u)} {sgn(v)}i"}
+    offs = {1: (10, 4), 2: (-10, 8), 4: (10, -4)}
+    for k, (px, py) in pw.items():
+        r, ang = math.log10(math.hypot(px, py)), math.atan2(py, px)
+        X, Y = r * math.cos(ang), r * math.sin(ang)
+        ax.scatter([X], [Y], s=60, color=BLUE if k < L else ORANGE, edgecolor="white", linewidth=1.2, zorder=3)
+        ax.annotate(names[k], (X, Y), xytext=offs[k], textcoords="offset points", ha="left" if offs[k][0] > 0 else "right", va="center", fontsize=9, color=INK)
+    chain = (f"z → z² → z⁴ → subtract i: {u:,} {sgn(v - 1)}i\n"
+             f"→ squared size N = {u:,}² + {abs(v - 1):,}² = {N:,}" + (" (prime)" if is_prime(N) else ""))
+    ax.text(0.0, -0.13, chain, transform=ax.transAxes, fontsize=9, color=INK, ha="left", va="top")
+    ax.set_aspect("equal")
+    ax.set_xlim(-4.6, 4.6)
+    ax.set_ylim(-4.6, 4.6)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.grid(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_visible(False)
+    ax.set_title("Powers of z drawn with radius log₁₀|w|: each squaring doubles the angle and the radius", fontsize=9, color=INK2)
+    ax.legend(loc="upper left", fontsize=8.5)
+    save(fig, "fig_spiral_how.png")
+
+
+def fig_neighbours(data):
+    """Round 29: the neighbour rule. Two neighbours on the line; four on the square grid; six on the triangular grid."""
+    u, v = 8188, -14784                                       # z^4 for z = 3 + 11i
+    pi = (u, v - 1)
+    nb = [("π + i = z⁴", (u, v)), ("π + 1", (u + 1, v - 1)), ("π − 1", (u - 1, v - 1)), ("π − i", (u, v - 2))]
+    N = pi[0] ** 2 + pi[1] ** 2
+    rows = [(n, p[0] ** 2 + p[1] ** 2) for n, p in nb]
+    data["neighbours"] = {"N": N, "pi": list(pi), "neighbour_norms": {n: m for n, m in rows}}
+    fig = plt.figure(figsize=(6.8, 3.7))
+    gs = fig.add_gridspec(2, 3, height_ratios=[2.2, 0.8], hspace=0.05, wspace=0.25)
+    ax1, ax2, ax3 = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[0, 2])
+    for ax in (ax1, ax2, ax3):
+        ax.set_aspect("equal")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.grid(False)
+        for s in ax.spines.values():
+            s.set_visible(False)
+    # the number line
+    ax1.plot([-2.2, 2.2], [0, 0], color=AXIS, linewidth=1.2)
+    for xx, lab, c in ((-1, "N − 1", AQUA), (0, "N", ORANGE), (1, "N + 1", AQUA)):
+        ax1.scatter([xx], [0], s=80 if xx == 0 else 55, color=c, edgecolor="white", linewidth=1.2, zorder=3)
+        ax1.text(xx, -0.45, lab, ha="center", va="top", fontsize=9)
+    ax1.set_xlim(-2.4, 2.4)
+    ax1.set_ylim(-1.6, 1.6)
+    ax1.set_title("Whole numbers:\ntwo neighbours", fontsize=9, color=INK2)
+    # the square grid
+    for i in range(-2, 3):
+        for j in range(-2, 3):
+            ax2.scatter([i], [j], s=10, color=NEUTRAL, zorder=2)
+    for (dx, dy), lab in (((1, 0), "π + 1"), ((-1, 0), "π − 1"), ((0, 1), "π + i"), ((0, -1), "π − i")):
+        ax2.plot([0, dx], [0, dy], color=AQUA, linewidth=1.5, zorder=2)
+        ax2.scatter([dx], [dy], s=55, color=AQUA, edgecolor="white", linewidth=1.2, zorder=3)
+    ax2.scatter([0], [0], s=80, color=ORANGE, edgecolor="white", linewidth=1.2, zorder=4)
+    ax2.text(0.22, -0.22, "π", fontsize=10, ha="left", va="top")
+    ax2.set_xlim(-2.5, 2.5)
+    ax2.set_ylim(-2.5, 2.5)
+    ax2.set_title("Square grid x² + y²:\nfour neighbours", fontsize=9, color=INK2)
+    # the triangular grid
+    h = math.sqrt(3) / 2
+    for i in range(-3, 4):
+        for j in range(-2, 3):
+            X, Y = i + 0.5 * j, h * j
+            if abs(X) <= 2.4:
+                ax3.scatter([X], [Y], s=10, color=NEUTRAL, zorder=2)
+    for kk in range(6):
+        X, Y = math.cos(kk * math.pi / 3), math.sin(kk * math.pi / 3)
+        ax3.plot([0, X], [0, Y], color=AQUA, linewidth=1.5, zorder=2)
+        ax3.scatter([X], [Y], s=55, color=AQUA, edgecolor="white", linewidth=1.2, zorder=3)
+    ax3.scatter([0], [0], s=80, color=ORANGE, edgecolor="white", linewidth=1.2, zorder=4)
+    ax3.text(0.0, -0.3, "π", fontsize=10, ha="center", va="top")
+    ax3.set_xlim(-2.5, 2.5)
+    ax3.set_ylim(-2.5, 2.5)
+    ax3.set_title("Triangular grid x² + xy + y²:\nsix neighbours", fontsize=9, color=INK2)
+    # the real example
+    axt = fig.add_subplot(gs[1, :])
+    axt.axis("off")
+    lines = [f"Example: z = 3 + 11i, π = z⁴ − i = {pi[0]:,} − {abs(pi[1]):,}i,  N = Norm(π) = {N:,} (prime)."]
+    lines.append("Norms of the four neighbours of π, which are the four point counts of y² = x³ − kx modulo N:")
+    lines.append("     ".join(f"{n}: {m:,}" for n, m in rows))
+    lines.append("The neighbour π + i = z⁴ has norm 130⁴ = 285,610,000, completely factored: that is what makes N provable.")
+    axt.text(0.0, 0.95, "\n".join(lines), transform=axt.transAxes, fontsize=8.3, va="top", ha="left", color=INK, linespacing=1.6)
+    save(fig, "fig_neighbours.png")
+
+
+GRID_NAMES = [("square (x^2 + y^2)", "x² + y² (square)", None), ("triangular (x^2 + xy + y^2)", "x² + xy + y² (triangular)", None),
+              ("x^2 + 2y^2", "x² + 2y²", None), ("x^2 + xy + 2y^2", "x² + xy + 2y²", 2), ("x^2 + xy + 3y^2", "x² + xy + 3y²", 3),
+              ("x^2 + xy + 5y^2", "x² + xy + 5y²", 5), ("x^2 + xy + 11y^2", "x² + xy + 11y²", 11), ("x^2 + xy + 17y^2", "x² + xy + 17y²", 17),
+              ("x^2 + xy + 41y^2", "x² + xy + 41y²", 41)]
+
+
+def fig_grids(data):
+    """Round 29 (38D): primes below 10^40 at L = 8 on each grid, and their richness."""
+    if not have("neighbour_lab.json"):
+        return
+    d = load("neighbour_lab.json").get("38D")
+    if not d:
+        return
+    fig, ax = plt.subplots(figsize=(6.6, 3.9))
+    names = [g for g in GRID_NAMES if g[0] in d]
+    y = list(range(len(names)))[::-1]
+    top = max(d[g[0]]["primes"] for g in names)
+    for yi, (key, lab, m) in zip(y, names):
+        r = d[key]
+        c = ORANGE if m else BLUE
+        if r["primes"] == 0:
+            ax.text(top * 0.01, yi, "always factors: no primes", va="center", fontsize=8.5, color=INK2, style="italic")
+            continue
+        ax.barh([yi], [r["primes"]], height=0.6, color=c)
+        ax.text(r["primes"] + top * 0.01, yi, f"{r['primes']:,}, richness {r['richness']:.2f}", va="center", fontsize=8.5, color=INK)
+    ax.set_yticks(y)
+    ax.set_yticklabels([lab + (f"   (Euler's {m})" if m else "") for _, lab, m in names], fontsize=8.5)
+    ax.set_xlim(0, top * 1.45)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_xlabel("Primes N(z) below 10^40 with L = 8")
+    ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=BLUE, label="square and triangular grids"), Patch(color=ORANGE, label="grids of Euler's lucky numbers m: x² + xy + m·y²")],
+              loc="lower right", fontsize=8)
+    save(fig, "fig_grids.png")
+
+
+def fig_family_compare(data):
+    """Rounds 27 and the deep search (36B, 36F): primes in the same size range for three families at L = 8."""
+    if not have("spiral_lab.json"):
+        return
+    s = load("spiral_lab.json")
+    if "36B" not in s or "36F" not in s:
+        return
+    B, F = s["36B"], s["36F"]
+    rows = [("One-variable shape a^16 + 1", B["one_variable_primes_same_range"], NEUTRAL),
+            ("Two-base family a^16 + b^16\n(Björn and Riesel, 1998)", F["primes"], AQUA),
+            ("Spiral formula |z^8 − i|²", B["spiral_primes"], BLUE)]
+    data["family_compare"] = [{"family": n.replace("\n", " "), "primes": p} for n, p, _ in rows]
+    fig, ax = plt.subplots(figsize=(6.6, 2.7))
+    y = list(range(len(rows)))[::-1]
+    for yi, (n, p, c) in zip(y, rows):
+        ax.barh([yi], [p], height=0.55, color=c)
+        ax.text(p * 1.15, yi, f"{p:,}", va="center", fontsize=9)
+    ax.set_xscale("log")
+    ax.set_xlim(10, 2e6)
+    ax.set_yticks(y)
+    ax.set_yticklabels([r[0] for r in rows], fontsize=8.5)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_xlabel("Primes with values up to 2,000^16 (log scale)")
+    ax.grid(axis="y", visible=False)
+    ax.text(1.0, -0.42, "Only the spiral formula comes with a built-in proof for its primes.", transform=ax.transAxes, ha="right", fontsize=8.5, color=INK2)
+    save(fig, "fig_family_compare.png")
+
+
+def fig_proof_curves(data):
+    """Round 29 (38C): how many random curves a proof needed, on average and at most, in each grid."""
+    if not have("neighbour_lab.json"):
+        return
+    d = load("neighbour_lab.json").get("38C")
+    if not d:
+        return
+    names = [g for g in GRID_NAMES if g[0] in d]
+    fig, ax = plt.subplots(figsize=(6.6, 3.7))
+    y = list(range(len(names)))[::-1]
+    for yi, (key, lab, m) in zip(y, names):
+        r = d[key]
+        if not r.get("primes"):
+            ax.text(0.2, yi, "no primes, so no proofs", va="center", fontsize=8.5, color=INK2, style="italic")
+            continue
+        ax.barh([yi], [r["average_curves"]], height=0.6, color=ORANGE if m else BLUE)
+        ax.scatter([r["most_curves"]], [yi], marker="|", s=120, color=INK2, zorder=3)
+        ax.text(r["most_curves"] + 0.6, yi, f"average {r['average_curves']:.1f}, most {r['most_curves']}", va="center", fontsize=8.3, color=INK)
+    ax.set_yticks(y)
+    ax.set_yticklabels([lab for _, lab, _ in names], fontsize=8.5)
+    ax.set_xlim(0, 46)
+    ax.set_xlabel("Random curves tried before a proof succeeded (bar: average; tick: the most)")
+    ax.grid(axis="y", visible=False)
+    save(fig, "fig_proof_curves.png")
+
+
+def fig_wheel(data):
+    """Round 28: time to make the primes with the present maker and the wheel maker."""
+    if not have("gpu_wheel.json"):
+        return
+    w = load("gpu_wheel.json")
+    if "time_old" in w and "time_new" in w:                   # the fair comparison of test 37B
+        a, b = w["time_old"], w["time_new"]
+        rows = [("Present maker (round 23)", a["seconds"], a["seconds_sieve"], a["seconds_pack"]), ("Wheel maker (round 28)", b["seconds"], b["seconds_sieve"], b["seconds_pack"])]
+        span, fair = "10^9 to 10^11", True
+    elif "count" in w and have("gpu_trillion_1e12.json"):
+        s = [x for x in load("gpu_trillion_1e12.json")["stages"] if x["to"] == 10 ** 12][0]
+        c = [r for r in w["count"]["rows"] if r["to"] == 10 ** 12][-1]
+        rows = [("Present maker (round 23)", s["seconds_sieve"] + s["seconds_pack"], s["seconds_sieve"], s["seconds_pack"]),
+                ("Wheel maker (round 28)", c["seconds_sieve"] + c["seconds_pack"], c["seconds_sieve"], c["seconds_pack"])]
+        span, fair = "10^9 to 10^12", False
+    else:
+        return
+    data["wheel_figure"] = {"fair": fair, "span": span, "rows": [{"maker": n, "seconds": round(t, 1)} for n, t, _, _ in rows]}
+    fig, ax = plt.subplots(figsize=(6.6, 2.4))
+    y = [1, 0]
+    for yi, (n, t, si, pa) in zip(y, rows):
+        ax.barh([yi], [si], height=0.55, color=BLUE, label="sieving" if yi == 1 else None)
+        ax.barh([yi], [pa], left=[si], height=0.55, color=AQUA, label="packing the list" if yi == 1 else None)
+        ax.text(t + max(r[1] for r in rows) * 0.015, yi, f"{t:,.1f} s", va="center", fontsize=9)
+    ax.set_yticks(y)
+    ax.set_yticklabels([r[0] for r in rows], fontsize=8.5)
+    ax.set_xlim(0, max(r[1] for r in rows) * 1.18)
+    ax.set_xlabel(f"Seconds to make every prime from {span}" + ("" if fair else " (wheel maker timed on a shared card)"))
+    ax.grid(axis="y", visible=False)
+    ax.legend(loc="lower right", fontsize=8)
+    save(fig, "fig_wheel.png")
+
+
+def fig_roof30k(data):
+    """Round 26 (35D): the largest roof-formula probable primes, by round. Drawn only once the 30,209-digit hunt has a confirmed prime."""
+    if not have("gpu_roof_ntt3136.json"):
+        return
+    h = load("gpu_roof_ntt3136.json")
+    if "35D" not in h or not any(p.get("confirmed") for p in h.get("primes", [])):
+        return
+    rows = [("Round 15: 1,002 digits", 1002), ("Rounds 16 and 17: 10,019 digits", 10019), (f"Round 26: {h['digits']:,} digits", h["digits"])]
+    fig, ax = plt.subplots(figsize=(6.6, 2.4))
+    y = [2, 1, 0]
+    for yi, (n, dg) in zip(y, rows):
+        ax.barh([yi], [dg], height=0.55, color=BLUE if yi else ORANGE)
+        ax.text(dg * 1.01 + 200, yi, f"{dg:,}", va="center", fontsize=9)
+    ax.set_yticks(y)
+    ax.set_yticklabels([r[0] for r in rows], fontsize=8.5)
+    ax.set_xlim(0, h["digits"] * 1.18)
+    ax.set_xlabel("Digits of the largest probable prime 2^b − (n² + n + A) found")
+    ax.grid(axis="y", visible=False)
+    save(fig, "fig_roof30k.png")
+
+
+def fig_spiral_hunt(data):
+    """Rounds 30 and 31: the quarter-rings of candidates on the grid, the batch tested, and the primes found."""
+    if not have("spiral_sieved_4096.npz", "gpu_spiral4096.json", "gpu_spiral.json"):
+        return
+    import numpy as np
+    g = load("gpu_spiral.json")
+    h = load("gpu_spiral4096.json")
+    z4 = np.load(os.path.join(RES, "spiral_sieved_4096.npz"))
+    a4, b4 = z4["a"], z4["b"]
+    n4 = h["tested"]
+    fig, ax = plt.subplots(figsize=(6.4, 6.0))
+    rings = [("4096", g.get("sieve_4096"), BLUE)]
+    h8 = load("gpu_spiral8192.json") if have("gpu_spiral8192.json") else None
+    if have("spiral_sieved_8192.npz") and "sieve_8192" in g:
+        z8 = np.load(os.path.join(RES, "spiral_sieved_8192.npz"))
+        rings.append(("8192", g["sieve_8192"], AQUA))
+        ax.scatter(z8["a"], z8["b"], s=0.15, color=NEUTRAL, linewidths=0, rasterized=True, zorder=1)
+        if h8 and "40B" in h8:
+            n8 = h8["tested"]
+            ax.scatter(z8["a"][:n8], z8["b"][:n8], s=0.4, color=AQUA, linewidths=0, rasterized=True, zorder=2,
+                       label=f"L = 8,192: the {n8:,} candidates tested (round 31)")
+    ax.scatter(a4, b4, s=0.15, color=NEUTRAL, linewidths=0, rasterized=True, zorder=1)
+    ax.scatter(a4[:n4], b4[:n4], s=0.4, color=BLUE, linewidths=0, rasterized=True, zorder=2)
+    t = [i / 200 * math.pi / 2 for i in range(201)]
+    for key, s, c in rings:
+        if not s:
+            continue
+        for r2 in s["norm_range"]:
+            r = math.sqrt(r2)
+            ax.plot([r * math.cos(u) for u in t], [r * math.sin(u) for u in t], color=INK2, linewidth=0.8, zorder=3)
+        rm = math.sqrt(sum(s["norm_range"]) / 2)
+        ang = math.radians(62 if key == "4096" else 55)
+        ax.text(rm * math.cos(ang), rm * math.sin(ang), f"L = {int(key):,}\n{s['digits'][0]:,} to {s['digits'][1]:,} digits",
+                ha="center", va="center", fontsize=8.5, color=INK, bbox=dict(facecolor="white", edgecolor="none", pad=1.5), zorder=5)
+    marks = [(p["a"], p["b"]) for p in h["primes"] if p.get("proven")]
+    ax.scatter([m[0] for m in marks], [m[1] for m in marks], s=70, marker="*", color=ORANGE, edgecolor=INK, linewidth=0.5, zorder=6,
+               label=f"the {len(marks)} proven primes of round 30")
+    if h8 and "40B" in h8:
+        m8 = [(p["a"], p["b"]) for p in h8["primes"] if p.get("proven")]
+        if m8:
+            ax.scatter([m[0] for m in m8], [m[1] for m in m8], s=70, marker="D", color=YELLOW, edgecolor=INK, linewidth=0.5, zorder=6,
+                       label=f"the {len(m8)} proven prime{'s' if len(m8) > 1 else ''} of round 31")
+    ax.set_aspect("equal")
+    ax.set_xlim(0, 1060)
+    ax.set_ylim(0, 1060)
+    ax.set_xlabel("a")
+    ax.set_ylabel("b")
+    ax.grid(False)
+    from matplotlib.lines import Line2D
+    hs = [Line2D([], [], linestyle="none", marker="s", markersize=6, color=NEUTRAL, label="candidates left by the sieve"),
+          Line2D([], [], linestyle="none", marker="s", markersize=6, color=BLUE, label=f"L = 4,096: the {n4:,} candidates tested (round 30)")]
+    if h8 and "40B" in h8:
+        hs.append(Line2D([], [], linestyle="none", marker="s", markersize=6, color=AQUA, label=f"L = 8,192: the {h8['tested']:,} candidates tested (round 31)"))
+    hs.append(Line2D([], [], linestyle="none", marker="*", markersize=10, color=ORANGE, markeredgecolor=INK, markeredgewidth=0.5, label=f"the {len(marks)} proven primes of round 30"))
+    if h8 and "40B" in h8 and any(p.get("proven") for p in h8["primes"]):
+        hs.append(Line2D([], [], linestyle="none", marker="D", markersize=7, color=YELLOW, markeredgecolor=INK, markeredgewidth=0.5, label="the proven primes of round 31"))
+    ax.legend(handles=hs, loc="upper right", fontsize=7.8, frameon=True, facecolor="white", edgecolor=GRID)
+    data["spiral_hunt"] = {"tested_4096": int(n4), "left_4096": int(len(a4)), "primes_4096": [list(m) for m in marks]}
+    save(fig, "fig_spiral_hunt.png")
+
+
+def fig_spiral_proofs(data):
+    """Round 30 (39D) against 39F (iii): curves tried and minutes per proof for the six 24,000-digit primes."""
+    if not have("spiral_proof.json", "gpu_spiral4096.json"):
+        return
+    six = load("spiral_proof.json").get("six")
+    if not six or "rows" not in six:
+        return
+    old = {(p["a"], p["b"]): p for p in load("gpu_spiral4096.json")["primes"]}
+    rows = [(r, old.get((r["a"], r["b"]))) for r in six["rows"]]
+    rows = [(r, o) for r, o in rows if o]
+    if not rows:
+        return
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.8, 3.2), sharey=True)
+    y = list(range(len(rows)))[::-1]
+    labels = [f"{r['a']} + {r['b']}i" for r, _ in rows]
+    h = 0.36
+    ax1.barh([v + h / 2 for v in y], [o["curves_tried"] for _, o in rows], height=h, color=NEUTRAL, label="random curves (39D)")
+    ax1.barh([v - h / 2 for v in y], [r["curves"] for r, _ in rows], height=h, color=BLUE, label="the plain curve (39F)")
+    ax2.barh([v + h / 2 for v in y], [o["proof_seconds"] / 60 for _, o in rows], height=h, color=NEUTRAL)
+    ax2.barh([v - h / 2 for v in y], [r["seconds"] / 60 for r, _ in rows], height=h, color=BLUE)
+    ax1.set_yticks(y)
+    ax1.set_yticklabels([f"z = {s}" for s in labels], fontsize=8.5)
+    ax1.set_xlabel("Curves tried")
+    ax2.set_xlabel("Minutes for the proof")
+    for ax in (ax1, ax2):
+        ax.grid(axis="y", visible=False)
+    ax1.set_xticks(range(0, max(o["curves_tried"] for _, o in rows) + 2, 2))
+    handles, names = ax1.get_legend_handles_labels()
+    fig.legend(handles, names, loc="upper center", ncol=2, fontsize=7.8, frameon=False)     # above both panels, clear of the bars
+    fig.subplots_adjust(top=0.88)
+    data["spiral_proofs"] = [{"a": r["a"], "b": r["b"], "curves_old": o["curves_tried"], "curves_new": r["curves"],
+                              "minutes_old": round(o["proof_seconds"] / 60, 1), "minutes_new": round(r["seconds"] / 60, 1)} for r, o in rows]
+    save(fig, "fig_spiral_proofs.png")
+
+
+def fig_spiral_tuned(data):
+    """Round 32 (41D): tests a second before and after tuning the spiral arithmetic, with the roof formula for comparison."""
+    if not have("gpu_spiral2.json"):
+        return
+    d = load("gpu_spiral2.json")
+    r = d.get("rate", {})
+    if not all(k in r for k in ("old_4096", "new_4096", "roof_4096")) or "41D" not in d:
+        return
+    groups = [("About 24,000 digits", [("Roof formula", r["roof_4096"], NEUTRAL), ("Spiral, before tuning", r["old_4096"], NEUTRAL),
+                                         ("Spiral, tuned", r["new_4096"], BLUE)])]
+    if "old_8192" in r and "new_8192" in r:
+        groups.append(("About 46,000 digits", [("Spiral, before tuning", r["old_8192"], NEUTRAL), ("Spiral, tuned", r["new_8192"], BLUE)]))
+    fig, axes = plt.subplots(1, len(groups), figsize=(6.8, 2.6), gridspec_kw={"width_ratios": [1.25, 1][:len(groups)]})
+    axes = [axes] if len(groups) == 1 else list(axes)
+    for ax, (title, bars) in zip(axes, groups):
+        y = list(range(len(bars)))[::-1]
+        vals = [b[1]["tests_per_second"] for b in bars]
+        ax.barh(y, vals, height=0.55, color=[b[2] for b in bars])
+        for yy, v in zip(y, vals):
+            ax.text(v + max(vals) * 0.02, yy, f"{v:.2f}", va="center", fontsize=8.5)
+        ax.set_yticks(y)
+        ax.set_yticklabels([b[0] for b in bars], fontsize=8.5)
+        ax.set_xlim(0, max(vals) * 1.18)
+        ax.set_xlabel("Tests a second (8,192 candidates at once)")
+        ax.set_title(title, fontsize=9.5)
+        ax.grid(axis="y", visible=False)
+    fig.tight_layout()
+    data["spiral_tuned_fig"] = True
+    save(fig, "fig_spiral_tuned.png")
+
+
 def main():
     os.makedirs(FIG, exist_ok=True)
     data = {}
     for f in (fig_ladder, fig_size, fig_sieve, fig_speed, fig_woven, fig_published, fig_clusters, fig_gaps, examples, fig_progress, fig_sievegain,
-              fig_deepshare, fig_deepgain, fig_transform, fig_bigprime):
+              fig_deepshare, fig_deepgain, fig_transform, fig_bigprime, fig_ecpp, fig_spiral,
+              fig_spiral_how, fig_neighbours, fig_grids, fig_family_compare, fig_proof_curves, fig_wheel, fig_roof30k, fig_spiral_hunt, fig_spiral_proofs, fig_spiral_tuned):
         f(data)
     extra = {"benchmark": load("benchmark.json"), "mirror": load("gpu_mirror.json")["rows"],
              "walk": load("primewalk_summary.json"), "poly": load("gpu_factory_poly.json")["rows"]}
@@ -595,7 +1071,7 @@ def main():
                      "L1": f"{f['L1']:.8f}"} for f in r["fields"]]}
         for r in load("certify_woven.json")["rows"]]
     import sys
-    sys.path.insert(0, os.path.join(HERE, ".."))
+    sys.path.insert(0, os.path.join(HERE, "..", "formulas"))      # woven2.py lives in formulas/ (2 Dec 2026)
     import woven2
     data["poly8"] = [str(c) for c in woven2.build([247757, 9928954, 25953312847774], [1, 1, 2])]
     for key, name in (("proven", "gpu_proven.json"), ("big", "gpu_big.json"), ("check_big", "check_big.json"),
@@ -604,7 +1080,12 @@ def main():
                       ("proven_big", "gpu_proven_big1040.json"), ("proven_30k", "gpu_proven_big3136.json"),
                       ("proven_rate", "gpu_proven_big_rate.json"), ("tune", "tune_proven.json"),
                       ("trillion", "gpu_trillion_1e13.json"), ("proven_sieved", "gpu_proven_big1040_sieved.json"),
-                      ("ntt", "gpu_ntt.json"), ("ntt_rate", "gpu_proven_ntt_rate.json")):
+                      ("ntt", "gpu_ntt.json"), ("ntt_rate", "gpu_proven_ntt_rate.json"), ("ecpp", "ecpp_time.json"),
+                      ("roofntt", "gpu_roof_ntt.json"), ("roofntt_30k", "gpu_roof_ntt3136.json"), ("spiral", "spiral_lab.json"),
+                      ("neighbour", "neighbour_lab.json"), ("wheel", "gpu_wheel.json"),
+                      ("spiral_gpu", "gpu_spiral.json"), ("spiral4096", "gpu_spiral4096.json"), ("spiral_proof", "spiral_proof.json"),
+                      ("spiral8192", "gpu_spiral8192.json"), ("spiral8192_found", "gpu_spiral8192_found.json"),
+                      ("spiral_tuned", "gpu_spiral2.json")):
         if os.path.exists(os.path.join(RES, name)):
             data[key] = load(name)
     if os.path.exists(os.path.join(RES, "gpu_under_titanic.json")):
