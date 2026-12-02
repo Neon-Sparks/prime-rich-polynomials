@@ -52,7 +52,7 @@ def main():
     files = [f for f in ROOT_FILES if os.path.exists(os.path.join(HERE, "release_files", f))]
     for f in files:                                           # README and friends are kept in release_files/
         copy(os.path.join(HERE, "release_files", f), os.path.join(OUT, f))
-    kept = [f for f in ("TESTS.md", "BOARD.md", "TEST_TALLY.md") if os.path.exists(os.path.join(HERE, f))]
+    kept = [f for f in ("TESTS.md", "BOARD.md", "TEST_TALLY.md", "LEDGER.md") if os.path.exists(os.path.join(HERE, f))]
     for f in kept:
         copy(os.path.join(HERE, f), os.path.join(OUT, f))
     count, size = len(files) + len(kept), 0

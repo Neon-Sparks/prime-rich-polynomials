@@ -2321,7 +2321,61 @@ Primes per GPU-hour as a multiple of A's, depth by depth. 309 digits: C 2.64 wit
 
 One thing the two runs show side by side: in 58E all four quadratic sequences at 1,002 digits sat 1 to 4% above A, in 58F the three B's sit 2 to 4% below A and C level with it. Each run has its own sample of A's candidates, shared by every comparison in that run, and it came out a little low in one and a little high in the other. That is the size of the noise at 150,000 tests, and neither is a real difference.
 
+**The three runs side by side (added 2026-12-02; arithmetic on the saved results, no new run).** The source of the suggestion also asks for more than one run and proposes bands: under 5% a tie, 5 to 10% modest, 10 to 25% meaningful, 25 to 50% substantial, above 50% a strong reason to look further. C against A was measured three times on separate candidates (58C or 58C′, 58E, 58F). Proven primes per second with all time counted, C as a multiple of A:
+
+| Sieve depth | 309 digits, three runs | Mean | Band | 1,002 digits, three runs | Mean | Band |
+|---|---|---|---|---|---|---|
+| none | 3.41, 2.64, 2.64 | 2.89 | above 50% | 2.23, 2.44, 2.28 | 2.32 | above 50% |
+| 100 | 1.05, 1.09, 1.08 | 1.07 | modest | 0.95, 1.02, 1.03 | 1.00 | tie |
+| 1,000 | 1.02, 1.03, 1.02 | 1.02 | tie | 1.00, 1.01, 0.99 | 1.00 | tie |
+| 10^4 | 1.02, 1.02, 1.01 | 1.02 | tie | 1.03, 1.03, 1.00 | 1.02 | tie |
+| 10^5 | 1.01, 1.02, 1.02 | 1.02 | tie | 1.02, 1.04, 1.00 | 1.02 | tie |
+| 10^6 | 1.03, 1.03, 1.03 | 1.03 | tie | 1.02, 1.01, 1.02 | 1.02 | tie |
+| 10^7 | 1.02, 1.04, 1.03 | 1.03 | tie | 1.03, 1.03, 1.03 | 1.03 | tie |
+| 10^8 | 1.00, 0.99, 0.99 | 0.99 | tie | 1.02, 1.04, 1.02 | 1.03 | tie |
+| 10^9 | 0.82, 0.68, 0.70 | 0.73 | 27% behind | 1.00, 1.02, 1.00 | 1.01 | tie |
+| best against best | 0.91, 0.93, 0.96 | 0.94 | 6% behind | 1.00, 1.04, 1.00 | 1.02 | tie |
+
+Each single figure has a standard error of about 1% at 309 digits and 3 to 5% at 1,002 digits. Read together the three runs say something a single run could not: from a depth of 1,000 to 10^7 at 309 digits the CRT quadratic is ahead every time, by 1 to 4%, and that is beyond chance (three runs, each about 1% uncertain, all between 1.01 and 1.04). At 1,002 digits the same depths give 0.99 to 1.04, about 2% ahead on average, which at that size is inside the noise. So there is a small real edge, about 2%, and its cause is the one seen in 58C: fewer candidates to strike for the same number of survivors. It is well inside the tie band, and it turns into a loss at the deepest sieve on short jobs. The only depths outside the tie band are no sieve (far above 50%, but nobody runs without a sieve), a sieve to 100 at 309 digits (7%, modest), and 10^9 at 309 digits (27% behind).
+
 What a result would mean. Supported: the quadratic becomes the proven shape's multiplier. Not supported: it is one more case of round 14's finding, that built-in richness and sieving are the same resource, now shown for proven primes with the time counted.
+
+## Round 49: ideas from three notes written in another chat (written 2026-12-02, before any run)
+
+The user brought three short notes ("research handoffs") from another chat, all about the proven roof N = 2^(2m) − k·2^m + 1. The notes say themselves that their benchmark figures were claimed in that chat with no code or logs and must be reproduced. The user's instruction: try the ideas; where an idea already exists, use it as a benchmark; keep any variation worth keeping, add it to the control panel beside the original, and keep track of everything for the rewrite of the paper.
+
+Sorted first, by what our own files show:
+
+| Idea in the notes | Where it stands here |
+|---|---|
+| Roof-specific reduction, B² ≡ kB − 1 with B = 2^m | **Already ours since round 16.** It is the `fold` in `gpu_proven.py` and `gpu_proven_big.py` ("2^b = n·2^a − 1 … folded back with one small multiplication and one subtraction"). The notes' claimed speeds for it on a processor (4.37 times GMP's squaring at 33,280 bits; a whole proof 3.18 times faster) are testable: 59A to 59C below. |
+| Direct proof with base 3 | **Already ours** (round 16). |
+| Adaptive sieve depth: stop when sieving a candidate out costs more than testing it | **Done in substance in round 23** (break-even depth about 10^10 at 10,019 digits, 10^12 at 30,209, 10^13 at 101,108) and visible again in round 48's curves. Not built as an automatic rule. |
+| Linear CRT wheel, k = 3(Wn + r) | Not tried. The note's own (unverified) figures have it losing. By round 48 I expect it to equal the CRT quadratic's small edge without the quadratic's dear strikes. Cheap to test in round 48's harness: 59D. |
+| A sister formula N = 2^m − k | **That is the roof formula** (round 12). The note's question, whether restricting k gives a cheap proof, has the answer "yes, and the restriction is the proven roof": N − 1 needs a known factor of about a third of its length, which forces k + 1 to be a multiple of a large power of two. |
+| Low-weight coefficients k = 2^a + 2^b + 1 | Not tried, and not planned: our fold already multiplies by k with one word multiplication for each limb, so shifts would save almost nothing, while the supply of such k is tiny. Said here so it is on record as a judgment, not a test. |
+| Signed-digit exponents | In our programs a set bit of the exponent costs one multiplication by 3, a cheap pass over the number, not a full multiplication. What that pass costs can be measured: 59E. |
+| Search several roof exponents with one sieve | Plausible and unbuilt: our sieve beyond 10^9 spends nearly all its time making the primes (43 minutes to 10^13, of which working out the strikes is 71 seconds), so one pass could serve several sizes at once. Worth it only when several sizes are wanted. Noted, not tested. |
+| Reciprocal symmetry, B + 1/B ≡ k, and Lucas sequences | No test proposed. A proof already costs one exponentiation, the least possible, so a Lucas-type test could at best equal it. Left as a question for a mathematician. |
+| A graphics-card engine specialised to this one modulus | **That is what `gpu_proven_big.py` and `gpu_proven_ntt.py` are.** One known soft spot remains from round 24: at 101,108 digits the fold takes 30 of every 110 milliseconds. Tuning it is a real candidate (up to about 1.3 times), noted for later with its own test. |
+| Faster than LLR or PFGW (the established programs)? | **Not tested, and it is the comparison this project lacks.** It needs those programs downloaded, so it waits for the user's yes. |
+
+**59A. The fold is exact, on the processor.** `checks/roof_fold.py`: squaring modulo N = B² − kB + 1 by the notes' identity (cut the square into four pieces a, b, c, d to the base B; x² ≡ (a − c − kd) + (b + kc + (k² − 1)d)B; fold again while needed; one final correction), against GMP's x·x mod N. For m = 128, 1,024 and 16,640 and 200 random odd multiples of 3 for k at each (up to 2^61), 50 random x each plus the edge values 0, 1, 2, B − 1, B, B + 1, N − 2, N − 1. PASS if every result agrees.
+
+**59B. The notes' squaring speeds.** Their claim: against "GMP squaring and reduction", 0.36 times at 256 bits, 2.14 times at 2,048 bits, 4.37 times at 33,280 bits. Measured here with gmpy2 on one thread: the folded squaring against x·x mod N, best of five repeats of 2,000 squarings (200 at 33,280 bits). The claim counts as REPRODUCED at a size if our ratio is within a fifth of theirs (0.29 to 0.43; 1.71 to 2.57; 3.50 to 5.24). Prediction: slower than GMP at 256 bits; about 1.5 to 2.5 at 2,048 bits; 2 to 3.5 at 33,280 bits, so I expect the last one not to be reproduced.
+
+**59C. The notes' whole-proof speed.** Their claim: the proof of 2^33280 − 11169·2^16640 + 1 in 5.331 seconds with GMP's modular exponentiation and 1.678 seconds with the fold, 3.18 times. Measured here: gmpy2.powmod(3, (N − 1)/2, N) against the same exponentiation done with the folded squaring, both required to return N − 1; best of three. REPRODUCED if our ratio is at least 2.54 (within a fifth). Prediction: 1.3 to 2.2, because GMP's exponentiation does not divide at each step (it uses Montgomery's method), so there is less to save than in 59B.
+
+**59D. The linear CRT wheel, in round 48's harness.** m = r + W·n with W = 5 × 7 × … × 47 and r chosen so that no prime from 5 to 47 ever divides a candidate; k = 3m. Against method A (k = 3(2n + 1)) and method C (the CRT quadratic), all three tested in one batch at each of the nine depths, at 309 digits (500,000 survivors each) and 1,002 digits (150,000). Same rule: better if best against best is 5% up, or 5% and 3 standard errors at some depth from 1,000. Prediction: the wheel matches C wherever C is ahead (2.3 to 2.7 times with no sieve, 1 to 3% from 1,000 to 10^7) and does not share C's loss at 10^9, because its strikes are as cheap to work out as A's. Not better than A by the rule, but the best of the three.
+
+**59E. What the multiplications by 3 cost.** In this shape the exponent (2^m − k)·2^(m−1) has a set bit at every step of its first half (all but the lowest 64 bits of 2^m − k are ones) and none in its second half. So the two halves of one test differ by exactly the multiplication by 3. At 10,019 digits with `gpu_proven_big.py`, 2,048 candidates: time 60 seconds of steps from the start of the first half, and 60 seconds of steps from the start of the second half, after a warm-up, twice each in turn. PASS (worth pursuing) if a first-half step is more than 5% slower than a second-half step. Prediction: 2 to 6%. (Written after I noticed, before any run, that my first wording of this test, choosing multipliers with few set bits, is impossible for this shape.)
+
+### Round 49 results so far (2026-12-02)
+
+- **59A: PASS.** `python checks/roof_fold.py exact`. 34,800 squarings at m = 128, 1,024 and 16,640, edge values included: none differs from GMP's x·x mod N. The notes' identity is exact, as it had to be: it is the fold our card programs already use.
+- **59B: the claimed squaring speeds are NOT REPRODUCED at any of the three sizes, though at the large size the fold is much faster than dividing.** One thread, gmpy2 (GMP 6.3): at 256 bits the fold is 0.16 times GMP's speed (claimed 0.36); at 2,048 bits 0.76 times (claimed 2.14); at 33,280 bits **3.21 times** (claimed 4.37; 3.50 was needed to count). At the two small sizes my fold is a dozen calls from Python for each squaring and that overhead swamps it; a version written in C would do better there, so those two figures say little about the idea. The large one is fair, and matches my prediction (2 to 3.5).
+- **59C: NOT REPRODUCED by a hair, and in substance about right; my own prediction was too low.** The whole proof of 2^33280 − 11169·2^16640 + 1: GMP's modular exponentiation 3.379 seconds, the folded version 1.335 seconds, **2.53 times** (claimed 3.18, from 5.331 and 1.678 seconds; 2.54 was needed to count as reproduced). Both return N − 1, so both prove it. I predicted 1.3 to 2.2 and was wrong: the fold saves more against GMP's Montgomery reduction than I expected. So on a processor the roof-specific reduction is worth about two and a half times at this size, which is real. It is not new to this project: our card programs have used it since round 16 and do 22 to 28 of these proofs a second at this size, against under one a second here on one processor thread. One use for the processor version: re-checking proven primes about two and a half times faster than with GMP's general routine.
+- 59D and 59E: waiting for the graphics card.
 
 Not checked: whether this family is already known. Two-base generalized Fermat numbers a^L + b^L in ordinary whole numbers are classical (Björn and Riesel); a version in the Gaussian integers may well be in print. A search comes before any claim.
 
