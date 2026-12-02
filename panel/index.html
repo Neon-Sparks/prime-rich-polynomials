@@ -99,8 +99,27 @@ select, input[type=number], input[type=text] { width: 100%; padding: 8px 10px; b
 .timeline-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; font-size: .875rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .timeline .fill { transition: none; } }
 
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 16px 0; }
-.stat .v { font-family: var(--head); font-size: 1.375rem; line-height: 1.2; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 18px; margin: 16px 0; }
+.stat { min-width: 0; padding: 8px 10px; border-left: 3px solid var(--line); }
+.stat .v { font-family: var(--head); font-size: clamp(1.05rem, 1.6vw, 1.375rem); line-height: 1.2; overflow-wrap: anywhere; }
+.keep { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.keep label.opt { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.keep label.opt input[type=radio], .keep label.opt input[type=checkbox] { margin-top: 5px; accent-color: var(--accent); }
+.keep input.inline { width: 11em; display: inline-block; padding: 4px 8px; margin-left: 4px; }
+.filebox { margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+.filebox .path { font-family: Consolas, "Cascadia Mono", monospace; font-size: .875rem; overflow-wrap: anywhere; }
+.filebox .actions { margin-top: 8px; }
+.btn.small { padding: 5px 12px; font-size: .9375rem; }
+.used { margin: 10px 0; }
+.constant { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-start; margin: 6px 0; }
+.constant .cval { flex: 1 1 260px; min-width: 0; font: 13px/1.5 Consolas, "Cascadia Mono", monospace; background: var(--paper);
+  border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; overflow-wrap: anywhere; word-break: break-all; }
+.exact { font-weight: 600; }
+tr.provable { cursor: pointer; }
+tr.provable:hover td, tr.provable:focus td { background: var(--paper); }
+.proofbox { margin-top: 14px; padding: 14px; border: 1px solid var(--accent); border-radius: 4px; }
+.proofbox.bad { border-color: var(--danger); }
+.notprime { color: var(--danger); font-weight: 700; font-size: 1.1rem; }
 .stat .k { font-size: .875rem; color: var(--muted); }
 .phase { font-size: .9375rem; }
 .runhead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
@@ -162,6 +181,24 @@ dl.words dd { margin: 0; color: var(--muted); }
         <select id="amountChoice" hidden></select>
         <div class="hint" id="amountHint"></div>
       </div>
+      <fieldset class="keep" id="keepBox" hidden style="border:0;padding-left:0;padding-right:0;margin-left:0;margin-right:0">
+        <legend class="field" style="font-weight:600;padding:0">What to keep in the primes file</legend>
+        <div id="keepWheel" hidden>
+          <label class="opt"><input type="radio" name="wkeep" value="count"><span>Only the count (no list)</span></label>
+          <label class="opt"><input type="radio" name="wkeep" value="largest" checked><span>The largest <input class="inline" type="text" id="keepN" value="1000" inputmode="numeric" aria-label="How many of the largest primes"> primes below the limit</span></label>
+          <label class="opt"><input type="radio" name="wkeep" value="range"><span>Every prime from <input class="inline" type="text" id="keepFrom" value="999000000" inputmode="decimal" aria-label="Starting value"> up to the limit</span></label>
+        </div>
+        <div id="keepFormula" hidden>
+          <div id="keepAllBox">
+            <label class="opt"><input type="radio" name="fkeep" value="asked" checked><span>The number of primes asked for</span></label>
+            <label class="opt"><input type="radio" name="fkeep" value="all"><span>Every prime the run finds (a step often finds far more than asked)</span></label>
+          </div>
+          <label class="opt"><input type="checkbox" id="keepFull"><span>Also write each number out in full</span></label>
+          <div class="hint" id="fullWarn"></div>
+        </div>
+        <div class="hint" id="keepText"></div>
+      </fieldset>
+      <label class="tick" id="bigBox" hidden><input type="checkbox" id="bigOk"><span id="bigText"></span></label>
       <div class="estimate" id="estimate" aria-live="polite"><span class="hint">Pick a method and a size to see how long it takes.</span></div>
       <label class="tick" id="longBox" hidden><input type="checkbox" id="longOk"><span id="longText"></span></label>
       <div class="actions">
@@ -183,7 +220,9 @@ dl.words dd { margin: 0; color: var(--muted); }
 
       <section class="panel" aria-labelledby="primesTitle">
         <h2 id="primesTitle">Primes found in this run</h2>
+        <p class="hint">Click a prime to see whether it can be proven, and how long that would take.</p>
         <div id="primesBody"><p class="empty">The primes appear here as they are found.</p></div>
+        <div id="proofBox" aria-live="polite"></div>
       </section>
 
       <section class="panel" aria-labelledby="graphTitle">
@@ -233,6 +272,32 @@ function dur(sec) {
   if (h) return `${h} h ${m} min`;
   if (m) return `${m} min ${s} s`;
   return `${s} s`;
+}
+// Below a million: exact, with commas. From a million up: three significant figures and a word. Exact value on hover.
+function bigText(n) {
+  if (n === null || n === undefined || !isFinite(n)) return "–";
+  const a = Math.abs(n);
+  if (a < 1e6) return fmt(Math.round(n));
+  const units = [[1e6, "million"], [1e9, "billion"], [1e12, "trillion"]];
+  for (let i = 0; i < units.length; i++) {
+    const [u, w] = units[i], v = n / u, last = i === units.length - 1;
+    if (Math.abs(v) >= 1000 && !last) continue;
+    if (Math.abs(v) >= 1000) return `${fmt(v, 0)} ${w}`;
+    const dec = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(v))));
+    let s = v.toFixed(dec);
+    if (parseFloat(s) >= 1000 && !last) continue;           // 999.5 billion rounds to 1 trillion
+    if (s.includes(".")) s = s.replace(/0+$/, "").replace(/\.$/, "");
+    return `${s} ${w}`;
+  }
+  return fmt(n);
+}
+function big(n) { return `<span title="${esc(fmt(n))}">${esc(bigText(n))}</span>`; }
+function bytesText(b) { if (!b) return "0 bytes"; for (const [u, w] of [[1e9, "GB"], [1e6, "MB"], [1e3, "KB"]]) if (b >= u) return `${(b / u).toPrecision(3).replace(/\.?0+$/, "")} ${w}`; return `${b} bytes`; }
+function constBox(name, value) {
+  const s = String(value);
+  const shown = s.length <= 120 ? s : `${s.slice(0, 20)}…${s.slice(-20)} (${fmt(s.length)} digits)`;
+  return `<div class="constant"><span class="cname">${esc(name)} =</span> <code class="cval">${esc(shown)}</code>
+    <button type="button" class="btn quiet small copy" data-copy="${esc(s)}">Copy</button></div>`;
 }
 function shortNumber(s) { s = String(s); return s.length <= 30 ? s : `${s.slice(0, 12)}…${s.slice(-8)} (${fmt(s.length)} digits)`; }
 function formulaHtml(f) {
@@ -296,7 +361,7 @@ function renderSizes() {
     b.addEventListener("click", () => { $("sizeIn").value = wheel ? "1e" + (String(v).length - 1) : String(v); estimateSoon(); });
     chips.appendChild(b);
   }
-  S.amountSpec = null;
+  S.amountSpec = null; S.fullFor = null; S.fullSet = false;
   renderAmount(null, null);
   estimateSoon();
 }
@@ -336,6 +401,40 @@ function sizeBody() {
   return { digits: /^\d+$/.test(clean) ? Number(clean) : raw };
 }
 
+// What to keep in the primes file. The server checks every value again.
+function keepBody() {
+  const m = currentMethod(); if (!m) return {};
+  if (m.id === "wheel") {
+    const k = (document.querySelector('input[name=wkeep]:checked') || {}).value || "largest";
+    const b = { keep: k };
+    const n = $("keepN").value.replace(/[,\s]/g, "");
+    if (k === "largest") b.keep_n = /^\d+$/.test(n) ? Number(n) : $("keepN").value;
+    if (k === "range") b.keep_from = $("keepFrom").value.trim();
+    return b;
+  }
+  const b = { keep: (document.querySelector('input[name=fkeep]:checked') || {}).value || "asked" };
+  if (S.fullSet) b.full = $("keepFull").checked;
+  return b;
+}
+function renderKeep(e) {
+  const fo = e ? e.file_options : null;
+  $("keepBox").hidden = !fo;
+  if (!fo) return;
+  $("keepWheel").hidden = fo.kind !== "wheel";
+  $("keepFormula").hidden = fo.kind !== "formula";
+  if (fo.kind === "formula") {
+    $("keepAllBox").hidden = !fo.keep_all;
+    const cls = fo.digits > 1000 ? "big" : "small";
+    if (S.fullFor !== cls) { $("keepFull").checked = fo.full_default; S.fullFor = cls; S.fullSet = false; }
+    $("fullWarn").textContent = e.output.warning || (fo.digits > 1000 ? "" : "");
+  }
+  const o = e.output;
+  $("keepText").textContent = o.size_text ? `${o.text.replace(/\.$/, "")} (${o.size_text}).` : o.text;
+  $("bigBox").hidden = !o.needs_tick;
+  $("bigText").textContent = `I know the primes file will be ${o.size_text || "large"}.`;
+  if (!o.needs_tick) $("bigOk").checked = false;
+}
+
 let estTimer = null;
 function estimateSoon() { S.est = null; updateStart(); clearTimeout(estTimer); estTimer = setTimeout(estimate, 250); }
 
@@ -349,16 +448,17 @@ async function estimate() {
     box.className = "estimate"; box.innerHTML = '<span class="hint">Type a size to see how long it takes.</span>'; return;
   }
   const seq = ++S.estSeq;
-  const body = Object.assign({ method: S.method, amount: amountValue() }, sizeBody());
+  const body = Object.assign({ method: S.method, amount: amountValue() }, sizeBody(), keepBody());
   if (S.amountSpec) { body.amount_kind = S.amountSpec.kind; body.amount_for = S.amountFor; }
   const r = await api("/api/estimate", body);
   if (seq !== S.estSeq) return;
   if (!r.ok) {
     note.className = "size-note err"; note.textContent = r.error;
     box.className = "estimate"; box.innerHTML = '<span class="hint">No estimate until the size and amount above are possible.</span>';
-    $("longBox").hidden = true; return;
+    $("longBox").hidden = true; $("bigBox").hidden = true; return;
   }
-  const e = r.estimate; S.est = e;
+  const e = r.estimate; S.est = e; S.estBody = body;
+  renderKeep(e);
   note.className = "size-note"; note.textContent = e.size_note || "";
   if (!S.amountSpec || e.amount_reset || JSON.stringify(S.amountSpec) !== JSON.stringify(e.amount_spec)) renderAmount(e.amount_spec, e.amount || null);
   S.amountFor = e.size;
@@ -383,7 +483,7 @@ async function estimate() {
 
 function updateStart() {
   const running = S.lastStatus && (S.lastStatus.running || S.lastStatus.orphan);
-  const ok = S.est && !running && (!S.est.long || $("longOk").checked);
+  const ok = S.est && !running && (!S.est.long || $("longOk").checked) && (!(S.est.output || {}).needs_tick || $("bigOk").checked);
   $("startBtn").disabled = !ok;
   $("startBtn").textContent = running ? "A run is going" : "Start the run";
   const live = S.lastStatus && S.lastStatus.running ? S.lastStatus.run : null;
@@ -396,7 +496,8 @@ function updateStart() {
 async function start() {
   if (!S.est) return;
   $("startBtn").disabled = true;
-  const r = await api("/api/start", { method: S.est.method, size: S.est.size, amount: S.est.amount === 0 ? null : S.est.amount, confirm_long: $("longOk").checked });
+  const r = await api("/api/start", Object.assign({}, S.estBody, { size: S.est.size, amount: S.est.amount === 0 ? null : S.est.amount,
+    confirm_long: $("longOk").checked, confirm_big: $("bigOk").checked }));
   const msg = $("startMsg");
   if (!r.ok) { msg.className = "msg err"; msg.textContent = r.error; updateStart(); return; }
   msg.className = "msg"; msg.textContent = "Started.";
@@ -431,7 +532,21 @@ function renderRun(run, live) {
     return `<span class="mark${k}" style="left:${Math.min(99.7, 100 * p.found_at / span)}%"></span>`;
   }).join("");
   const estLeft = Math.min(100, 100 * (run.estimate_seconds || 0) / span);
-  const pct = live ? Math.round(100 * run.fraction) : (run.status === "finished" ? 100 : null);
+  const isProof = run.engine === "proof";
+  const pct = isProof ? null : live ? Math.round(100 * run.fraction) : (run.status === "finished" ? 100 : null);
+  const used = run.used ? `<div class="used"><p>${esc(run.used.text)}</p>${Object.entries(run.used.constants || {})
+    .filter(([k, v]) => String(v).length > 20).map(([k, v]) => constBox(k, v)).join("")}</div>` : "";
+  const f = run.file;
+  const fileBox = f ? `<div class="filebox"><div><strong>Primes file</strong>: ${big(f.lines || 0)} line${f.lines === 1 ? "" : "s"}, ${esc(bytesText(f.bytes || 0))}${f.capped ? " (stopped at the 2 GB limit)" : ""}${live ? ", growing as the run goes" : ""}.</div>
+      <div class="path">${esc(f.path)}</div>
+      <div class="actions"><button type="button" class="btn quiet small openfolder">Open the folder</button>
+      <a class="btn quiet small" href="${esc(f.url)}" target="_blank" rel="noopener">View or download the file</a></div></div>`
+    : (run.output && run.output.keep === "count" ? `<p class="hint">No primes file: this run keeps only the count.</p>` : "");
+  const s = run.summary;
+  const exact = s ? `<p class="exact">Exact count: ${esc(fmt(s.count))}${s.known_count ? (s.matches ? " (matches the known count)" : ` (the known count is ${esc(fmt(s.known_count))}: DIFFERENT)`) : ""}</p>` : "";
+  const pr = run.proof_result;
+  const proofLine = pr ? (pr.verdict === "PROVEN" ? `<p class="label-proven">Proven prime: certificate made and checked in ${esc(dur(pr.seconds))}. Certificate: <span class="path">${esc(pr.certificate)}</span></p>`
+    : `<p class="notprime">PARI says this number is NOT prime. The first test was wrong. ${esc(pr.evidence || "")}</p>`) : "";
   const tests = live ? run.tests_live : run.tests;
   const rate = el > 0 && tests ? tests / el : null;
   const statusWord = live ? "Running" : ({ finished: "Finished", stopped: "Stopped", failed: "Ended with an error", interrupted: "Interrupted" }[run.status] || run.status);
@@ -448,16 +563,17 @@ function renderRun(run, live) {
       <span class="est" style="left:${estLeft}%" title="the estimate"></span>${marks}
     </div>
     <div class="timeline-legend"><span>start</span><span>dashed line: the estimate (${esc(dur(run.estimate_seconds))}); upright marks: primes</span><span>${esc(dur(span))}</span></div>
+    ${isProof ? `<p class="hint">PARI gives no progress while it proves, so there is no percentage: the time line shows time passed against the estimate.</p>` : ""}
     <div class="stats">
       <div class="stat"><div class="v">${pct === null ? "–" : pct + "%"}</div><div class="k">done${live && progressWords(run) ? " (" + esc(progressWords(run)) + ")" : ""}</div></div>
       <div class="stat"><div class="v">${esc(dur(el))}</div><div class="k">time so far</div></div>
       <div class="stat"><div class="v">${live ? esc(dur(left)) : "–"}</div><div class="k">time left, roughly</div></div>
-      <div class="stat"><div class="v">${rate === null ? "–" : esc(fmt(rate, rate < 10 ? 2 : 0))}</div><div class="k">numbers tested a second</div></div>
-      <div class="stat"><div class="v">${esc(fmt(run.found_total || 0))}</div><div class="k">primes found${(run.found_total || 0) > (run.primes_listed || 0) ? " (" + esc(fmt(run.primes_listed)) + " listed)" : ""}</div></div>
+      ${isProof ? "" : `<div class="stat"><div class="v">${rate === null ? "–" : rate < 10 ? esc(fmt(rate, 2)) : big(rate)}</div><div class="k">numbers tested a second</div></div>
+      <div class="stat"><div class="v">${big(run.found_total || 0)}</div><div class="k">primes found${(run.found_total || 0) > (run.primes_listed || 0) ? " (" + esc(fmt(run.primes_listed)) + " listed here)" : ""}</div></div>`}
     </div>
-    ${run.summary ? `<p>${esc(fmt(run.summary.count))} primes counted${run.summary.known_count ? `; the known count is ${esc(fmt(run.summary.known_count))}: ${run.summary.matches ? "the same" : "DIFFERENT"}` : ""}.</p>` : ""}
+    ${used}${exact}${proofLine}${fileBox}
     ${run.result_text && !live ? `<p class="hint">${esc(run.result_text)}</p>` : ""}
-    <p class="hint">${constLine ? constLine + ". " : ""}Started ${esc(run.started)}${run.start_text ? ", " + esc(run.start_text) : ""}. Estimate was ${esc(run.estimate_text || dur(run.estimate_seconds))}. Record: results/panel/${esc(run.id)}.json</p>`;
+    <p class="hint">Started ${esc(run.started)}${run.start_text ? ", " + esc(run.start_text) : ""}. Estimate was ${esc(run.estimate_text || dur(run.estimate_seconds))}. Record: results/panel/${esc(run.id)}.json</p>`;
   renderPrimes(run);
   drawCharts(run.series || []);
   const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
@@ -482,7 +598,9 @@ function renderPrimes(run) {
     let extra = "";
     if (d.n !== undefined && p.formula.startsWith("n²")) extra = `, n = ${esc(fmt(Number(d.n)))}`;
     if (d.curve_proof) extra += `<div class="hint">curve proof: ${esc(d.curve_proof)}</div>`;
-    return `<tr><td class="formula">${formulaHtml(p.formula)}${extra}</td><td class="num">${esc(fmt(p.digits))}</td>
+    if (d.proof) extra += `<div class="hint">${esc(d.proof)}, ${esc(dur(d.proof_seconds))}${d.certificate ? "; certificate " + esc(d.certificate) : ""}</div>`;
+    const click = run.engine !== "proof" ? ` class="provable" tabindex="0" data-run="${esc(run.id)}" data-pid="${esc(p.id)}"` : "";
+    return `<tr${click}><td class="formula">${formulaHtml(p.formula)}${extra}</td><td class="num">${esc(fmt(p.digits))}</td>
       <td><span class="${labelClass(p.label)}">${esc(p.label)}</span></td><td class="num">${esc(dur(p.found_at))}</td></tr>`;
   }).join("");
   const more = run.primes.length > 300 ? `<p class="hint">Showing the latest 300 of ${fmt(run.primes.length)}; all are in the run's file.</p>` : "";
@@ -490,8 +608,31 @@ function renderPrimes(run) {
   box.innerHTML = `${a}<div class="scroll"><table><thead><tr><th>Formula</th><th class="num">Digits</th><th>Kind</th><th class="num">Found after</th></tr></thead><tbody>${rows}</tbody></table></div>${more}`;
 }
 
+// "Try to prove it": the server rebuilds the number from the run's own record; the page sends only the run and the prime's number.
+async function openProof(runId, pid) {
+  const box = $("proofBox");
+  const r = await api("/api/proof-info", { run: runId, id: pid });
+  if (!r.ok) { box.innerHTML = `<div class="proofbox bad"><p>${esc(r.error)}</p></div>`; return; }
+  const p = r.proof;
+  const head = `<h3>Prove ${formulaHtml(p.formula)} (${esc(fmt(p.digits))} digits)</h3>
+    <p>A proof shows beyond doubt that the number is prime, with a certificate that anyone can check again.</p>`;
+  if (p.already) { box.innerHTML = `<div class="proofbox">${head}<p>${esc(p.text)}</p></div>`; return; }
+  const method = `<p class="hint">Method: PARI's general prover (primecert, elliptic-curve proof, ECPP) on one processor thread, as checks/ecpp_time.py does; the certificate is checked with primecertisvalid and saved in results/panel/. ${esc(p.basis)}</p>`;
+  if (p.verdict === "impractical") { box.innerHTML = `<div class="proofbox bad">${head}<p><strong>${esc(p.text)}</strong></p>${method}</div>`; return; }
+  box.innerHTML = `<div class="proofbox">${head}<p>Estimate: <strong>${esc(p.time_text)}</strong> on this computer (it can be off by a factor of two or three).</p>${method}
+    ${p.verdict === "tick" ? `<label class="tick"><input type="checkbox" id="proofOk"><span>I know this proof will take ${esc(p.time_text)}. The processor will be busy all that time.</span></label>` : ""}
+    <p class="hint">Only one job at a time: a proof cannot start while a graphics-card run is going, and a run cannot start while a proof is going. Stop ends a proof too.</p>
+    <button type="button" class="btn" id="proveBtn">Prove it</button> <span class="msg" id="proveMsg"></span></div>`;
+  $("proveBtn").onclick = async () => {
+    const ok = $("proofOk") ? $("proofOk").checked : false;
+    const s = await api("/api/prove", { run: runId, id: pid, confirm_long: ok });
+    if (!s.ok) { $("proveMsg").className = "msg err"; $("proveMsg").textContent = s.error; return; }
+    box.innerHTML = ""; S.viewing = null; poll(); window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+}
+
 function drawChart(svg, pts, cls, yName) {
-  const W = svg.clientWidth || 400, H = 200, L = 58, R = 10, T = 10, B = 30;
+  const W = svg.clientWidth || 400, H = 200, L = 86, R = 10, T = 10, B = 30;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   if (!pts.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">No data yet</text>`; return; }
   const xmax = Math.max(1, ...pts.map(p => p[0])), ymax = Math.max(1e-9, ...pts.map(p => p[1])) * 1.1;
@@ -507,7 +648,7 @@ function drawChart(svg, pts, cls, yName) {
   svg.innerHTML = `${ticks}<path class="${cls}" d="${d}"/><title>${esc(yName)}</title>`;
 }
 function compact(v) {
-  if (v >= 1e9) return fmt(v / 1e9, 1) + " bn"; if (v >= 1e6) return fmt(v / 1e6, 1) + " m"; if (v >= 1e4) return fmt(v / 1e3, 0) + " k";
+  if (v >= 1e6) return bigText(v);
   return fmt(v, v < 10 ? 2 : 0);
 }
 function drawCharts(series) {
@@ -521,12 +662,13 @@ async function loadRuns() {
   const r = await api("/api/runs");
   const box = $("pastBody");
   if (!r.ok || !r.runs.length) { box.innerHTML = '<p class="empty">No runs yet.</p>'; return; }
-  box.innerHTML = `<table><thead><tr><th>Started</th><th>Method and size</th><th>Result</th><th class="num">Primes</th><th class="num">Took</th><th class="num">Estimate</th></tr></thead><tbody>${
+  box.innerHTML = `<table><thead><tr><th>Started</th><th>Method and size</th><th>Result</th><th class="num">Primes</th><th class="num">Took</th><th class="num">Estimate</th><th>Primes file</th></tr></thead><tbody>${
     r.runs.map(x => `<tr class="click" tabindex="0" data-id="${esc(x.id)}"><td>${esc(x.started || "")}</td><td>${esc(x.method_name)}, ${esc(x.size_label)}</td>
-      <td><span class="status-pill ${esc(x.status)}">${esc(x.status)}</span></td><td class="num">${esc(fmt(x.found_total || 0))}</td>
-      <td class="num">${esc(dur(x.seconds))}</td><td class="num">${esc(dur(x.estimate_seconds))}</td></tr>`).join("")}</tbody></table>`;
+      <td><span class="status-pill ${esc(x.status)}">${esc(x.status)}</span></td><td class="num">${big(x.found_total || 0)}</td>
+      <td class="num">${esc(dur(x.seconds))}</td><td class="num">${esc(dur(x.estimate_seconds))}</td>
+      <td>${x.file ? `<a href="${esc(x.file.url)}" target="_blank" rel="noopener">${big(x.file.lines || 0)} lines, ${esc(bytesText(x.file.bytes || 0))}</a>` : "–"}</td></tr>`).join("")}</tbody></table>`;
   box.querySelectorAll("tr.click").forEach(tr => {
-    const open = async () => { const d = await api("/api/runs/" + tr.dataset.id); if (d.ok) { S.viewing = d.run; renderRun(d.run, false); window.scrollTo({ top: 0, behavior: "smooth" }); } };
+    const open = async (ev) => { if (ev && ev.target.closest("a")) return; const d = await api("/api/runs/" + tr.dataset.id); if (d.ok) { S.viewing = d.run; renderRun(d.run, false); window.scrollTo({ top: 0, behavior: "smooth" }); } };
     tr.addEventListener("click", open);
     tr.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
   });
@@ -570,6 +712,19 @@ async function loadMethods(first) {
 }
 
 $("sizeIn").addEventListener("input", estimateSoon);
+["keepN", "keepFrom"].forEach(id => $(id).addEventListener("input", estimateSoon));
+document.querySelectorAll('input[name=wkeep], input[name=fkeep]').forEach(r => r.addEventListener("change", estimateSoon));
+$("keepFull").addEventListener("change", () => { S.fullSet = true; estimateSoon(); });
+$("bigOk").addEventListener("change", updateStart);
+document.addEventListener("keydown", ev => { const tr = ev.target.closest && ev.target.closest("tr.provable"); if (tr && ev.key === "Enter") openProof(tr.dataset.run, Number(tr.dataset.pid)); });
+document.addEventListener("click", async (ev) => {
+  const c = ev.target.closest("button.copy");
+  if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); c.textContent = "Copied"; } catch (e) { c.textContent = "Select and copy by hand"; } setTimeout(() => { c.textContent = "Copy"; }, 2000); }
+  const tr = ev.target.closest("tr.provable");
+  if (tr) openProof(tr.dataset.run, Number(tr.dataset.pid));
+  const o = ev.target.closest("button.openfolder");
+  if (o) { const r = await api("/api/open-folder", {}); o.textContent = r.ok ? "Opened" : r.error; setTimeout(() => { o.textContent = "Open the folder"; }, 3000); }
+});
 $("amount").addEventListener("input", estimateSoon);
 $("amountChoice").addEventListener("change", estimateSoon);
 $("longOk").addEventListener("change", updateStart);

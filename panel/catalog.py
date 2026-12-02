@@ -133,10 +133,39 @@ def fmt_int(n):
     return f"{int(n):,}"
 
 
+def fmt_big(n):
+    """Below a million: the exact number with commas. From a million up: three significant figures and a word
+    (27.8 billion, 1.78 million, 10 trillion). The exact values stay in the run's record."""
+    n = float(n)
+    if abs(n) < 1e6:
+        return f"{round(n):,}"
+    units = ((1e6, "million"), (1e9, "billion"), (1e12, "trillion"))
+    for i, (unit, word) in enumerate(units):
+        v = n / unit
+        if abs(v) >= 1000 and i + 1 < len(units):
+            continue
+        if abs(v) >= 1000:
+            return f"{v:,.0f} {word}"
+        s = f"{v:.{max(0, 2 - int(math.floor(math.log10(abs(v)))))}f}"
+        if float(s) >= 1000 and i + 1 < len(units):            # 999.5 billion rounds to 1 trillion
+            continue
+        if "." in s:
+            s = s.rstrip("0").rstrip(".")
+        return f"{s} {word}"
+    return f"{round(n):,}"
+
+
+def fmt_bytes(b):
+    b = float(b)
+    for unit, word in ((1e12, "TB"), (1e9, "GB"), (1e6, "MB"), (1e3, "KB")):
+        if b >= unit:
+            v = b / unit
+            return f"{v:,.0f} {word}" if v >= 100 else f"{v:.3g} {word}"
+    return f"{int(b)} bytes"
+
+
 def wheel_label(x):
-    e = len(str(x)) - 1
-    m = x // 10 ** e
-    return ("10" if m == 1 else f"{m} × 10") + "".join("⁰¹²³⁴⁵⁶⁷⁸⁹"[int(c)] for c in str(e))
+    return fmt_big(x)
 
 
 # ---------------------------------------------------------------- the catalogue
@@ -232,8 +261,7 @@ WHEEL_MIN, WHEEL_MAX = 1000, 10 ** 13
 def wheel_size(x, gpu_ok=True, r=None):
     """The prime maker takes any whole number from 1,000 to 10^13 as its 'up to'."""
     ok = "wheel" in (r if r is not None else rates())
-    lab = wheel_label(x) if x in WHEEL_SIZES else fmt_int(x)
-    return {"value": x, "label": f"every prime up to {lab}" + ("" if lab == fmt_int(x) else f" ({fmt_int(x)})"),
+    return {"value": x, "label": f"every prime up to {fmt_big(x)}",
             "digits": len(str(x)), "engine": "wheel", "amount": {"kind": "none"}, "available": bool(ok and gpu_ok),
             "why_not": "" if ok else "No measured speed in results/gpu_wheel.json"}
 
@@ -300,8 +328,9 @@ def resolve(method, body):
         if x is None:
             return None, None, "Type the 'up to' number as a whole number, for example 1000000000 or 1e9."
         if not WHEEL_MIN <= x <= WHEEL_MAX:
-            return None, None, f"The prime maker works from {fmt_int(WHEEL_MIN)} up to 10¹³ ({fmt_int(WHEEL_MAX)}). {fmt_int(x)} is outside that."
-        return wheel_size(x), f"Counts every prime up to {fmt_int(x)}.", None
+            return None, None, f"The prime maker works from {fmt_int(WHEEL_MIN)} up to 10 trillion. {fmt_big(x)} is outside that."
+        exact = fmt_int(x)
+        return wheel_size(x), f"Counts every prime up to {exact}" + ("." if exact == fmt_big(x) else f" ({fmt_big(x)}).") , None
     if "digits" in body:
         d, err = check_int(body.get("digits"), "number of digits")
         if err:
@@ -386,7 +415,7 @@ def estimate(method, s, amount, start=None, left=None, scale=1.0):
             pps *= 0.9                                    # the find loop paces itself to about one second a step
         sec += max(1.0, amount / pps)
         primes = amount
-        notes.append(f"Measured speed near this size: about {fmt_int(pps)} primes a second ({fmt_int(tps)} numbers tested a second).")
+        notes.append(f"Measured speed near this size: about {fmt_big(pps)} primes a second ({fmt_big(tps)} numbers tested a second).")
         if eng == "deep":
             notes.append("The first run on a computer builds a list of the primes up to a billion (about a minute, 200 MB).")
     elif eng == "kara":
@@ -439,9 +468,140 @@ def primes_text(primes, kind):
     if kind == "primes":
         return f"{fmt_int(primes)} primes (it stops when it has them)"
     if primes >= 100:
-        return f"about {fmt_int(round(primes))} primes"
+        return f"about {fmt_big(round(primes))} primes"
     if primes >= 1.5:
         return f"about {round(primes)} primes"
     if primes >= 0.05:
         return f"a {min(99, round(100 * (1 - math.exp(-primes))))}% chance of at least one prime"
     return "probably none (under a 5% chance)"
+
+
+# ---------------------------------------------------------------- the primes file
+FILE_CAP = 2 * 10 ** 9             # one run never writes more than this
+FILE_TICK = 200 * 10 ** 6           # above this the page asks for a tick, as for long runs
+KEEP_N_MAX = 10 ** 7                # the largest-N list is held in memory until the count finishes
+FIND_ENGINES = ("factory", "deep", "proven_small")
+
+
+def approx_pi(x):
+    """Roughly how many primes there are up to x (exact at the known powers of ten)."""
+    if x in PI:
+        return PI[x]
+    if x < 3:
+        return 1 if x >= 2 else 0
+    lx = math.log(x)
+    return x / lx * (1 + 1 / lx + 2 / lx ** 2)
+
+
+def check_bool(x, name):
+    if isinstance(x, bool):
+        return x, None
+    return None, f"'{name}' must be true or false."
+
+
+def output_plan(method, s, amount, body, free_bytes=None):
+    """What the run keeps in results/panel/primes_<run id>.txt, and roughly how big that file gets.
+    Returns (plan, None) or (None, polite error). Every value is checked here, never taken on trust."""
+    eng = s["engine"]
+    if eng == "wheel":
+        x = s["value"]
+        keep = body.get("keep", "largest")
+        if keep not in ("count", "largest", "range"):
+            return None, "For the prime maker, keep must be 'count', 'largest' or 'range'."
+        plan = {"keep": keep, "full": False, "n": None, "from": None}
+        width = len(str(x)) + 1                                 # digits and the line end
+        if keep == "count":
+            plan.update(lines=0, bytes=0, text="Only the count is kept; no list of primes is written.")
+        elif keep == "largest":
+            n = body.get("keep_n", 1000)
+            n, err = check_int(n, "number of primes to keep")
+            if err:
+                return None, err
+            if not 1 <= n <= KEEP_N_MAX:
+                return None, f"Keep between 1 and {fmt_int(KEEP_N_MAX)} of the largest primes (10 million at most, held in memory until the end)."
+            lines = min(n, approx_pi(x))
+            plan.update(n=n, lines=lines, bytes=lines * width,
+                        text=f"The largest {fmt_int(min(n, round(lines)))} primes up to {fmt_big(x)}, written when the count finishes.")
+        else:
+            frm = parse_up_to(body.get("keep_from"))
+            if frm is None:
+                return None, "Type the starting value as a whole number, for example 999000000 or 9.99e8."
+            if not 2 <= frm <= x:
+                return None, f"The starting value must be between 2 and the limit ({fmt_big(x)})."
+            smooth = lambda v: v / math.log(v) * (1 + 1 / math.log(v) + 2 / math.log(v) ** 2) if v > 2 else 0.0
+            lines = max(0.0, smooth(x) - smooth(frm - 1)) if frm > 2 else approx_pi(x)   # the same rule at both ends
+            plan.update(**{"from": frm, "lines": lines, "bytes": lines * width,
+                           "text": f"Every prime from {fmt_int(frm)} up to {fmt_int(x)}: about {fmt_big(round(lines))} primes, "
+                                   "one per line, written as the run goes."})
+    else:
+        keep = body.get("keep", "asked")
+        if keep not in ("asked", "all"):
+            return None, "Keep must be 'asked' (the number of primes asked for) or 'all' (every prime the run finds)."
+        if keep == "all" and eng not in FIND_ENGINES:
+            keep = "asked"                                       # the batch methods keep every prime they find anyway
+        full = body.get("full", s["digits"] <= 1000)
+        full, err = check_bool(full, "write each number in full")
+        if err:
+            return None, err
+        per = 60 + (s["digits"] + 1 if full else 0)
+        if eng in FIND_ENGINES:
+            lines = amount
+            text = (f"The {fmt_int(amount)} primes asked for" if keep == "asked" else
+                    f"Every prime the run finds: at least {fmt_int(amount)}, often far more (one step can add hundreds of thousands at the smallest sizes)")
+        else:
+            lines = None
+            text = "Every prime the run finds"
+        text += ", one per line: the formula with its numbers, the digits, probable or proven" + (", and the number written out in full." if full else ".")
+        plan = {"keep": keep, "full": full, "n": None, "from": None, "lines": lines,
+                "bytes": (lines or 0) * per, "per_line": per, "text": text}
+        if full and s["digits"] > 1000:
+            plan["warning"] = (f"Each number has about {fmt_int(s['digits'])} digits, so every prime adds about "
+                               f"{fmt_bytes(s['digits'])} to the file.")
+    b = plan["bytes"]
+    if b > FILE_CAP:
+        return None, (f"That file would be about {fmt_bytes(b)}, more than the 2 GB one run may write. "
+                      "Keep fewer primes or a shorter range.")
+    if free_bytes is not None and b > free_bytes - 10 ** 9:
+        return None, f"That file would be about {fmt_bytes(b)}, but the disk has only {fmt_bytes(free_bytes)} free."
+    plan["needs_tick"] = b > FILE_TICK
+    if plan.get("lines"):
+        plan["size_text"] = f"about {fmt_big(round(plan['lines']))} lines, about {fmt_bytes(b)}"
+    return plan, None
+
+
+# ---------------------------------------------------------------- proofs of probable primes (PARI's primecert, as checks/ecpp_time.py)
+def proof_fit():
+    """time = c * digits^k fitted to the proofs measured in round 25 (results/ecpp_time.json), on one processor thread."""
+    d = load("ecpp_time.json")
+    rows = [r for r in (d or {}).get("rows", []) if r.get("seconds_proof")]
+    if len(rows) < 2:
+        return None
+    xs = [math.log(r["digits"]) for r in rows]
+    ys = [math.log(r["seconds_proof"] + r.get("seconds_check", 0)) for r in rows]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    k = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+    return k, math.exp(my - k * mx), rows
+
+
+def days_text(sec):
+    if sec < 86400 * 2:
+        return hours_text(sec)
+    d = sec / 86400
+    if d < 400:
+        return f"about {round(d)} days"
+    return f"about {d / 365:.0f} years"
+
+
+def proof_estimate(digits):
+    """Seconds for a proof on this computer, and the verdict: 'button', 'tick' (over an hour) or 'impractical' (over a day)."""
+    fit = proof_fit()
+    if fit is None:
+        return None
+    k, c, rows = fit
+    sec = 2.0 + c * digits ** k                                 # + starting PARI
+    verdict = "button" if sec <= 3600 else ("tick" if sec <= 86400 else "impractical")
+    biggest = max(rows, key=lambda r: r["digits"])
+    return {"seconds": sec, "verdict": verdict, "time_text": days_text(sec), "exponent": k,
+            "basis": (f"From the proofs timed in round 25 (results/ecpp_time.json): {len(rows)} roof primes from "
+                      f"{fmt_int(min(r['digits'] for r in rows))} to {fmt_int(biggest['digits'])} digits, the largest taking "
+                      f"{hours_text(biggest['seconds_proof'])}; the time grows like digits^{k:.1f}. It can be off by a factor of two or three.")}

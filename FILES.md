@@ -90,4 +90,5 @@ The control panel: double-click `Start control panel.bat` in the project folder,
 | `server.py` | The small local web server (on this computer only, 127.0.0.1). Starts one run at a time and keeps its record. |
 | `index.html` | The page itself: controls, progress, the primes found, graphs and past runs. Works offline. |
 | `catalog.py` | The methods and sizes on offer, the checks on what the page sends, and the time estimates from the measured speeds. |
+| `prover.py` | Proves one probable prime from a panel run with PARI's general prover (`primecert`), as `checks/ecpp_time.py` does, and saves the certificate. |
 | `worker.py` | Runs one method by calling the programs' own classes (the same ones their `find` and `hunt` commands use) and reports progress to the server. |

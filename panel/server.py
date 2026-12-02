@@ -12,6 +12,7 @@ import collections
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -189,7 +190,14 @@ def build_estimate(body):
             break
     resume = s["engine"] in ("proven_big", "roof_ntt") and os.path.exists(
         os.path.join(WORK, f"checkpoint_{'roof' if s['engine'] == 'roof_ntt' else 'proven'}_{s['value']}.npz"))
-    return {"method": method, "method_name": catalog.METHOD_TEXT[method][0], "size": s["value"], "size_label": s["label"],
+    try:
+        free = shutil.disk_usage(RUNS).free
+    except OSError:
+        free = None
+    plan, err = catalog.output_plan(method, s, amount, body, free)   # what goes into the primes file, checked here
+    if err:
+        return None, err
+    return {"output": plan, "file_options": file_options(s),"method": method, "method_name": catalog.METHOD_TEXT[method][0], "size": s["value"], "size_label": s["label"],
             "digits": s["digits"], "amount": amount, "amount_kind": s["amount"]["kind"], "engine": s["engine"],
             "label": catalog.METHOD_TEXT[method][1], "seconds": round(e["seconds"], 1), "time_text": e["time_text"],
             "primes": e["primes"], "primes_text": catalog.primes_text(e["primes"], s["amount"]["kind"]),
@@ -198,10 +206,22 @@ def build_estimate(body):
             "resume": resume, "size_note": size_note, "amount_spec": s["amount"], "amount_reset": reset}, None
 
 
+def file_options(s):
+    """Which choices about the primes file the page should offer for this size."""
+    if s["engine"] == "wheel":
+        return {"kind": "wheel"}
+    return {"kind": "formula", "keep_all": s["engine"] in catalog.FIND_ENGINES, "full_default": s["digits"] <= 1000,
+            "digits": s["digits"]}
+
+
+def primes_path(rid):
+    return os.path.join(RUNS, f"primes_{rid}.txt")
+
+
 # ------------------------------------------------------------------ runs
 def summary(run):
     keys = ("id", "method", "method_name", "size", "size_label", "digits", "amount", "amount_kind", "label", "status",
-            "started", "ended", "seconds", "estimate_seconds", "primes_listed", "found_total", "tests", "result_text")
+            "started", "ended", "seconds", "estimate_seconds", "primes_listed", "found_total", "tests", "result_text", "file")
     return {k: run.get(k) for k in keys}
 
 
@@ -271,6 +291,17 @@ def handle_event(run, ev):
         cont[continue_key(run["method"], run["size"])] = {"start": ev["start"], "left": ev.get("left"),
                                                          "saved": time.strftime("%Y-%m-%d %H:%M")}
         write_json(CONTINUE, cont)
+    elif kind == "file":
+        if run.get("file") is not None:
+            run["file"].update(lines=ev.get("lines", 0), bytes=ev.get("bytes", 0), capped=ev.get("capped", False))
+    elif kind == "used":
+        run["used"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
+    elif kind == "proof":
+        run["proof_result"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
+        if ev.get("verdict") == "PROVEN":
+            run["found_total"] = 1
+    elif kind == "file_capped":
+        run.setdefault("notes", []).append(ev.get("text"))
     elif kind == "summary":
         run["summary"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
     elif kind == "end":
@@ -365,13 +396,30 @@ def finish(run, code):
             if not run.get("error"):
                 tail = [x for x in list(run["log"])[-8:] if x.strip()]
                 run["error"] = "The program stopped with an error. Its last lines: " + " | ".join(tail[-3:])
-        unchecked = 0
+        unchecked = []
         for pr in run["primes"]:
             if pr["label"] == "checking":
                 pr["label"] = "not checked (run ended first)"
-                unchecked += 1
+                unchecked.append(pr)
+        f = run.get("file")
+        if unchecked and f and f.get("path"):               # the run's process has ended, so the file is ours now
+            try:
+                with open(f["path"], "a", encoding="utf-8", newline="\n") as fh:
+                    for pr in unchecked:
+                        form = pr["formula"].replace("²", "^2").replace("−", "-").replace("·", "*")
+                        fh.write(f"{form}\t{pr['digits']}\tnot checked (run ended first)\n")
+                f["lines"] = (f.get("lines") or 0) + len(unchecked)
+                f["bytes"] = os.path.getsize(f["path"])
+            except OSError:
+                pass
+        unchecked = len(unchecked)
         if run["status"] == "stopped":
             run["stop_note"] = stop_note(run, unchecked)
+        if run.get("engine") == "proof" and run["status"] == "finished":
+            try:
+                apply_proof(run)
+            except (OSError, ValueError, KeyError) as e:
+                run["error"] = f"The proof finished, but its result could not be written to the run's record ({type(e).__name__})."
         run["phase"] = {"stopped": "", "finished": "Finished.", "failed": "Ended with an error."}[run["status"]]
         save_snapshot(run)
         try:
@@ -389,6 +437,8 @@ def stop_note(run, unchecked):
             f"Stopped by you. The {n:,} prime{'s' if n != 1 else ''} found before the stop {'are' if n != 1 else 'is'} kept in this record")
     if unchecked:
         kept += f" ({unchecked} not yet checked on the processor, marked so)"
+    if eng == "proof":
+        return "Proof stopped by you. The prime stays marked probable; PARI keeps nothing part-way, so a new proof starts from the beginning."
     if eng in ("factory", "proven_small"):
         rest = "; the next run at this size carries on after the numbers already tested."
     elif eng == "deep":
@@ -419,10 +469,21 @@ def start_run(body):
         if est["long"] and body.get("confirm_long") is not True:
             return None, (f"This run is estimated at about {est['hours']} hours. Tick the box that says you know this, "
                           "then start it again.")
+        out = est["output"]
+        if out.get("needs_tick") and body.get("confirm_big") is not True:
+            return None, (f"The primes file would be {out['size_text']}. Tick the box that says you know this, "
+                          "then start it again.")
         rid = new_id()
         batch = est["batch"] or 0
+        path = primes_path(rid) if out["keep"] != "count" else None
         args = [sys.executable, "-u", WORKER, "run", est["method"], str(int(est["size"])), str(int(est["amount"])),
-                str(int(est["start"])), str(int(batch)), WORK]
+                str(int(est["start"])), str(int(batch)), WORK, f"keep={out['keep']}", f"full={int(bool(out['full']))}"]
+        if out.get("n"):
+            args.append(f"n={int(out['n'])}")
+        if out.get("from"):
+            args.append(f"from={int(out['from'])}")
+        if path:
+            args.append(f"out={path}")
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         kw = {"start_new_session": True} if not WIN else {}
         p = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -434,7 +495,9 @@ def start_run(body):
                "started": time.strftime("%Y-%m-%d %H:%M:%S"), "ended": None, "t0": time.time(), "seconds": 0,
                "estimate_seconds": est["seconds"], "estimate_primes": est["primes"], "estimate_text": est["time_text"],
                "primes_text": est["primes_text"], "start": est["start"], "start_text": est["start_text"], "batch": batch,
-               "pid": p.pid, "command": ["python", "panel/worker.py"] + args[4:-1] + ["results/panel/work"],
+               "pid": p.pid, "command": ["python", "panel/worker.py"] + args[3:],
+               "output": out, "file": ({"path": path, "name": os.path.basename(path), "url": f"/api/file/{rid}",
+                                        "lines": 0, "bytes": 0} if path else None),
                "gpu": {k: g.get(k) for k in ("name", "memory_mb")}, "primes": [], "primes_listed": 0, "found_total": 0,
                "tests": 0, "series": [], "log": collections.deque(maxlen=2000), "phase": "Starting", "progress": None}
         current, proc = run, p
@@ -442,6 +505,128 @@ def start_run(body):
         save_snapshot(run)
         threading.Thread(target=reader, args=(p, run), daemon=True).start()
     return {"id": rid}, None
+
+
+ROOF_FORM = re.compile(r"^2\^(\d+) − (\d+)$")
+PROVER = os.path.join(HERE, "prover.py")
+
+
+def proof_target(body):
+    """From a run id and the number of a prime in that run's own record, the number to prove. Nothing else is accepted."""
+    rid, pid = body.get("run"), body.get("id")
+    if not isinstance(rid, str) or not RUN_ID.match(rid):
+        return None, "There is no run with that name."
+    if isinstance(pid, bool) or not isinstance(pid, int):
+        return None, "The prime must be given by its number in the run."
+    run = read_json(os.path.join(RUNS, rid + ".json"))
+    if not run:
+        return None, "There is no run with that name."
+    p = next((x for x in run.get("primes", []) if x.get("id") == pid), None)
+    if p is None:
+        return None, "That run has no prime with that number."
+    info = {"run": rid, "id": pid, "formula": p["formula"], "digits": p["digits"], "label": p["label"], "method": run.get("method")}
+    if p["label"] == "proven" or run.get("method") in ("proven", "spiral", "wheel"):
+        info["already"] = True
+        info["text"] = {"proven": "Already proven by Proth's theorem as it was found (the proven shape is built for that).",
+                        "spiral": "The spiral formula proves its primes on the processor as part of the run (the curve proof)."
+                        if p["label"] == "proven" else "This spiral prime has not been proven yet by its own curve proof; run the spiral proof (formulas/spiral_proof.py).",
+                        "wheel": "Certain already: a sieve only keeps true primes."}.get(run.get("method"), "Already proven.")
+        return info, None
+    if p["label"] != "probable":
+        return None, f"Only probable primes can be sent to the prover (this one is marked '{p['label']}')."
+    m = ROOF_FORM.match(p["formula"])
+    if run.get("method") == "two_d" and (run.get("constants") or {}).get("A") and (p.get("details") or {}).get("n"):
+        info["args"] = ["quad", str(int(run["constants"]["A"])), str(int(p["details"]["n"]))]
+    elif m:
+        info["args"] = ["roof", m.group(1), m.group(2)]
+    else:
+        return None, "The panel cannot rebuild this number from the run's record."
+    e = catalog.proof_estimate(p["digits"])
+    if e is None:
+        return None, "No measured proof times in results/ecpp_time.json, so no estimate can be made."
+    info.update(e)
+    if e["verdict"] == "impractical":
+        info["text"] = f"Not practical on this computer: a proof would take {e['time_text']}."
+    return info, None
+
+
+def start_proof(body):
+    global current, proc
+    info, err = proof_target(body)
+    if err:
+        return None, err
+    if info.get("already") or info.get("verdict") == "impractical":
+        return None, info["text"]
+    with lock:
+        if current is not None:
+            return None, "Only one job at a time: wait until the run that is going has finished, or stop it."
+        if info["verdict"] == "tick" and body.get("confirm_long") is not True:
+            return None, f"This proof is estimated at {info['time_text']}. Tick the box that says you know this, then start it again."
+        rid = new_id()
+        cert = os.path.join(RUNS, f"proof_{info['run']}_{info['id']}.txt")
+        args = [sys.executable, "-u", PROVER] + info["args"] + [cert]
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+        kw = {"start_new_session": True} if not WIN else {}
+        p = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                             text=True, encoding="utf-8", errors="replace", env=env, **kw)
+        run = {"id": rid, "method": "proof", "method_name": "Proof of a probable prime", "size": info["digits"],
+               "size_label": f"{info['digits']:,} digits: {info['formula']}", "digits": info["digits"], "amount": None,
+               "amount_kind": "none", "engine": "proof", "label": "proven", "status": "running",
+               "started": time.strftime("%Y-%m-%d %H:%M:%S"), "ended": None, "t0": time.time(), "seconds": 0,
+               "estimate_seconds": info["seconds"], "estimate_primes": 1, "estimate_text": info["time_text"],
+               "primes_text": "", "start": 0, "start_text": f"prime {info['id']} of run {info['run']}", "batch": 0,
+               "pid": p.pid, "command": ["python", "panel/prover.py"] + info["args"][:1] + ["(the number from the run's record)"],
+               "proof_of": {k: info[k] for k in ("run", "id", "formula", "digits")}, "certificate": cert,
+               "primes": [], "primes_listed": 0, "found_total": 0, "tests": 0, "series": [],
+               "log": collections.deque(maxlen=2000), "phase": "Starting PARI", "progress": None,
+               "used": {"text": f"Proving {info['formula']} ({info['digits']:,} digits), prime {info['id']} of run {info['run']}, "
+                                "with PARI's primecert (ECPP) on one processor thread, as checks/ecpp_time.py does."}}
+        current, proc = run, p
+        write_json(os.path.join(RUNS, "active.json"), {"id": rid, "pid": p.pid})
+        save_snapshot(run)
+        threading.Thread(target=reader, args=(p, run), daemon=True).start()
+    return {"id": rid}, None
+
+
+def apply_proof(run):
+    """After a proof job: mark the prime in its own run's record and primes file."""
+    res, of = run.get("proof_result"), run.get("proof_of")
+    if not res or not of:
+        return
+    path = os.path.join(RUNS, of["run"] + ".json")
+    d = read_json(path)
+    if not d:
+        return
+    verdict = res.get("verdict")
+    new = ("proven" if verdict == "PROVEN" else "NOT PRIME (the first test was wrong)" if verdict == "NOT PRIME"
+           else None)
+    for p in d.get("primes", []):
+        if p.get("id") == of["id"] and new:
+            p["label"] = new
+            p.setdefault("details", {}).update(
+                proof="PARI primecert (ECPP)" if verdict == "PROVEN" else "PARI", proof_seconds=round(res.get("seconds", 0), 1),
+                certificate=res.get("certificate"), proof_job=run["id"], evidence=res.get("evidence"))
+    write_json(path, d)
+    f = (d.get("file") or {}).get("path")
+    if f and os.path.isfile(f) and new:
+        form = of["formula"].replace("²", "^2").replace("−", "-").replace("·", "*")
+        if of["formula"].startswith("n²"):                   # 2D lines read "n^2 + n + A, n = 123"
+            n = next((p["details"].get("n") for p in d["primes"] if p["id"] == of["id"]), "")
+            form = f"n^2 + n + A, n = {n}"
+        if os.path.getsize(f) <= 50 * 10 ** 6:               # small files: change the label on the prime's own line
+            with open(f, encoding="utf-8") as fh:
+                lines = fh.read().split("\n")
+            for i, ln in enumerate(lines):
+                parts = ln.split("\t")
+                if len(parts) >= 3 and parts[0] == form:
+                    parts[2] = new
+                    lines[i] = "\t".join(parts)
+                    break
+            with open(f, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(lines))
+        with open(f, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(f"# {form}: {new} by PARI primecert in {res.get('seconds', 0):.1f} s"
+                     + (f"; certificate {res.get('certificate')}" if res.get("certificate") else "") + "\n")
 
 
 def stop_run():
@@ -574,6 +759,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, dict(status(), ok=True))
             elif path == "/api/runs":
                 self.send(200, {"ok": True, "runs": list_runs()})
+            elif path.startswith("/api/file/"):
+                rid = path[len("/api/file/"):]
+                fpath = primes_path(rid) if RUN_ID.match(rid) else None
+                if not fpath or not os.path.isfile(fpath):
+                    return self.error(404, "This run has no primes file.")
+                size = os.path.getsize(fpath)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(size))
+                how = "inline" if size <= 20 * 10 ** 6 else "attachment"      # big files are saved, not shown
+                self.send_header("Content-Disposition", f'{how}; filename="{os.path.basename(fpath)}"')
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                with open(fpath, "rb") as fh:
+                    shutil.copyfileobj(fh, self.wfile, 1 << 20)
             elif path.startswith("/api/runs/"):
                 rid = path[len("/api/runs/"):]
                 d = read_json(os.path.join(RUNS, rid + ".json")) if RUN_ID.match(rid) else None
@@ -620,6 +820,19 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/stop":
                 res, err = stop_run()
                 self.send(200, dict(res, ok=True)) if not err else self.error(400, err)
+            elif path == "/api/proof-info":
+                info, err = proof_target(body)
+                if err:
+                    return self.error(400, err)
+                self.send(200, {"ok": True, "proof": {k: v for k, v in info.items() if k != "args"}})
+            elif path == "/api/prove":
+                res, err = start_proof(body)
+                self.send(200, dict(res, ok=True)) if not err else self.error(400, err)
+            elif path == "/api/open-folder":
+                if not WIN:                                   # a fixed folder; nothing from the browser is used
+                    return self.error(400, f"Open this folder yourself: {RUNS}")
+                os.startfile(RUNS)
+                self.send(200, {"ok": True, "folder": RUNS})
             else:
                 self.error(404, "Unknown address.")
         except Exception as e:
@@ -656,10 +869,18 @@ def tidy_old_runs():
 
 
 def main():
+    global RUNS, WORK, CONTINUE
+    argv = sys.argv[1:]
+    ports, separate = PORTS, False
+    if "--port" in argv:                                       # for testing beside a panel that is already running
+        ports, separate = [int(argv[argv.index("--port") + 1])], True
+    if "--runs" in argv:                                       # keep this server's runs in another folder
+        RUNS = os.path.abspath(argv[argv.index("--runs") + 1])
+        WORK, CONTINUE = os.path.join(RUNS, "work"), os.path.join(RUNS, "continue.json")
     os.makedirs(WORK, exist_ok=True)
-    open_browser = "--no-browser" not in sys.argv
-    for port in PORTS:
-        if ours(port):
+    open_browser = "--no-browser" not in argv
+    for port in ports:
+        if not separate and ours(port):
             print(f"The control panel is already running at http://127.0.0.1:{port}/")
             if open_browser:
                 webbrowser.open(f"http://127.0.0.1:{port}/")
@@ -670,7 +891,7 @@ def main():
         except OSError:
             continue
     else:
-        print("No free port between 8765 and 8775. Close whatever is using them and try again.")
+        print(f"No free port among {ports[0]} to {ports[-1]}. Close whatever is using them and try again.")
         sys.exit(1)
     httpd.daemon_threads = True
     tidy_old_runs()
