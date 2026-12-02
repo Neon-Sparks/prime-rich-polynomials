@@ -1192,7 +1192,8 @@ def main():
                       ("step_sieve", "gpu_step_sieve.json"), ("gpu_step", "gpu_step.json"), ("pi_primes", "pi_and_primes.json"),
                       ("pattern", "pattern_hunt.json"), ("wave_cost", "wave_cost.json"), ("wide", "gpu_spiral_wide.json"),
                       ("tri_transform", "triangle_transform.json"), ("mclaughlin", "mclaughlin.json"), ("gpu_step2", "gpu_step2.json"),
-                      ("space_proof", "space_proof.json"), ("duel", "gpu_duel.json")):
+                      ("space_proof", "space_proof.json"), ("duel", "gpu_duel.json"),
+                      ("space_gpu", "gpu_space.json"), ("roof_fold", "roof_fold.json"), ("bench", "bench_established.json")):
         if os.path.exists(os.path.join(RES, name)):
             data[key] = load(name)
     if os.path.exists(os.path.join(RES, "gpu_under_titanic.json")):

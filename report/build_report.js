@@ -815,6 +815,38 @@ if (WAV) {
       `best against best: C ${x["32"].against_A.C.best_rate_ratio.toFixed(2)} and ${x["104"].against_A.C.best_rate_ratio.toFixed(2)}; B ${span("32")} and ${span("104")}`]);
   }
   if (SPR) {
+    const g = DATA.space_gpu;
+    if (g && g.selftest && g.sievetest && g.rate && g["56G"]) {
+      const t = g.selftest, sv = g.sievetest, h = g["56G"], wr = DATA.wide.rate["4096_350000000"].tests_per_second, sr = g.rate["4096_35000"].tests_per_second;
+      const wrong = ["exact_L256", "exact_L4096"].reduce((a, k) => a + t[k].square.wrong + t[k].square_then_times_3.wrong, 0);
+      REG.push(["56C", "Space spiral on the graphics card: every step exact?", vrd(t["56C"]), `${wrong} of 500 results differ, up to ${fmt(t.exact_L4096.digits_of_N)} digits`]);
+      REG.push(["56D", "Same verdicts as GMP, fewer than 1 in 100 flagged?", vrd(t["56D"]), `${t.verdicts_L16.differ + t.verdicts_L256.differ} of ${fmt(t.verdicts_L16.candidates + t.verdicts_L256.candidates)} differ; ${t.verdicts_L16.flagged + t.verdicts_L256.flagged} flagged`]);
+      REG.push(["56E", "The sieve for the locked form: right, and as thin as predicted?", vrd(sv["56E"]), `${sv.strikes_with_a_wrong_factor} wrong strikes; ${sv.missed_in_sample} missed in ${fmt(sv.sample_left_checked)}; share left ${sv.share_left.toFixed(3)} against ${sv.predicted_share_left.toFixed(3)}`]);
+      REG.push(["56F", "At least 0.9 of the two-word spiral's speed at about 35,000 digits?", vrd(sr / wr >= 0.9), `${sr.toFixed(2)} against ${wr.toFixed(2)} tests a second, ratio ${(sr / wr).toFixed(2)}`]);
+      REG.push(["56G", "Large probable primes from one batch, each confirmed by GMP and BPSW?", vrd(h["56G"]), `${h.found_by_gpu} passed on the card, ${h.confirmed} confirmed, largest ${fmt(Math.max(...h.primes.map((x) => x.digits)))} digits; ${h.flagged} flagged`]);
+    }
+    const rf = DATA.roof_fold;
+    if (rf && rf.exact && rf.speed) {
+      const big = rf.speed.squaring.find((x) => x.bits === 33280);
+      REG.push(["59A", "The roof-specific reduction (B² ≡ kB − 1) exact on the processor?", vrd(rf.exact["59A"]), `${rf.exact.wrong} of ${fmt(rf.exact.cases)} squarings differ from GMP's`]);
+      REG.push(["59B", "Another chat's claimed squaring speeds for it reproduced (within a fifth)?", vrd(rf.speed.squaring.every((x) => x.reproduced)), `at 33,280 bits ${big.ratio.toFixed(2)} times GMP, against ${big.claimed} claimed`]);
+      REG.push(["59C", "Its claimed whole-proof speed (3.18 times GMP) reproduced?", vrd(rf.speed.proof.reproduced), `${rf.speed.proof.ratio.toFixed(2)} times; both prove the number`]);
+    }
+    if (DUEL && DUEL.verdict5 && DUEL.times3) {
+      const w = DUEL.verdict5;
+      REG.push(["59D", "The linear CRT wheel k = 3(Wn + r): 5% better than the plain counter?", vrd(w["32"].against_A.W["58C_supported"] || w["104"].against_A.W["58C_supported"]),
+        `best against best ${w["32"].against_A.W.best_rate_ratio.toFixed(2)} and ${w["104"].against_A.W.best_rate_ratio.toFixed(2)}; ${w["32"].against_A.W.by_depth[0].rate_ratio.toFixed(1)} times with no sieve`]);
+      REG.push(["59E", "Do the multiplications by 3 cost more than 5% of a step?", vrd(DUEL.times3["59E"]), `${(100 * DUEL.times3.extra_for_a_step_with_the_multiplication).toFixed(1)}% of a step, ${(100 * DUEL.times3.share_of_a_whole_test).toFixed(1)}% of a test`]);
+    }
+    const be = DATA.bench;
+    if (be && be.agree && be.verdict) {
+      const by = (dg) => be.verdict.find((x) => x.digits === dg);
+      REG.push(["60A", "Do PRST and PFGW (established programs) agree that our primes are prime?", vrd(be.agree["60A"]), "both prove the 10,019- and 30,209-digit primes; both call the 35,061-digit spiral prime a probable prime"]);
+      REG.push(["60C", "Our proven roof at least level (0.8) with the best established rate on this PC?", vrd([10019, 30209, 101108].every((dg) => by(dg).ratio >= 0.8)),
+        `ours ÷ PRST: ${by(10019).ratio.toFixed(2)}, ${by(30209).ratio.toFixed(2)} and ${by(101108).ratio.toFixed(2)} at 10,019, 30,209 and 101,108 digits`]);
+      REG.push(["60D", "The spiral programs at least level (0.8) with it?", vrd([24604, 35072].every((dg) => by(dg).ratio >= 0.8)),
+        `tuned spiral ${by(24604).ratio.toFixed(2)} at 24,604 digits; two-word spiral ${by(35072).ratio.toFixed(2)} at 35,072`]);
+    }
     REG.push(["56A", "Is there a lock between the two spirals that makes the space spiral's curve count factor?", vrd(SPR.locks["56A"]),
       `${fmt(SPR.locks.cases_judged)} cases; never more than one small factor, where half the degree was needed`]);
     if (SPR.ecpp) REG.push(["56B", "A general proof (ECPP) of a space-spiral prime of about 2,000 digits within 90 minutes?", vrd(SPR.ecpp["56B"]),
@@ -934,6 +966,7 @@ const NOT_COUNTED = [
   ["30C", "a measurement with no pass mark"],
   ["34C", "not attempted (it would have taken days)"],
   ["38D", "a measurement with no pass mark"],
+  ["60B", "a measurement with no pass mark (one test on one thread, established programs)"],
 ];
 const writeTally = () => {
   const lines = ["# Tally of the tests", "",

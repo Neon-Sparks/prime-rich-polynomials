@@ -2,7 +2,7 @@
 
 Made by `report/build_report.js` from the result files, at the same time as the two documents. It lists every test that had a pass mark and was run, with its verdict. The pass marks themselves, written before each run, and the full results are in `TESTS.md` under the same numbers.
 
-**192 tests: 141 passed, 51 failed.**
+**205 tests: 148 passed, 57 failed.**
 
 How to read the count:
 
@@ -204,6 +204,19 @@ How to read the count:
 | 58D′ | 10,019 digits, worked out with the right rule: 5% better? | Fail | best against best 0.9994 |
 | 58E | Three methods (linear, quadratic with a random constant, CRT quadratic): is either quadratic 5% better? | Fail | best against best at 309 and 1,002 digits: CRT 0.93 and 1.04 |
 | 58F | The same three with the exact coefficients k = 3(2n+1), 3(n²+n+A), 3(n²+n+A_CRT)? | Fail | best against best: C 0.96 and 1.00; B 0.88 to 0.93 and 0.96 to 0.97 |
+| 56C | Space spiral on the graphics card: every step exact? | Pass | 0 of 500 results differ, up to 35,806 digits |
+| 56D | Same verdicts as GMP, fewer than 1 in 100 flagged? | Pass | 0 of 21,000 differ; 0 flagged |
+| 56E | The sieve for the locked form: right, and as thin as predicted? | Pass | 0 wrong strikes; 0 missed in 1,000; share left 0.436 against 0.433 |
+| 56F | At least 0.9 of the two-word spiral's speed at about 35,000 digits? | Pass | 3.17 against 3.21 tests a second, ratio 0.99 |
+| 56G | Large probable primes from one batch, each confirmed by GMP and BPSW? | Pass | 4 passed on the card, 4 confirmed, largest 35,176 digits; 0 flagged |
+| 59A | The roof-specific reduction (B² ≡ kB − 1) exact on the processor? | Pass | 0 of 34,800 squarings differ from GMP's |
+| 59B | Another chat's claimed squaring speeds for it reproduced (within a fifth)? | Fail | at 33,280 bits 3.21 times GMP, against 4.37 claimed |
+| 59C | Its claimed whole-proof speed (3.18 times GMP) reproduced? | Fail | 2.53 times; both prove the number |
+| 59D | The linear CRT wheel k = 3(Wn + r): 5% better than the plain counter? | Fail | best against best 1.01 and 1.01; 2.1 times with no sieve |
+| 59E | Do the multiplications by 3 cost more than 5% of a step? | Fail | 2.3% of a step, 1.1% of a test |
+| 60A | Do PRST and PFGW (established programs) agree that our primes are prime? | Pass | both prove the 10,019- and 30,209-digit primes; both call the 35,061-digit spiral prime a probable prime |
+| 60C | Our proven roof at least level (0.8) with the best established rate on this PC? | Fail | ours ÷ PRST: 0.45, 0.52 and 0.74 at 10,019, 30,209 and 101,108 digits |
+| 60D | The spiral programs at least level (0.8) with it? | Fail | tuned spiral 1.17 at 24,604 digits; two-word spiral 0.78 at 35,072 |
 | 56A | Is there a lock between the two spirals that makes the space spiral's curve count factor? | Fail | 18,432 cases; never more than one small factor, where half the degree was needed |
 | 56B | A general proof (ECPP) of a space-spiral prime of about 2,000 digits within 90 minutes? | Pass | 1,958 digits, 26 minutes, certificate valid |
 
@@ -223,3 +236,4 @@ How to read the count:
 | 30C | a measurement with no pass mark |
 | 34C | not attempted (it would have taken days) |
 | 38D | a measurement with no pass mark |
+| 60B | a measurement with no pass mark (one test on one thread, established programs) |

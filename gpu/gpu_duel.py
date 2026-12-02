@@ -23,6 +23,9 @@ Pass/fail criteria are fixed in TESTS.md (round 48, tests 58A to 58D).
   python gpu/gpu_duel.py exactcheck        58F: the sieve for the exact coefficients, against GMP
   python gpu/gpu_duel.py exact 32|104      58F: k = 3(2n+1), 3(n^2+n+A) with A drawn at random (three draws), 3(n^2+n+A_CRT)
   python gpu/gpu_duel.py verdict4          58F's verdicts and its picture (report/figures/fig_duel_exact.png)
+  python gpu/gpu_duel.py wheel 32|104      59D: the linear CRT wheel k = 3(Wn + r) against methods A and C
+  python gpu/gpu_duel.py verdict5          59D's verdicts and its picture (report/figures/fig_duel_wheel.png)
+  python gpu/gpu_duel.py times3            59E: what the multiplications by 3 cost at 10,019 digits
   python gpu/gpu_duel.py verdict           the verdicts, from the saved runs
   python gpu/gpu_duel.py picture           report/figures/fig_duel.png
 """
@@ -76,6 +79,7 @@ extern "C" __global__ void roots_line(const u32* ps, int count, u32 b, u32 a, u6
     if (i >= count) return;
     u32 p = ps[i];
     u32 r = rootm(p, b, a), c0p = (u32)(c0 % p), c1p = (u32)(c1 % p);
+    if (c1p == 0u) { r1[i] = 0xFFFFFFFFu; r2[i] = 0xFFFFFFFFu; return; }      // p divides the wheel: by construction it never divides a candidate
     u32 d = r >= c0p ? r - c0p : r + p - c0p;
     u32 x = mulmod(d, powmod(c1p, (u64)p - 2ULL, p), p);
     r1[i] = x; r2[i] = x;
@@ -256,6 +260,17 @@ class Duel:
         for k in range(3):
             self.poly[f"B{k + 1}"] = (random.Random(4870 + k + self.b).randrange(mod, 8 * mod), 1, 1)
         self.k_line, self.k_square = exact_kernels()
+        # 59D, the linear CRT wheel: m = r + W*x with W = 5 * 7 * ... * 31 and r never equal to r_p modulo any p dividing W
+        wheel = [q for q in SMALL if q <= 31]
+        W = math.prod(wheel)
+        rng = random.Random(4890 + self.b)
+        r, mod = 0, 1
+        for q in wheel:
+            bad = root_of(q, self.b, self.a)
+            v = rng.choice([t for t in range(q) if t != bad])
+            r += mod * ((v - r) * pow(mod, -1, q) % q)
+            mod *= q
+        self.poly["W"] = (r, W, 0)
 
     def value(self, m):
         return (mpz(1) << self.b) - 3 * mpz(m) * (mpz(1) << self.a) + 1
@@ -887,6 +902,134 @@ def verdict4():
     plt.close(fig)
     print("wrote", out_path)
 
+# ---------- 59D: the linear CRT wheel ----------
+TRIO = ("A", "W", "C")
+
+
+def wheel(nl):
+    f = Duel(nl)
+    if nl <= 32:
+        tester = gp.Proven(nl, bound=0)
+    else:
+        import gpu_proven_big as gpb
+        tester = gpb.ProvenBig(nl, depth=10 ** 4)
+    bad = sum(any(f.value(f.m_of("W", x)) % q == 0 for q in SMALL if q <= 31) for x in range(20000))
+    print(f"59D  {f.digits:,} digits: of 20,000 wheel candidates, {bad} divisible by a prime from 5 to 31", flush=True)
+    target = {32: 500000, 104: 150000}[nl]
+    together_many(f, tester, 10 ** 4, 20000, 0, TRIO)                  # warm up
+    rows = []
+    for depth in DEPTHS:
+        part = together_many(f, tester, depth, target, 0, TRIO)
+        rows += part
+        for r in part:
+            print(f"       {f.digits:,} digits, depth {depth:>13,}, {r['shape']:2s}: {r['survivors']:>8,} survivors of {r['window']:>10,}; {r['primes']:>6,} proven primes; "
+                  f"{r['primes_per_1000_tests']:6.2f} per 1,000 tests; sieve {r['seconds_strikes_worked_out'] + r['seconds_striking']:5.2f}s, total {r['seconds_total']:6.2f}s; "
+                  f"{3600 * r['primes_per_second']:13,.0f} primes per GPU-hour", flush=True)
+    record(f"wheel_{nl}", {"nl": nl, "digits": f.digits, "wheel_candidates_divisible_by_5_to_31": bad, "formulas": {k: [str(v[0]), str(v[1]), v[2]] for k, v in f.poly.items()},
+                           "target_survivors": target, "rows": rows})
+
+
+def verdict5():
+    d = json.load(open(PATH))
+    out = {}
+    for nl in (32, 104):
+        if f"wheel_{nl}" not in d:
+            continue
+        run_ = d[f"wheel_{nl}"]
+        rows = run_["rows"]
+        get = lambda shape, depth: next(r for r in rows if r["shape"] == shape and r["depth"] == depth)
+        res = {"digits": run_["digits"], "against_A": {}}
+        print(f"{run_['digits']:,} digits. Proven primes per GPU-hour, everything counted, as a multiple of method A's (primes per test in brackets):", flush=True)
+        print("       depth                   wheel (W)        CRT quadratic (C)", flush=True)
+        for depth in DEPTHS:
+            a = get("A", depth)
+            cells = [f"{get(n_, depth)['primes_per_second'] / a['primes_per_second']:9.3f} ({get(n_, depth)['primes_per_1000_tests'] / a['primes_per_1000_tests']:5.3f})" for n_ in ("W", "C")]
+            print(f"       {depth:>13,}  " + "".join(f"{c:>22s}" for c in cells), flush=True)
+        for name in ("W", "C"):
+            pair = [dict(r, shape="counter") for r in rows if r["shape"] == "A"] + [dict(r, shape="quadratic") for r in rows if r["shape"] == name]
+            j = judge(pair)
+            res["against_A"][name] = j
+            print(f"  59D  {name} against A: best {3600 * j['best_quadratic']['primes_per_second']:,.0f} an hour (depth {j['best_quadratic']['depth']:,}) against "
+                  f"{3600 * j['best_counter']['primes_per_second']:,.0f} (depth {j['best_counter']['depth']:,}), ratio {j['best_rate_ratio']:.3f}; with no sieve "
+                  f"{j['by_depth'][0]['rate_ratio']:.2f} times; wins at some depth from 1,000: {j['wins_at_some_depth_from_1000']} "
+                  f"-> {'BETTER' if j['58C_supported'] else 'not better'}", flush=True)
+        out[str(nl)] = res
+    record("verdict5", out)
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker
+    INK, INK2, MUTED, GRID, AXIS, BLUE, AQUA = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7", "#2a78d6", "#1baf7a"
+    plt.rcParams.update({"font.family": ["Segoe UI", "DejaVu Sans"], "font.size": 10, "axes.edgecolor": AXIS, "axes.linewidth": 0.8, "axes.spines.top": False,
+                         "axes.spines.right": False, "axes.labelcolor": INK2, "text.color": INK, "xtick.color": MUTED, "ytick.color": MUTED, "xtick.labelcolor": INK2,
+                         "ytick.labelcolor": INK2, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6, "axes.axisbelow": True, "figure.facecolor": "white",
+                         "savefig.dpi": 200, "savefig.bbox": "tight", "legend.frameon": False})
+    sizes = [nl for nl in (32, 104) if f"wheel_{nl}" in d]
+    fig, axes = plt.subplots(1, len(sizes), figsize=(5.0 * len(sizes), 3.9), squeeze=False)
+    xs = [1 if x == 0 else x for x in DEPTHS]
+    lo, hi = 0.6, 1.4
+    for ax, nl in zip(axes[0], sizes):
+        rows = d[f"wheel_{nl}"]["rows"]
+        get = lambda shape, depth: next(r for r in rows if r["shape"] == shape and r["depth"] == depth)
+        ax.axhspan(0.95, 1.05, color="#eef1f4", zorder=0)
+        ax.axhline(1.0, color=INK2, linewidth=1.4, zorder=2, label="A: k = 3(2n + 1)")
+        note = []
+        for name, colour, marker, label in (("W", AQUA, "^", "Wheel: k = 3(Wn + r), W = 5 × 7 × … × 31"), ("C", BLUE, "s", "C: k = 3(n² + n + A_CRT)")):
+            ys = [get(name, dep)["primes_per_second"] / get("A", dep)["primes_per_second"] for dep in DEPTHS]
+            ax.plot(xs, [min(max(y, lo), hi) for y in ys], color=colour, marker=marker, linewidth=1.8, markersize=5, label=label, zorder=3)
+            if ys[0] > hi:
+                note.append(f"{ys[0]:.1f}")
+        if note:
+            ax.text(2.2, hi - 0.02, "With no sieve: " + " and ".join(note) + " times (off the chart)", fontsize=8, color=INK2, va="top")
+        ax.set_xscale("log")
+        ax.set_xticks([1, 100, 10 ** 3, 10 ** 6, 10 ** 9])
+        ax.set_xticklabels(["none", "100", "1,000", "a million", "a billion"], fontsize=8.5)
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        ax.set_xlim(0.7, 4e9)
+        ax.set_ylim(lo, hi)
+        ax.set_xlabel("How deep the sieve goes")
+        ax.set_ylabel("Primes per GPU-hour ÷ method A's")
+        ax.set_title(f"{d[f'wheel_{nl}']['digits']:,} digits", fontsize=10)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=8.2, bbox_to_anchor=(0.5, -0.06))
+    fig.suptitle("The linear CRT wheel against the plain counter and the CRT quadratic", fontsize=10.5, y=1.0)
+    fig.tight_layout()
+    out_path = os.path.join(_paths.ROOT, "report", "figures", "fig_duel_wheel.png")
+    fig.savefig(out_path)
+    plt.close(fig)
+    print("wrote", out_path)
+
+
+# ---------- 59E: what the multiplications by 3 cost ----------
+def times3(nl=1040, count=2048, seconds=30.0):
+    import gpu_proven_big as gpb
+    t = gpb.ProvenBig(nl, depth=10 ** 4)
+    f = Duel(nl)
+    ms = cp.asarray(np.arange(count, dtype=np.uint64) + np.uint64(f.B))
+
+    def second_half():
+        state = cp.zeros((nl, count), cp.uint32)
+        state[0, :] = 3
+        return t.test(ms, state=state, hi=t.a - 1, stop_after=seconds)      # bits a-2 .. 0 of the exponent are all zero: squarings only
+
+    t.test(ms, stop_after=15.0)                                             # warm up
+    rows = []
+    for rep in range(2):
+        d1, s1 = t.test(ms, stop_after=seconds)                             # from the top: every step is a squaring and a multiplication by 3
+        d2, s2 = second_half()
+        rows.append({"first_half_ms_a_step": 1e3 * s1 / d1, "second_half_ms_a_step": 1e3 * s2 / d2, "steps": [int(d1), int(d2)]})
+        print(f"59E  run {rep + 1}: with the multiplication by 3, {1e3 * s1 / d1:.3f} ms a step ({d1:,} steps); without, {1e3 * s2 / d2:.3f} ms a step ({d2:,} steps)", flush=True)
+    a = sum(r["first_half_ms_a_step"] for r in rows) / len(rows)
+    b = sum(r["second_half_ms_a_step"] for r in rows) / len(rows)
+    extra = a / b - 1
+    whole = extra / 2                                                       # only the first half of a test has them
+    ok = extra > 0.05
+    record("times3", {"nl": nl, "digits": f.digits, "candidates": count, "rows": rows, "extra_for_a_step_with_the_multiplication": extra,
+                      "share_of_a_whole_test": whole, "59E": bool(ok)})
+    print(f"59E  a step with the multiplication by 3 costs {100 * extra:.1f}% more than one without; over a whole test that is {100 * whole:.1f}% "
+          f"-> {'PASS (worth pursuing)' if ok else 'FAIL (not worth pursuing)'}", flush=True)
+
 
 def verdict():
     d = json.load(open(PATH))
@@ -1059,6 +1202,12 @@ if __name__ == "__main__":
         exact(int(sys.argv[2]))
     elif cmd == "verdict4":
         verdict4()
+    elif cmd == "wheel":
+        wheel(int(sys.argv[2]))
+    elif cmd == "verdict5":
+        verdict5()
+    elif cmd == "times3":
+        times3()
     elif cmd == "verdict3":
         verdict3()
     elif cmd == "rerun":

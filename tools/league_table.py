@@ -17,13 +17,13 @@ COLS = ["Method", "Gives", "Speed", "Biggest so far", "Richness", "Sizes", "Cand
 ROWS = [
     (("Spiral formula (tuned)", NONE), ("Proven", GOOD), ("9.4 tests a second\nat 24,000 digits", GOOD), ("44,589 digits", GOOD), ("High (not\nmeasured at size)", MID),
      ("Fixed bands only", WEAK), ("Limited; the list\nruns out", WEAK), ("●●●●○", NONE)),
-    (("Two-slot spiral", NONE), ("Proven", GOOD), ("8.0 a second at 24,700 digits\n(0.82 of the tuned spiral)", GOOD), ("35,061 digits", GOOD), ("As the spiral", MID),
+    (("Two-slot spiral", NONE), ("Proven", GOOD), ("8.0 a second at 24,700\ndigits (0.82 of the tuned)", GOOD), ("35,061 digits", GOOD), ("As the spiral", MID),
      ("Any size from\n15,000 digits", GOOD), ("Endless", GOOD), ("●●●●●", NONE)),
-    (("Step-changing spiral", NONE), ("Proven", GOOD), ("10.6 a second at 8,200\ndigits with the new arithmetic", MID), ("21,032 digits", GOOD), ("6 to 9, grows\nwith the steps", MID),
+    (("Step-changing spiral", NONE), ("Proven", GOOD), ("10.6 a second at 8,200\ndigits (new arithmetic)", MID), ("21,032 digits", GOOD), ("6 to 9, grows\nwith the steps", MID),
      ("Any size", GOOD), ("Endless", GOOD), ("●●●○○", NONE)),
-    (("Space Spiral", NONE), ("Probable only; no proof\nfound (small ones by ECPP)", WEAK), ("Card program written;\nits tests are running", MID), ("1,958 digits\n(proven by ECPP)", WEAK), ("7.4, same as\nthe spiral", MID),
-     ("Fixed bands", WEAK), ("Endless: about\n6,000 times the spiral", GOOD), ("●●●○○", NONE)),
-    (("Proven shape", NONE), ("Proven (an easy,\nwell-known shape)", MID), ("0.22 a second at\n101,000 digits", MID), ("30,209 digits", MID), ("Ordinary", WEAK),
+    (("Space Spiral", NONE), ("Probable only; no proof\nfound (small ones by ECPP)", WEAK), ("3.2 a second at 35,200\ndigits (as the two-slot)", GOOD), ("35,176 digits\n(probable)", MID), ("7.4, same as\nthe spiral", MID),
+     ("Any size from\n15,000 digits", GOOD), ("Endless", GOOD), ("●●●○○", NONE)),
+    (("Proven shape", NONE), ("Proven (an easy,\nwell-known shape)", MID), ("0.22 a second at 101,000\ndigits; half of PRST's rate", WEAK), ("30,209 digits", MID), ("Ordinary", WEAK),
      ("Any size", GOOD), ("Endless", GOOD), ("●●●○○", NONE)),
     (("Roof formula", NONE), ("Probable only", WEAK), ("4.2 a second at 24,000\ndigits; fastest when small", MID), ("30,209 digits\n(probable)", MID), ("About 7", MID),
      ("Any size", GOOD), ("Endless", GOOD), ("●●○○○", NONE)),
@@ -55,7 +55,8 @@ for (r, c), cell in table.get_celld().items():
         cell.set_text_props(fontweight="bold")
     elif c == 7:
         cell.set_text_props(fontsize=12, color="#2a78d6")
-ax.set_title("League table of our methods (blue = strong, grey = weak; the Promise column is a judgment, not a measurement)", fontsize=11, pad=4)
+ax.set_title("League table of our methods (blue = strong, grey = weak; the Promise column is a judgment, not a measurement)\n"
+             "Against established software on this PC (round 50): PRST is about twice as fast as our proven shape; our tuned spiral is level with it", fontsize=10.5, pad=4)
 out = os.path.join(_paths.ROOT, "report", "figures", "fig_league.png")
 fig.savefig(out, dpi=170, bbox_inches="tight")
 print("wrote", out)

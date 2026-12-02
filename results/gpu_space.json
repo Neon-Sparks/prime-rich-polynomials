@@ -80,5 +80,101 @@
       "seconds_per_squaring_step": 0.02210208960019548,
       "tests_per_second": 3.167840617365509
     }
+  },
+  "56G_found": {
+    "L": 4096,
+    "window": [
+      6243,
+      400,
+      1,
+      120
+    ],
+    "tested": 8192,
+    "seconds": 2577.4626793999923,
+    "tests_per_second": 3.1783195409475398,
+    "found_by_gpu": 4,
+    "flagged": 0,
+    "steps_that_left_a_carry": 0,
+    "primes": [],
+    "found": [
+      [
+        6424,
+        10
+      ],
+      [
+        6348,
+        13
+      ],
+      [
+        6558,
+        33
+      ],
+      [
+        6462,
+        36
+      ]
+    ],
+    "flagged_list": []
+  },
+  "56G": {
+    "L": 4096,
+    "window": [
+      6243,
+      400,
+      1,
+      120
+    ],
+    "tested": 8192,
+    "seconds": 2577.4626793999923,
+    "tests_per_second": 3.1783195409475398,
+    "found_by_gpu": 4,
+    "flagged": 0,
+    "steps_that_left_a_carry": 0,
+    "primes": [
+      {
+        "c": 6424,
+        "d": 10,
+        "form": "|z^4096 - i*w^4096|^2 with w = 6424 + 10i, z = 3w + 1",
+        "digits": 35103,
+        "gmp_fermat_base_3": true,
+        "pari_bpsw": true,
+        "probable_prime": true,
+        "proven": false
+      },
+      {
+        "c": 6348,
+        "d": 13,
+        "form": "|z^4096 - i*w^4096|^2 with w = 6348 + 13i, z = 3w + 1",
+        "digits": 35060,
+        "gmp_fermat_base_3": true,
+        "pari_bpsw": true,
+        "probable_prime": true,
+        "proven": false
+      },
+      {
+        "c": 6558,
+        "d": 33,
+        "form": "|z^4096 - i*w^4096|^2 with w = 6558 + 33i, z = 3w + 1",
+        "digits": 35176,
+        "gmp_fermat_base_3": true,
+        "pari_bpsw": true,
+        "probable_prime": true,
+        "proven": false
+      },
+      {
+        "c": 6462,
+        "d": 36,
+        "form": "|z^4096 - i*w^4096|^2 with w = 6462 + 36i, z = 3w + 1",
+        "digits": 35124,
+        "gmp_fermat_base_3": true,
+        "pari_bpsw": true,
+        "probable_prime": true,
+        "proven": false
+      }
+    ],
+    "flagged_that_are_probable_primes_by_gmp": 0,
+    "confirmed": 4,
+    "56G": true,
+    "total_seconds": 3001.0356435999856
   }
 }
