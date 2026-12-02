@@ -414,9 +414,12 @@ def make_size(method, v, gpu_ok=True, r=None, device="gpu"):
                  tested=row is not None, rate_row=row,
                  amount={"kind": "batches", "min": 1, "max": 100000, "default": 1, "batch": 8192,
                          "text": "How many batches (each batch tests up to 8,192 candidates)"})
+        depth = roof_slot_depth(dg)
+        s["depth"] = depth
         s["notes"].append(f"Numbers 2^(2m) − k·2^m + 1, m from {fmt_int(v)} upward, every usable k between −509 and 509 (a multiple of 3); "
-                          f"sieved on the card with the primes up to a billion, then tested on the card (gpu/gpu_roof_slot.py, L = {fmt_int(L)}, "
-                          f"exponents up to {fmt_int(roof_slot_mmax(L))}).")
+                          f"one window of exponents per batch, sieved on the card with the primes up to {DEPTH_WORDS[depth]} (to a billion, "
+                          f"then carried on, every strike checked on the processor), then tested on the card (gpu/gpu_roof_slot.py, "
+                          f"L = {fmt_int(L)}, exponents up to {fmt_int(roof_slot_mmax(L))}).")
         s["notes"].append("Every number that passes Proth's test (base 3) is proven prime, because the test is a proof for this shape; each one is confirmed again with GMP on the processor.")
     elif method == "standard":
         if not (isinstance(v, int) and v >= standard_n(STANDARD_MIN_DIGITS)):
@@ -524,13 +527,20 @@ def resolve(method, body):
     if not isinstance(method, str) or method not in METHOD_TEXT:
         return None, None, "There is no method of that name. Choose one of: " + ", ".join(v[0] for v in METHOD_TEXT.values()) + "."
     device = body.get("device", "gpu")
-    if device not in ("gpu", "cpu"):
-        return None, None, "Run on must be 'gpu' (the graphics card) or 'cpu' (the processor)."
+    if device not in ("gpu", "cpu", "both"):
+        return None, None, "Run on must be 'gpu' (the graphics card), 'cpu' (the processor) or 'both'."
+    if device == "both":
+        if method not in BOTH_METHODS:
+            return None, None, BOTH_ONLY
+        if not prst_ok():
+            return None, None, "Both at once needs PRST on the processor. " + STANDARD_MISSING
     if method == "standard":
         device = "cpu"                                         # PRST: always the processor
     if device == "cpu" and method not in CPU_ENGINE:
         return None, None, GPU_ONLY.get(method, "This method runs on the graphics card only.")
     s, note, err = _resolve(method, body)
+    if not err and device == "both":
+        return dict(s, device="both"), note, None
     if err or device == "gpu" or method == "standard":
         return s, note, err
     c = cpu_size(method, s)
@@ -625,7 +635,7 @@ def check_int(x, name):
     return x, None
 
 
-def validate(method, size, amount, device="gpu"):
+def validate(method, size, amount, device="gpu"):     # device: "gpu", "cpu" or "both"
     """Returns (size dict, amount, None) or (None, None, polite error text). `size` is an exact size value."""
     s, _, err = resolve(method, {"size": size, "device": device})
     if err:
@@ -675,7 +685,7 @@ def expected_primes(s, amount, batch):
     if eng in ("wide", "space"):
         return amount * s["hit"] if s.get("hit") else None
     if eng == "roof_slot":                                     # the program's own prediction (gpu_roof_slot.hunt)
-        return amount * batch * chance(10 ** 9, 2 * v)
+        return amount * batch * chance(s.get("depth", 10 ** 9), 2 * v)
     return None
 
 
@@ -796,11 +806,14 @@ def estimate(method, s, amount, start=None, left=None, scale=1.0, batch=None, me
         full = s["amount"]["batch"]
         tps = row["tps"] * (batch / full if batch < full else 1.0)    # a smaller batch is assumed to take as long (as roof_ntt above)
         per_batch = batch / tps
-        sec += amount * per_batch
+        depth = s.get("depth", 10 ** 9)
+        sieve_s = DEPTH_SECONDS.get(depth, 0)
+        sec += amount * (per_batch + sieve_s)
         notes.append(f"One batch of {fmt_int(batch)} candidates takes {hours_text(per_batch)} on the card (measured in rounds 51 and 52: "
-                     f"{row['tps']:.2f} tests a second at {fmt_int(row['digits'])} digits, 8,192 at once); about one candidate in "
-                     f"{round(1 / chance(10 ** 9, 2 * v)):,} is prime, so the number found is partly luck.")
-        notes.append("Not included: the sieve before each batch and the GMP confirmation of each find on the processor (neither timed yet).")
+                     f"{row['tps']:.2f} tests a second at {fmt_int(row['digits'])} digits, 8,192 at once), plus about {fmt_int(sieve_s)} seconds "
+                     f"to make the primes up to {DEPTH_WORDS[depth]} for its sieve (measured); about one candidate in "
+                     f"{round(1 / chance(depth, 2 * v)):,} is prime, so the number found is partly luck.")
+        notes.append("Not included: the rest of the sieve (a few seconds) and the GMP confirmation of each find on the processor.")
     elif eng == "wheel":
         above = max(0, v - 10 ** 9)
         sec += above * r["wheel"] * (1 + 0.15 * max(0, math.log10(max(v, 1e11)) - 11))
@@ -1122,6 +1135,32 @@ ROOF_SLOT_KMAX = 509                     # gpu_roof_slot.KMAX
 _KCOUNT = []
 
 
+DEPTH_SECONDS = {10 ** 10: 3, 10 ** 11: 31, 10 ** 12: 302}       # making the primes from a billion to this depth (any window width)
+DEPTH_WORDS = {10 ** 9: "a billion", 10 ** 10: "10 billion", 10 ** 11: "100 billion", 10 ** 12: "a trillion"}
+
+
+def roof_slot_depth(digits):
+    """How deep each batch's window is sieved: worth +19% primes an hour at 26,500 digits (to 10^11), +31% at 101,000 (to 10^12)."""
+    return 10 ** 10 if digits < 15000 else 10 ** 11 if digits < 60000 else 10 ** 12
+
+
+def both_note(s, amount, batch, card_seconds, copies=None):
+    """'Both at once': what the processor adds while the card runs (PRST on standard numbers of the same digits)."""
+    copies = copies or max(1, CPU_THREADS - 1)
+    n = standard_n(s["digits"])
+    text = (f"Both at once: while the card works, PRST tests standard numbers k·2^{n} + 1 ({fmt_int(standard_digits(n))} digits) on "
+            f"{copies} processor threads (the last thread feeds the card). Measured at 101,108 digits: the two together give 1.91 times "
+            "the better one alone, and neither slows the other. PRST stops when the card's batches end; its finished tests are kept.")
+    got = prst_rate(standard_digits(n), copies)
+    if got and card_seconds:
+        rate, basis = got
+        extra = card_seconds * rate * chance(CPU_SIEVE, standard_digits(n) / LOG10_2)
+        text += f" In that time PRST should find about {extra:.1f} proven primes ({basis})."
+    else:
+        text += " No measured PRST speed at this size, so no number for the processor's share."
+    return text
+
+
 def roof_slot_mmax(L):
     """RoofSlot.mmax: the largest exponent the length L carries exactly (copied here: the server has no CuPy)."""
     return max(w for w in range(4, 31) if (L * (ROOF_SLOT_KMAX + 2) << (2 * w - 1)) < _P // 2) * L
@@ -1248,16 +1287,26 @@ GPU_ONLY = {"roof_slot": ("This method runs on the graphics card only: its whole
                           "use the proven shape, which proves numbers of the same kind (with PRST where it is installed).")}
 
 
+BOTH_METHODS = ("roof_slot",)
+BOTH_ONLY = "Both at once is offered only for the proven shape, squared like a spiral."
+
+
 def devices(method, gpu_found):
-    """Where a method can run here: {"gpu": {"ok", "why"}, "cpu": {"ok", "why"}} for the page's 'Run on' choice."""
+    """Where a method can run here: {"gpu", "cpu", "both": {"ok", "why"}} for the page's 'Run on' choice."""
     gpu = {"ok": bool(gpu_found), "why": "" if gpu_found else "No NVIDIA graphics card"}
+    if method in BOTH_METHODS:
+        both = ({"ok": False, "why": "No NVIDIA graphics card"} if not gpu_found else
+                {"ok": False, "why": "PRST is not installed (downloads/prst/PRST.exe), so the processor has nothing to run"} if not prst_ok() else
+                {"ok": True, "why": ""})
+    else:
+        both = {"ok": False, "why": BOTH_ONLY}
     if method == "standard":                                   # PRST on the processor, whichever is chosen
         ok = prst_ok()
         same = {"ok": ok, "why": "" if ok else STANDARD_MISSING, "always_cpu": True}
-        return {"gpu": dict(same), "cpu": dict(same)}
+        return {"gpu": dict(same), "cpu": dict(same), "both": both}
     if method not in CPU_ENGINE:
-        return {"gpu": gpu, "cpu": {"ok": False, "why": GPU_ONLY.get(method, "Graphics card only")}}
-    return {"gpu": gpu, "cpu": {"ok": True, "why": ""}}
+        return {"gpu": gpu, "cpu": {"ok": False, "why": GPU_ONLY.get(method, "Graphics card only")}, "both": both}
+    return {"gpu": gpu, "cpu": {"ok": True, "why": ""}, "both": both}
 
 
 def cpu_depth(s):

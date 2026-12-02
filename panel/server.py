@@ -349,9 +349,18 @@ def build_estimate(body):
                          measured=None if s["tested"] else measured_speed(s), threads=threads)
     if mem_note:
         e["notes"].append(mem_note)
+    both = s.get("device") == "both"
+    if both:                                                   # the card's run, with PRST on the processor alongside
+        top = max(1, catalog.CPU_THREADS - 1)                  # the last thread feeds the card
+        threads = body.get("threads", top)
+        threads, err = catalog.check_int(threads, "number of processor threads")
+        if err or not 1 <= threads <= top:
+            return None, f"For both at once, choose between 1 and {top} processor threads for PRST (one is kept for the card)."
+        e["notes"].insert(0, catalog.both_note(s, amount, batch, e["seconds"], threads))
     last = None
     for r in list_runs():
-        if r["method"] == method and r["size"] == s["value"] and r.get("amount") == amount and r["status"] == "finished":
+        if (r["method"] == method and r["size"] == s["value"] and r.get("amount") == amount and r["status"] == "finished"
+                and (r.get("device") or "gpu") == (s.get("device") or "gpu")):
             last = {"seconds": r["seconds"], "when": r["started"]}
             break
     resume = eng in ("proven_big", "roof_ntt") and os.path.exists(
@@ -364,7 +373,7 @@ def build_estimate(body):
     if err:
         return None, err
     sec = e["seconds"]
-    extra = {"device": "cpu", "threads": threads} if cpu else {}     # keys added only for the processor: card estimates are as before
+    extra = {"device": "cpu" if cpu else "both", "threads": threads} if cpu or both else {}   # card-only estimates are as before
     return dict(extra, **{"output": plan, "file_options": file_options(s), "method": method, "method_name": catalog.METHOD_TEXT[method][0],
             "size": s["value"], "size_label": s["label"], "digits": s["digits"], "amount": amount,
             "amount_kind": s["amount"]["kind"], "engine": eng, "label": catalog.METHOD_TEXT[method][1],
@@ -459,7 +468,10 @@ def handle_event(run, ev):
         run["constants"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
     elif kind == "next":
         cont = read_json(CONTINUE, {})
-        cont[run.get("cont_key") or continue_key(run["method"], run["size"])] = {"start": ev["start"], "left": ev.get("left"),
+        key = run.get("cont_key") or continue_key(run["method"], run["size"])
+        if run.get("device") == "both" and isinstance(ev.get("key"), str) and re.fullmatch(r"standard:\d+", ev["key"]):
+            key = ev["key"]                                    # 'Both at once': PRST's own start point (standard numbers)
+        cont[key] = {"start": ev["start"], "left": ev.get("left"),
                                                          "saved": time.strftime("%Y-%m-%d %H:%M")}
         write_json(CONTINUE, cont)
     elif kind == "file":
@@ -641,7 +653,9 @@ def stop_note(run, unchecked):
         return kept + ("; the next run at this size carries on about where this one stopped (the last second or so is tested again)"
                        if eng != "spiral_cpu" else "; if the stop came while candidates were being tested, they are tested again next time")
     if eng == "roof_slot":
-        return kept + "; the batch the graphics card was testing is tested again next time (finished batches are not)."
+        return kept + ("; the batch the graphics card was testing is tested again next time (finished batches are not)."
+                       + (" PRST on the processor was stopped too; the standard numbers it had finished are kept, and its next run "
+                          "goes on after them." if run.get("device") == "both" else ""))
     if eng == "wheel_cpu":
         return kept + "; a count is not saved part-way, so a new run starts from the beginning."
     if eng == "proof":
@@ -701,8 +715,9 @@ def start_run(body):
         if est.get("untested"):
             args.append("check=1")                         # re-check every prime (and a sample of 'no's) on the processor
         cpu = est.get("device") == "cpu"
-        if cpu:
-            args += ["device=cpu", f"threads={int(est['threads'])}"]
+        both = est.get("device") == "both"
+        if cpu or both:
+            args += [f"device={'cpu' if cpu else 'both'}", f"threads={int(est['threads'])}"]
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         kw = {"start_new_session": True} if not WIN else {}
         p = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -720,7 +735,7 @@ def start_run(body):
                                         "lines": 0, "bytes": 0} if path else None),
                "gpu": {k: g.get(k) for k in ("name", "memory_mb")}, "primes": [], "primes_listed": 0, "found_total": 0,
                "tests": 0, "series": [], "log": collections.deque(maxlen=2000), "phase": "Starting", "progress": None,
-               "device": "cpu" if cpu else "gpu", "threads": est.get("threads"),
+               "device": "cpu" if cpu else "both" if both else "gpu", "threads": est.get("threads"),
                "cont_key": continue_key(est["method"], est["size"], "cpu" if cpu else "gpu")}
         current, proc = run, p
         write_json(os.path.join(RUNS, "active.json"), {"id": rid, "pid": p.pid})

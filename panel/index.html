@@ -182,6 +182,7 @@ dl.words dd { margin: 0; color: var(--muted); }
         <div class="opts">
           <label class="seg" id="segGpu"><input type="radio" name="device" value="gpu" checked><span>Graphics card</span></label>
           <label class="seg" id="segCpu"><input type="radio" name="device" value="cpu"><span>Processor</span></label>
+          <label class="seg" id="segBoth"><input type="radio" name="device" value="both"><span>Both at once</span></label>
         </div>
         <div class="hint" id="deviceHint"></div>
         <div id="threadsBox" hidden>
@@ -364,12 +365,13 @@ function usableOn(m) {
   return d[S.device] || { ok: false, why: "" };
 }
 function renderDevice() {
-  const cpu = S.device === "cpu";
+  const cpu = S.device === "cpu", both = S.device === "both";
   document.querySelectorAll('input[name=device]').forEach(r => { r.checked = r.value === S.device; });
-  $("segGpu").classList.toggle("on", !cpu); $("segCpu").classList.toggle("on", cpu);
+  $("segGpu").classList.toggle("on", S.device === "gpu"); $("segCpu").classList.toggle("on", cpu); $("segBoth").classList.toggle("on", both);
   const n = (S.system && S.system.cpu_threads) || 1;
   $("deviceHint").textContent = cpu
     ? `Our methods run on the processor instead of the graphics card, so they also work on a computer without an NVIDIA card. Expect them to be much slower. Methods that need the card are switched off.`
+    : both ? `Only for the proven shape, squared like a spiral: while the card tests it, the processor runs PRST on standard numbers of the same size (${Math.max(1, n - 1)} threads), and the primes from both are listed in one run.`
     : "Our methods run on the NVIDIA graphics card, the fastest way. The standard numbers always run on the processor.";
   $("threadsBox").hidden = !cpu;
   if (cpu && !$("threads").value) $("threads").value = n;
@@ -498,6 +500,7 @@ async function estimate() {
   }
   const seq = ++S.estSeq;
   const body = Object.assign({ method: S.method, amount: amountValue() }, sizeBody(), keepBody());
+  if (S.device === "both") body.device = "both";
   if (S.device === "cpu") {                            // only sent for the processor, so card requests stay exactly as before
     body.device = "cpu";
     const t = $("threads").value.trim();
@@ -616,7 +619,7 @@ function renderRun(run, live) {
   const c = run.constants || {};
   const constLine = c.A && run.method !== "roof" ? `A = ${esc(shortNumber(c.A))}` : (c.A ? `A = ${esc(shortNumber(c.A))}` : "");
   body.innerHTML = `
-    <p><strong>${esc(run.method_name)}</strong>, ${esc(run.size_label)}${run.amount ? ", " + esc(fmt(run.amount)) + " " + esc(amountWord(run)) : ""}${run.device === "cpu" ? ", on the processor (" + esc(fmt(run.threads)) + " threads)" : ""}.
+    <p><strong>${esc(run.method_name)}</strong>, ${esc(run.size_label)}${run.amount ? ", " + esc(fmt(run.amount)) + " " + esc(amountWord(run)) : ""}${run.device === "cpu" ? ", on the processor (" + esc(fmt(run.threads)) + " threads)" : run.device === "both" ? ", on the card with PRST on the processor (" + esc(fmt(run.threads)) + " threads)" : ""}.
        <span class="status-pill ${esc(run.status)}">${esc(statusWord)}.</span></p>
     <p class="phase">${esc(run.phase || "")}</p>
     ${run.untested && run.device === "cpu" ? `<p class="hint"><strong>Untested on the processor.</strong> The speed is measured during this run and kept for the next estimate.</p>`
@@ -666,6 +669,7 @@ function renderPrimes(run) {
     if (d.curve_proof) extra += `<div class="hint">curve proof: ${esc(d.curve_proof)}</div>`;
     if (d.recheck) extra += `<div class="hint">${esc(d.recheck)}</div>`;
     if (d.note) extra += `<div class="hint">${esc(d.note)}</div>`;
+    if (d.source) extra += `<div class="hint">found on the ${esc(d.source)}</div>`;
     if (d.proof) extra += `<div class="hint">${esc(d.proof)}, ${esc(dur(d.proof_seconds))}${d.certificate ? "; certificate " + esc(d.certificate) : ""}</div>`;
     const click = run.engine !== "proof" ? ` class="provable" tabindex="0" data-run="${esc(run.id)}" data-pid="${esc(p.id)}"` : "";
     return `<tr${click}><td class="formula">${formulaHtml(p.formula)}${extra}</td><td class="num">${esc(fmt(p.digits))}</td>
@@ -732,7 +736,7 @@ async function loadRuns() {
   const box = $("pastBody");
   if (!r.ok || !r.runs.length) { box.innerHTML = '<p class="empty">No runs yet.</p>'; return; }
   box.innerHTML = `<table><thead><tr><th>Started</th><th>Method and size</th><th>Result</th><th class="num">Primes</th><th class="num">Took</th><th class="num">Estimate</th><th>Primes file</th></tr></thead><tbody>${
-    r.runs.map(x => `<tr class="click" tabindex="0" data-id="${esc(x.id)}"><td>${esc(x.started || "")}</td><td>${esc(x.method_name)}, ${esc(x.size_label)}${x.device === "cpu" ? " (processor)" : ""}</td>
+    r.runs.map(x => `<tr class="click" tabindex="0" data-id="${esc(x.id)}"><td>${esc(x.started || "")}</td><td>${esc(x.method_name)}, ${esc(x.size_label)}${x.device === "cpu" ? " (processor)" : x.device === "both" ? " (card and PRST)" : ""}</td>
       <td><span class="status-pill ${esc(x.status)}">${esc(x.status)}</span></td><td class="num">${big(x.found_total || 0)}</td>
       <td class="num">${esc(dur(x.seconds))}</td><td class="num">${esc(dur(x.estimate_seconds))}</td>
       <td>${x.file ? `<a href="${esc(x.file.url)}" target="_blank" rel="noopener">${big(x.file.lines || 0)} lines, ${esc(bytesText(x.file.bytes || 0))}</a>` : "–"}</td></tr>`).join("")}</tbody></table>`;

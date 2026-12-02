@@ -24,8 +24,14 @@ warnings.filterwarnings("ignore", message="CUDA path could not be detected")
 FILE_CAP = 2 * 10 ** 9
 
 
+import threading  # noqa: E402
+
+_OUT = threading.RLock()               # 'Both at once': the card's loop and PRST's thread report through the same output
+
+
 def emit(ev, **kw):
-    print("@@PANEL " + json.dumps(dict(ev=ev, t=round(time.perf_counter() - T0, 3), **kw)), flush=True)
+    with _OUT:
+        print("@@PANEL " + json.dumps(dict(ev=ev, t=round(time.perf_counter() - T0, 3), **kw)), flush=True)
 
 
 def ascii_form(f):
@@ -43,6 +49,10 @@ class PrimeFile:
         self.tick(True)
 
     def write(self, lines):
+        with _OUT:
+            self._write(lines)
+
+    def _write(self, lines):
         if not self.fh or self.capped or not lines:
             return
         data = "".join(l + "\n" for l in lines)
@@ -89,10 +99,11 @@ class Primes:
         self.n = 0
 
     def add(self, formula, digits, label, **details):
-        self.n += 1
-        if self.n <= LIST_MAX:
-            emit("prime", id=self.n, formula=formula, digits=int(digits), label=label, details=details)
-        return self.n
+        with _OUT:
+            self.n += 1
+            if self.n <= LIST_MAX:
+                emit("prime", id=self.n, formula=formula, digits=int(digits), label=label, details=details)
+            return self.n
 
 
 def gmp_check(N):
@@ -905,82 +916,184 @@ def slot_form(m, k, plain=False):
 
 
 def run_roof_slot(mc, batches, start, batch, work, opt, **_):
-    """As gpu_roof_slot.hunt does, batch after batch: sieve windows of exponents on the card (the primes up to a billion), take
-    the survivors in order of m (and of k within one m), test them on the card (Proth's test with base 3), then confirm every
-    pass with GMP on the processor; a candidate the card flags (a carry that did not die out) is decided by GMP. The start
-    point is m * 1000 + position among that exponent's survivors. Nothing is written to results/gpu_roof_slot.json."""
+    """As gpu_roof_slot.hunt does, batch after batch: one window of exponents per batch, from m upward, sized (as batch_window
+    does, wider for a deeper sieve) so that its survivors fill one batch; sieved on the card to a billion and carried on with
+    RoofSlot.deepen to the depth chosen for the size (catalog.roof_slot_depth; every strike checked on the processor). The
+    survivors are taken in order of m (and of k within one m), sorted by multiplier, tested on the card (Proth's test with
+    base 3), and every pass is confirmed with GMP on the processor; a candidate the card flags is decided by GMP. The start
+    point is m * 1000 + position among that exponent's survivors (at this size's depth). Nothing is written to
+    results/gpu_roof_slot.json. With opt["device"] == "both", PRST tests standard numbers of the same digits on the processor
+    meanwhile (prst_side) and is stopped when the card's batches end."""
     from multiprocessing import Pool
     import numpy as np
     import catalog
     import gpu_deep as gd
     import gpu_roof_slot as rs
+    import gpu_trillion as gt
     L = catalog.roof_slot_L(mc)
     if L is None:
         raise SystemExit("This size is beyond the program's exact arithmetic.")
     m, pos = divmod(start, 1000) if start else (mc, 0)
+    digits = catalog.digits_pow2(2 * mc)
+    depth = catalog.roof_slot_depth(digits)
+    stops = [10 ** e for e in range(10, 13) if 10 ** e <= depth]
+    words = catalog.DEPTH_WORDS[depth]
     f = rs.RoofSlot(L)
-    pf = opt["file"]([f"Proven shape 2^(2m) - k*2^m + 1, squared like a spiral (gpu/gpu_roof_slot.py, L = {L}); proven by Proth's test, a proof for this shape "
-                      "(card, then GMP on the processor)", "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
-    emit("constants", L=L, first_m=m, largest_m=f.mmax, multipliers=len(f.kvals))
+    pf = opt["file"]([f"Proven shape 2^(2m) - k*2^m + 1, squared like a spiral (gpu/gpu_roof_slot.py, L = {L}), sieved to {depth:.0e}; proven by Proth's test, "
+                      "a proof for this shape (card, then GMP on the processor)"
+                      + ("; with standard numbers k*2^n + 1 tested by PRST on the processor at the same time" if opt.get("device") == "both" else ""),
+                      "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
+    emit("constants", L=L, first_m=m, largest_m=f.mmax, multipliers=len(f.kvals), sieved_to=depth)
     emit("phase", text="Loading the primes up to a billion (built once and kept in results/)")
     primes = gd.primes_upto(10 ** 9)
+    slices = gt.Slices(depth)
     out, tested, proven, first = Primes(), 0, 0, m
-    win = None
+    side = None
+    if opt.get("device") == "both":
+        side = PrstSide(catalog.standard_n(digits), max(1, opt["threads"]), work, opt, out, pf)
+        side.start()
     note = used(f"2^(2m) − k·2^m + 1 with L = {L:,}, m from {first:,} upward and {len(f.kvals)} multipliers k between −509 and 509; "
-                "sieved with the primes up to a billion.", L=L)
-    for j in range(batches):
-        bm, bk = [], []
-        while sum(len(x) for x in bm) < batch:
+                f"each batch's window sieved to {words}." + (side.words() if side else ""), L=L)
+    scale = math.log(depth) / math.log(10 ** 9)                # a deeper sieve leaves fewer: a wider window (gpu_roof_slot.hunt)
+    try:
+        for j in range(batches):
             if m > f.mmax:
                 raise SystemExit(f"Reached exponent {f.mmax:,}, the largest that L = {L:,} carries exactly. Choose a larger size (the next L).")
-            if win is None or not win[0] <= m < win[0] + win[1]:
-                W = min(256, f.mmax - m + 1)
-                emit("phase", text=f"Batch {j + 1} of {batches}: sieving exponents {m:,} to {m + W - 1:,} on the graphics card")
-                alive, _, _ = f.sieve(m, W, primes=primes)
-                ms, ks = f.survivors(alive, m)
-                firsts = np.searchsorted(ms, ms, side="left")
-                win = (m, W, ms, ks, np.arange(len(ms)) - firsts)
-            w0, W, ms, ks, rank = win
+            t_s = time.perf_counter()
+            probe, _, _ = f.sieve(min(m, f.mmax - 63), 64, primes=primes)    # what share a billion leaves here (as batch_window)
+            W = min(int(1.1 * scale * batch / (float(probe.mean()) * len(f.kvals))) + 8 + (1 if pos else 0), f.mmax - m + 1)
+            emit("phase", text=f"Batch {j + 1} of {batches}: sieving exponents {m:,} to {m + W - 1:,} on the graphics card to {words}")
+            alive, _, _ = f.sieve(m, W, primes=primes)
+            alive, stages = f.deepen(alive, m, stops, slices=slices)
+            sieve_s = time.perf_counter() - t_s
+            wrong = sum(st["strikes_with_a_wrong_divisor"] for st in stages)
+            ms, ks = f.survivors(alive, m)
+            rank = np.arange(len(ms)) - np.searchsorted(ms, ms, side="left")
             i0 = min(int(np.searchsorted(ms, m, side="left")) + pos, int(np.searchsorted(ms, m, side="right")))
-            take = min(batch - sum(len(x) for x in bm), len(ms) - i0)
-            bm.append(ms[i0:i0 + take])
-            bk.append(ks[i0:i0 + take])
-            i = i0 + take
-            m, pos = (int(ms[i]), int(rank[i])) if i < len(ms) else (w0 + W, 0)
-        bm, bk = np.concatenate(bm), np.concatenate(bk)
-        order = np.lexsort((bm, bk))                            # sorted by multiplier: neighbouring card threads then share a row of the
-        bm, bk = bm[order], bk[order]                           # twist table, which made the test 16 to 22% faster (TESTS.md, 62D')
-        emit("batch", size=int(len(bm)))
-        emit("phase", text=f"Batch {j + 1} of {batches}: testing {len(bm):,} candidates on the graphics card (Proth's test, base 3)")
-        got = f.test(bm, bk, progress=[time.perf_counter(), 15])
-        tested += len(bm)
-        passed = [(int(a), int(b)) for a, b, g in zip(bm, bk, got) if g == 1]
-        flagged = [(int(a), int(b)) for a, b, g in zip(bm, bk, got) if g == 2]
-        ids = [(out.add(slot_form(a, b), len(str((1 << (2 * a)) - (b << a) + 1)), "checking", m=a, k=b), a, b) for a, b in passed]
-        emit("next", start=m * 1000 + pos)
-        note = used(f"2^(2m) − k·2^m + 1 with L = {L:,}, m from {first:,} to {int(bm.max()):,} and {len(f.kvals)} multipliers k between "
-                    f"−509 and 509; sieved with the primes up to a billion; {tested:,} candidates tested.", L=L)
-        if passed or flagged:
-            emit("phase", text=f"Batch {j + 1}: confirming {len(passed)} prime(s) with GMP on the processor"
-                               + (f"; {len(flagged)} flagged on the card decided by GMP" if flagged else ""))
-            with Pool(min(6, len(passed) + len(flagged))) as pool:
-                conf = pool.map(_slot_proth, [(a, b) for _, a, b in ids])
-                redo = pool.map(_slot_proth, flagged)
-            for (i, a, b), ok in zip(ids, conf):
-                label = "proven" if ok else "not confirmed"
-                proven += ok
-                emit("update", id=i, label=label, details={"gmp_proth_base_3": bool(ok)})
-                N = (1 << (2 * a)) - (b << a) + 1
-                pf.write([line(slot_form(a, b, True), len(str(N)), label, N if opt["full"] else None)])
-            for (a, b), ok in zip(flagged, redo):
-                if ok:
+            bm, bk = ms[i0:i0 + batch], ks[i0:i0 + batch]
+            i = i0 + len(bm)
+            m, pos = (int(ms[i]), int(rank[i])) if i < len(ms) else (m + W, 0)
+            if len(bm) == 0:
+                continue
+            order = np.lexsort((bm, bk))                        # sorted by multiplier: neighbouring card threads then share a row of the
+            bm, bk = bm[order], bk[order]                       # twist table, which made the test 16 to 22% faster (TESTS.md, 62D')
+            note = used(f"2^(2m) − k·2^m + 1 with L = {L:,}, m from {first:,} to {int(bm.max()):,} and {len(f.kvals)} multipliers k between "
+                        f"−509 and 509; each batch's window sieved to {words} (this one: exponents {int(bm.min()):,} to {int(bm.max()):,}, "
+                        f"{sieve_s:.0f} s of sieving, {wrong} strike(s) not confirmed on the processor and ignored); "
+                        f"{tested + len(bm):,} candidates taken." + (side.words() if side else ""), L=L, sieved_to=depth)
+            emit("batch", size=int(len(bm)))
+            emit("phase", text=f"Batch {j + 1} of {batches}: testing {len(bm):,} candidates on the graphics card (Proth's test, base 3; "
+                               f"sieved to {words} in {sieve_s:.0f} s)")
+            got = f.test(bm, bk, progress=[time.perf_counter(), 15])
+            tested += len(bm)
+            passed = [(int(a), int(b)) for a, b, g in zip(bm, bk, got) if g == 1]
+            flagged = [(int(a), int(b)) for a, b, g in zip(bm, bk, got) if g == 2]
+            src = {"source": "graphics card"} if side else {}
+            ids = [(out.add(slot_form(a, b), len(str((1 << (2 * a)) - (b << a) + 1)), "checking", m=a, k=b, **src), a, b) for a, b in passed]
+            emit("next", start=m * 1000 + pos)
+            if passed or flagged:
+                emit("phase", text=f"Batch {j + 1}: confirming {len(passed)} prime(s) with GMP on the processor"
+                                   + (f"; {len(flagged)} flagged on the card decided by GMP" if flagged else ""))
+                with Pool(min(6, len(passed) + len(flagged))) as pool:
+                    conf = pool.map(_slot_proth, [(a, b) for _, a, b in ids])
+                    redo = pool.map(_slot_proth, flagged)
+                for (i, a, b), ok in zip(ids, conf):
+                    label = "proven" if ok else "not confirmed"
+                    proven += ok
+                    emit("update", id=i, label=label, details={"gmp_proth_base_3": bool(ok)})
                     N = (1 << (2 * a)) - (b << a) + 1
-                    out.add(slot_form(a, b), len(str(N)), "proven", m=a, k=b, flagged_on_card=True, gmp_proth_base_3=True)
-                    proven += 1
-                    pf.write([line(slot_form(a, b, True), len(str(N)), "proven", N if opt["full"] else None)])
-        emit("progress", unit="batches", done=j + 1, total=batches, tests=tested, found_total=out.n)
+                    pf.write([line(slot_form(a, b, True), len(str(N)), label, N if opt["full"] else None)])
+                for (a, b), ok in zip(flagged, redo):
+                    if ok:
+                        N = (1 << (2 * a)) - (b << a) + 1
+                        out.add(slot_form(a, b), len(str(N)), "proven", m=a, k=b, flagged_on_card=True, gmp_proth_base_3=True, **src)
+                        proven += 1
+                        pf.write([line(slot_form(a, b, True), len(str(N)), "proven", N if opt["full"] else None)])
+            emit("progress", unit="batches", done=j + 1, total=batches, tests=tested, found_total=out.n)
+    finally:
+        if side:                                               # the card is done (or failed): PRST stops, its finished tests are kept
+            emit("phase", text="The card's batches are done: stopping PRST on the processor (its finished tests are kept)")
+            side.finish()
+    if side:
+        note = used(note.split(" Meanwhile PRST")[0] + side.words(), L=L, sieved_to=depth)
     pf.close(note)
-    return f"{tested:,} candidates tested; {proven} proven primes."
+    return (f"{tested:,} candidates tested on the card; {proven} proven primes."
+            + (f" PRST on the processor: {side.tests:,} standard numbers tested, {side.proven} proven primes." if side else ""))
+
+
+class PrstSide(threading.Thread):
+    """'Both at once': PRST on standard numbers k*2^n + 1 (odd k, sieved on the processor to a million), `copies` copies of one
+    thread each, round after round, until finish() (the end of the card's batches). Primes are listed with the card's, labelled
+    "proven (PRST, Proth's theorem)" and checked again with GMP. Its start point is kept under standard:n, as the Standard numbers
+    method's own, so either carries on after the other."""
+
+    def __init__(self, n, copies, work, opt, out, pf):
+        super().__init__(daemon=True)
+        import catalog
+        self.n, self.copies, self.work, self.opt, self.out, self.pf = n, copies, work, opt, out, pf
+        self.stop = threading.Event()
+        self.tests = self.proven = 0
+        self.error = None
+        saved = {}
+        try:
+            with open(os.path.join(os.path.dirname(work), "continue.json"), encoding="utf-8") as fh:
+                saved = json.load(fh).get(f"standard:{n}") or {}
+        except (OSError, ValueError):
+            pass
+        self.k0 = max(catalog.STANDARD_K0, int(saved.get("start") or 0)) | 1
+        self.k_next = self.k0
+
+    def words(self):
+        return (f" Meanwhile PRST tests k·2^{self.n} + 1 on {self.copies} processor threads (k from {self.k0:,}"
+                + (f" to {self.k_next - 1:,}" if self.k_next > self.k0 else "") + f"; {self.tests:,} tested, {self.proven} proven).")
+
+    def run(self):
+        try:
+            self._run()
+        except Exception as e:                                 # reported, but the card's run goes on
+            self.error = f"{type(e).__name__}: {e}"
+            emit("phase", text=f"PRST on the processor stopped with an error: {self.error}")
+
+    def _run(self):
+        import numpy as np
+        import catalog
+        n = self.n
+        ps = odd_primes(catalog.CPU_SIEVE)
+        roots = (-np.array([pow(pow(2, n, p), -1, p) for p in ps.tolist()], np.int64)) % ps
+        pending, win_end, per = [], self.k0, 2 * self.copies
+        while not self.stop.is_set():
+            if not pending:
+                B = 1 << 15
+                alive = np.ones(B, bool)
+                strike(alive, ps, ((roots - win_end) % ps) * ((ps + 1) // 2) % ps)
+                pending = (win_end + 2 * np.nonzero(alive)[0]).tolist()
+                win_end += 2 * B
+            part, pending = pending[:per], pending[per:]
+            t1 = time.perf_counter()
+            said = prst_run([f"{k}*2^{n}+1" for k in part], self.copies, self.work, tag="both", stop=self.stop)
+            secs = time.perf_counter() - t1
+            if not self.stop.is_set():
+                per = min(1 << 14, per * 2) if secs < 20 else max(self.copies, per // 2) if secs > 60 else per
+            answered = [k for k, v in zip(part, said) if v is not None]
+            self.tests += len(answered)
+            for k, v in zip(part, said):
+                if v not in ("prime", "probable"):
+                    continue
+                ok = _proth3((k, n))
+                label = "proven (PRST, Proth's theorem)" if ok and v == "prime" else ("proven (GMP, Proth's theorem)" if ok else "not confirmed")
+                dg = int(math.log10(k) + n * math.log10(2)) + 1
+                self.out.add(f"{k}·2^{n} + 1", dg, label, source="processor (PRST)", prst=v, gmp_proth=bool(ok))
+                self.proven += label.startswith("proven")
+                self.pf.write([line(f"{k}*2^{n}+1", dg, label, k * (1 << n) + 1 if self.opt["full"] else None)])
+            missing = [k for k, v in zip(part, said) if v is None]
+            self.k_next = min(missing) if missing else (pending[0] if pending else win_end)
+            emit("next", start=self.k_next, key=f"standard:{n}")
+            if missing:
+                break
+
+    def finish(self):
+        self.stop.set()
+        self.join(timeout=600)
 
 
 # ------------------------------------------------------------------ the processor ("Run on: processor")
@@ -1079,7 +1192,7 @@ def _bpsw(N):
     return bool(pari(int(N)).ispseudoprime())
 
 
-def prst_run(exprs, copies, work, tag="prst"):
+def prst_run(exprs, copies, work, tag="prst", stop=None):
     """Test the numbers (written as PRST reads them, K*2^n+1) with PRST: `copies` processes with one thread each, the numbers
     dealt out in turn, each copy in its own folder under the run's work folder. Returns, in order, 'prime' (proven),
     'probable', 'composite' or None (no answer). PRST's own files are removed afterwards."""
@@ -1099,6 +1212,13 @@ def prst_run(exprs, copies, work, tag="prst"):
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({"creationflags": 0x08000000} if os.name == "nt" else {}))
         procs.append((p, d, idx))
     out = [None] * len(exprs)
+    if stop is not None:                                       # 'Both at once': stopped when the card's batches end; finished tests are read below
+        while any(p.poll() is None for p, _, _ in procs):
+            if stop.wait(0.2):
+                for p, _, _ in procs:
+                    if p.poll() is None:
+                        p.kill()
+                break
     for p, d, idx in procs:
         p.wait()
         try:
@@ -1641,8 +1761,8 @@ def options(extra, s):
     n = int(o.get("n", 1000))
     frm = int(o.get("from", 2))
     device = o.get("device", "gpu")
-    if device not in ("gpu", "cpu"):
-        raise SystemExit("Run on must be gpu or cpu.")
+    if device not in ("gpu", "cpu", "both"):
+        raise SystemExit("Run on must be gpu, cpu or both.")
     threads = int(o.get("threads", 0)) or (os.cpu_count() or 1)
     return {"keep": keep, "check": o.get("check", "0") == "1", "full": o.get("full", "0") == "1", "n": max(1, n), "from": max(2, frm),
             "device": device, "threads": max(1, min(threads, os.cpu_count() or 1)),
@@ -1656,7 +1776,7 @@ def main():
         return info()
     method, size, amount, start, batch, work = args[1], int(args[2]), int(args[3]), int(args[4]), int(args[5]), args[6]
     device = dict(a.split("=", 1) for a in args[7:] if "=" in a).get("device", "gpu")
-    s, amount, err = catalog.validate(method, size, amount, device if device in ("gpu", "cpu") else "gpu")
+    s, amount, err = catalog.validate(method, size, amount, device if device in ("gpu", "cpu", "both") else "gpu")
     if err:
         emit("error", text=err)
         sys.exit(2)
