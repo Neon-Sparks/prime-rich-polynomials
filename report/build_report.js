@@ -113,7 +113,9 @@ const ORDER = ["progress", "sievedemo", "ulam", "ladder", "gaps", "woven", "size
   ...(DATA.trillion && DATA.trillion.stages && DATA.ntt && DATA.ntt.best && DATA.ntt_rate ? ["transform", "bigprime"] : []),
   ...(ECPP ? ["ecpp"] : []), ...(DATA.spiral && DATA.spiral["36A"] && DATA.spiral_map ? ["spiral"] : []),
   ...(DATA.wheel && DATA.wheel.count && DATA.wheel_figure ? ["wheel"] : []), ...(DATA.neighbour && DATA.neighbour["38D"] && DATA.neighbours ? ["neighbours", "grids"] : []),
-  ...(DATA.family_compare ? ["family_compare"] : []), ...(DATA.spiral_hunt ? ["spiral_hunt"] : []), ...(DATA.spiral_tuned_fig ? ["spiral_tuned"] : []), "walk"];
+  ...(DATA.family_compare ? ["family_compare"] : []), ...(DATA.spiral_hunt ? ["spiral_hunt"] : []), ...(DATA.spiral_tuned_fig ? ["spiral_tuned"] : []),
+  ...(DATA.space1 && DATA.space2 ? ["space_spiral", "space_variations"] : []), ...(DATA.space1 && DATA.space2 && DATA.space3 ? ["space_bending"] : []),
+  ...(DATA.step ? ["step_how", "step_results", "neighbour_map"] : []), ...(DATA.pi_primes ? ["pi_primes"] : []), ...(DATA.pattern ? ["pattern_hunt"] : []), ...(DATA.wave_cost ? ["wave_cost"] : []), "walk"];
 const EXP = DATA.examples;
 const fn = (key) => { const i = ORDER.indexOf(key); if (i < 0) throw new Error("no figure " + key); return i + 1; };
 let figN = 0;
@@ -630,6 +632,156 @@ const round31Plain = () => {
   else out.push(p("The hunt itself, one batch of 8,192 candidates, had not finished when this draft was built."));
   return out;
 };
+// rounds 33 to 42: the space spiral and its relatives, the step-changing spiral, and pi, patterns and waves.
+// Every number comes from the result files; test 49E may not have finished and is used only when its record is there.
+const SS1 = DATA.space1 || null, SS2 = DATA.space2 || null, SS3 = DATA.space3 || null, TRI = DATA.tri_between || null;
+const STEP = DATA.step || null, STP = DATA.step_proof || null, STS = DATA.step_sieve && DATA.step_sieve.test ? DATA.step_sieve.test : null, GST = DATA.gpu_step || null;
+const PIP = DATA.pi_primes || null, PAT = DATA.pattern || null, WAV = DATA.wave_cost || null;
+const S49E = GST && GST["49E"] && "49E" in GST["49E"] ? GST["49E"] : null;
+const S49EP = S49E && S49E.primes ? S49E.primes.filter((x) => x.proof === "PROVEN") : [];
+const vrd = (b) => (b ? "Pass" : "Fail");
+const sumL = (o, f) => ["L4", "L8", "L16"].reduce((t, k) => t + (o && o[k] ? f(o[k]) : 0), 0);
+if (SS1) {
+  if (SS1.law) REG.push(["42A", "Space spiral: does every prime factor obey the factor law?", vrd(SS1.law["42A"]),
+    `${fmt(sumL(SS1.law, (r) => r.factors_1_mod_4L + r.factors_minus1_mod_2L_dividing_twice))} factors in ${fmt(sumL(SS1.law, (r) => r.pairs))} numbers at L = 4, 8, 16; ${sumL(SS1.law, (r) => r.exceptions)} exceptions`]);
+  if (SS1.rich) REG.push(["42B", "As rich as the old spiral, with at least 1,000 times the candidates?", vrd(SS1.rich["42B"]),
+    `share of primes ${SS1.rich.share_ratio.toFixed(3)} of the old formula's; ${fmt(SS1.rich.times_as_many_candidates)} times the candidates`]);
+  if (SS1.arith) REG.push(["42C", "The same wrap-around arithmetic, with a carry multiplied by w?", vrd(SS1.arith["42C"]),
+    `0 wrong products, but ${SS1.arith.products_L8.carry_never_settled + SS1.arith.products_L16.carry_never_settled} of 400 carries never settled and ${fmt(SS1.arith.verdicts_L8.differ)} of ${fmt(SS1.arith.verdicts_L8.candidates)} tests did not finish`]);
+  if (SS1.rich_narrow) REG.push(["42B′", "The same with |w| ≤ 0.2·|z|?", vrd(SS1.rich_narrow["42B'"]),
+    `share ratio ${SS1.rich_narrow.share_ratio.toFixed(3)}; ${fmt(SS1.rich_narrow.times_as_many_candidates)} times the candidates`]);
+  if (SS1.arith_narrow) REG.push(["42C′", "The arithmetic with |w| ≤ 0.2·|z|: every carry settles?", vrd(SS1.arith_narrow["42C'"]),
+    `0 wrong; ${SS1.arith_narrow.verdicts_L8.differ} of ${fmt(SS1.arith_narrow.verdicts_L8.candidates)} tests did not finish (a carry flipping sign for ever)`]);
+  if (SS1.proof) REG.push(["42D", "Does the curve proof survive for the space spiral? (predicted: no)", vrd(SS1.proof["42D"]),
+    `${SS1.proof.with_a_large_enough_known_part} of ${SS1.proof.primes} primes have a large enough known part; best N^${SS1.proof.largest_known_part_as_power_of_N.toFixed(3)} where N^0.5 is needed`]);
+}
+if (SS2) {
+  if (SS2.carry) REG.push(["43A", "A carrying rule that always stops: no wrong verdict, at most 1% flagged?", vrd(SS2.carry["43A"]),
+    `${["L8", "L64", "L256"].map((k) => fmt(SS2.carry[k].candidates)).join(", ")} candidates at L = 8, 64, 256; 0 wrong, 0 flagged`]);
+  if (SS2.bands) REG.push(["43B", "A band of |w|/|z| at or above 0.4 that works at L = 8 and 64?", vrd(SS2.bands["43B"]), "No wrong verdict in any band; 0.4 to 0.5 works at both sizes; failures are flagged, not wrong"]);
+  if (SS2.sieve) REG.push(["43C", "A sieve for a fixed second spiral?", vrd(SS2.sieve["43C"]),
+    `${fmt(SS2.sieve.struck)} struck, ${SS2.sieve.strikes_with_a_wrong_factor} wrong; share left ${SS2.sieve.share_left.toFixed(4)} against ${SS2.sieve.predicted_share_left.toFixed(4)}`]);
+  if (SS2.twist) REG.push(["43D", "Is the quarter-turn the right twist (plain version at most 0.8 as rich)?", vrd(SS2.twist["43D"]),
+    `with the turn ${SS2.twist.quarter_turn.richness.toFixed(2)}; without it ${SS2.twist.no_turn.primes} primes: it always factors`]);
+  if (SS2.triangle) REG.push(["43E", "The triangular grid: factor law, and richness within 15%?", vrd(SS2.triangle["43E"]),
+    `${SS2.triangle.factor_law.exceptions} exceptions; richness ${SS2.triangle.richness.toFixed(2)} against ${SS2.triangle.square_grid_richness.toFixed(2)}`]);
+  if (SS2.four) REG.push(["43F", "Four dimensions: factor law, and richness at least 0.85 of the square grid's?", vrd(SS2.four["43F"]),
+    `${SS2.four.factor_law.exceptions} exceptions; richness ${SS2.four.richness.toFixed(2)} against ${SS2.four.square_grid_L8_richness.toFixed(2)}`]);
+}
+if (TRI) {
+  REG.push(["44A", "Triangular grid with a 3 in L: factor law, on 1,000 numbers at each L?", vrd(TRI.law["44A"]),
+    `no exception in ${fmt(TRI.law.L6.numbers + TRI.law.L12.numbers + TRI.law.L24.numbers)} numbers; only ${TRI.law.L24.numbers} exist at L = 24, so the test failed on the letter`]);
+  REG.push(["44B", "One of the six curves has exactly Norm(z)^L points?", vrd(TRI.proof["44B"]),
+    `${TRI.proof.L6.with_a_curve_of_Norm_z_to_the_L_points} of ${TRI.proof.L6.primes} at L = 6, ${TRI.proof.L12.with_a_curve_of_Norm_z_to_the_L_points} of ${TRI.proof.L12.primes} at L = 12`]);
+}
+if (SS3) {
+  const v = [["45A", "45A"], ["45B", "45B"], ["45Bx", "45B′"], ["45C", "45C"], ["45D", "45D"], ["45E12", "45E (pi/6)"], ["45E10", "45E (pi/5)"], ["45F", "45F"], ["45G", "45G"], ["45H", "45H"], ["45I", "45I"], ["45J", "45J"], ["45K", "45K"], ["45L", "45L"]];
+  for (const [k, id] of v) {
+    const r = SS3[k];
+    if (!r) continue;
+    REG.push([id, "Bending the space spiral: " + r.label + " (richness at least 0.85 of the space spiral's, factor law kept)?", vrd(r.pass),
+      k === "45D" ? `six fans: ${Math.min(...r.fans.map((f) => f.richness)).toFixed(2)} to ${Math.max(...r.fans.map((f) => f.richness)).toFixed(2)}` : `richness ${r.richness.toFixed(2)} (${r.ratio_to_space_spiral.toFixed(2)} of the space spiral's); ${fmt(r.break_the_factor_law)} break the factor law`]);
+  }
+}
+if (STEP) {
+  const n = STEP.neighbours, lk = STEP.locked, d = STEP.dodge;
+  if (n) REG.push(["46A", "All four neighbours w = z ± 1, z ± i: rich, with the factor law?", vrd(n["46A"]),
+    `richness ${["z + 1", "z - 1", "z + i", "z - i"].map((k) => n[k].richness.toFixed(2)).join(", ")}; none breaks the law`]);
+  if (lk) REG.push(["46B", "Locked spirals z = 3w + 1: always admissible, rich, arithmetic clean?", vrd(lk["46B"]),
+    `${fmt(lk.admissible)} of ${fmt(lk.grid_points)} admissible; richness ${lk.richness.richness.toFixed(2)}; no wrong or flagged verdict`]);
+  if (d) REG.push(["46C", "The dodge: no factor 2 or 5, fewer factors 3, 7, 13, 17 than plain sums of two squares?", vrd(d["46C"]),
+    `no factor 2, 3, 5, 7, 11, 13, 19, 23, 29 or 41; but 17 divides ${(100 * d.share_divisible.row_of_8["17"]).toFixed(1)}% against ${(100 * d.share_divisible.plain_sums_of_two_squares["17"]).toFixed(1)}%`]);
+  if (STEP.steps) REG.push(["46D", "Richness rises with the number of steps, 2 to 16?", vrd(STEP.steps["46D"]),
+    ["2", "4", "8", "12", "16"].map((k) => STEP.steps[k].richness.toFixed(2)).join(", ")]);
+  if (STEP.block) REG.push(["46E", "A 3 by 3 block at least 1.1 times as rich as a row of nine?", vrd(STEP.block["46E"]),
+    `${STEP.block.block_3x3.richness.toFixed(2)} against ${STEP.block.row_of_9.richness.toFixed(2)}, ratio ${STEP.block.ratio.toFixed(2)}`]);
+  if (STEP.proof) REG.push(["46F", "One of the four curves has exactly Norm of the product points?", vrd(STEP.proof["46F"]),
+    `${STEP.proof.with_a_curve_of_exactly_Norm_of_the_product_points} of ${STEP.proof.primes} primes`]);
+  if (STEP.known) REG.push(["46G", "Starting at 1, the primes (m!)² + 1 are exactly OEIS A046029 up to 80?", vrd(STEP.known["46G"]),
+    `m = ${STEP.known.start_1_steps_giving_primes.join(", ")}`]);
+}
+if (STP) {
+  if (STP.small) REG.push(["48A", "Step-changing spiral proof: 300 primes proven, no composite, PARI agrees?", vrd(STP.small["48A"]),
+    `${STP.small.proven} of ${STP.small.primes} proven; ${STP.small.composites_proven} of ${STP.small.composites} composites; PARI agrees on ${STP.small.pari_isprime_agrees} of ${STP.small.of}`]);
+  if (STP["48B"]) REG.push(["48B", "A proven prime of at least 3,000 digits?", vrd(STP["48B"]["48B"]), `z = ${STP["48B"].z[0]} + ${STP["48B"].z[1]}i, ${fmt(STP["48B"].digits)} digits, proven in ${fmt(STP["48B"].proof_seconds)} s`]);
+  if (STP["48C"]) REG.push(["48C", "A proven prime of at least 8,000 digits within an hour?", vrd(STP["48C"]["48C"]), `z = ${STP["48C"].z[0]} + ${STP["48C"].z[1]}i, ${fmt(STP["48C"].digits)} digits, ${fmt(STP["48C"].total_seconds / 60, 1)} minutes in all`]);
+}
+if (STS) {
+  REG.push(["49A", "A sieve for the step-changing spiral on the graphics card?", vrd(STS["49A"]),
+    `${fmt(STS.struck)} struck, ${STS.strikes_with_a_wrong_factor} wrong; ${STS.left_with_a_missed_factor} missed; the known prime left standing`]);
+  REG.push(["49B", "Does the sieve to 10^7 save at least 3 Fermat tests in 10?", vrd(STS["49B"]), `ratio ${STS.ratio.toFixed(2)} (to 10^8: ${STS.ratio_1e8.toFixed(2)})`]);
+}
+if (GST) {
+  if (GST.selftest) REG.push(["49C", "General Montgomery arithmetic on the card: exact, and verdicts equal GMP's?", vrd(GST.selftest["49C"]),
+    `0 of 400 squarings wrong; ${GST.selftest.verdicts.differ} of ${GST.selftest.verdicts.candidates} verdicts differ`]);
+  if (GST.rate_1500) REG.push(["49D", "Card at least 3 times GMP on 10 processes at about 8,000 digits?", vrd(GST.rate_1500["49D"]),
+    `${GST.rate_1500.card_tests_per_second.toFixed(2)} against ${GST.rate_1500.gmp_10_processes_tests_per_second.toFixed(2)} tests a second, ${GST.rate_1500.ratio.toFixed(1)} times, as run (1,024 at once)`]);
+  if (S49E) REG.push(["49E", "A proven prime of at least 20,000 digits within 3 hours?", vrd(S49E["49E"]),
+    S49EP.length ? `${S49EP.length} proven, largest ${fmt(Math.max(...S49EP.map((x) => x.digits)))} digits; ${fmt(S49E.total_seconds / 60)} minutes in all` : `none proven; ${fmt(S49E.total_seconds / 60)} minutes in all`]);
+}
+if (PIP) {
+  REG.push(["50A", "Pi from the primes by Euler's product over squares, to 7 decimal places?", vrd(PIP["50A"]), `pi = ${PIP.pi_from_squares.toFixed(10)}`]);
+  REG.push(["50B", "Pi from which side of 4 the primes fall, to 3 decimal places?", vrd(PIP["50B"]), `pi = ${PIP.pi_from_1_or_3.toFixed(7)}`]);
+  REG.push(["50C", "The explicit formula with 269 zeros places every step (mean error < 0.2, 95% within 0.35)?", vrd(PIP["50C"]),
+    `mean error ${PIP.average_error.toFixed(3)}; ${PIP["within_0.35"]} of ${PIP.points} points within 0.35`]);
+}
+if (PAT) {
+  REG.push(["51A", "Is the pattern score fair (random: no pattern; cheat: a pattern)?", vrd(PAT["51A"]["51A"]), "random lift " + PAT["51A"]["random numbers"].top_lift.toFixed(3) + "; cheat lift " + PAT["51A"]["cheat: looks at factors from 1,009 to 5,000"].top_lift.toFixed(3) + " at " + Math.round(PAT["51A"]["cheat: looks at factors from 1,009 to 5,000"].top_z) + " standard errors"]);
+  REG.push(["51B", "Patterns in the number itself (predicted: none)?", vrd(PAT["51B"]["51B_none_counts"]), "none counts: every lift within 2 standard errors of 1"]);
+  REG.push(["51C", "Patterns in the neighbourhood (predicted: none)?", vrd(PAT["51C"]["51C_none_counts"]), "none counts: largest 2.5 standard errors"]);
+  REG.push(["51D", "Riemann's waves: lift above 1.5 at first, falling, below 1.05 by 10^7?", vrd(PAT["51D"]["51D"]), "lifts " + PAT["51D"].lifts.map((x) => x.toFixed(2)).join(", ") + ": the pass mark was badly posed"]);
+  REG.push(["51D′", "Separation falls at every stage and is below 0.02 at the end?", vrd(PAT["51D_prime"]["51D'"]), PAT["51D_prime"].rows.map((r) => r.separation.toFixed(3)).join(", ")]);
+  REG.push(["51E", "Equal separation at equal waves per number?", vrd(PAT["51E"]["51E"]), PAT["51E"].rows.map((r) => r.separation.toFixed(3)).join(", ")]);
+}
+if (WAV) {
+  REG.push(["52A", "A weighting of the same waves at least 0.02 better in AUC?", vrd(WAV["52A"]["52A"]),
+    `best gains ${WAV["52A"]["100000-1000000"].gain.toFixed(3)} and ${WAV["52A"]["1000000-10000000"].gain.toFixed(3)}`]);
+  REG.push(["52B", "About one bit per wave, the same in every range?", vrd(WAV["52B"]["52B"]), "bits per wave " + WAV["52B"].bits_per_wave.map((x) => x.toFixed(2)).join(", ")]);
+  REG.push(["52C", "Half the waves, half the bits?", vrd(WAV["52C"]["52C"]), "bits per wave " + WAV["52C"].bits_per_wave_with_half.map((x) => x.toFixed(2)).join(", ")]);
+}
+const spacePlain = () => {
+  if (!SS1 || !SS2) return [];
+  const out = [h2("Relatives of the spiral formula")];
+  out.push(h3("The space spiral"));
+  out.push(p("The user described a picture: a spiral climbing out from the bottom, a second spiral going round it, and whole numbers sitting on flat floors that the spirals pass through. We turned it into a formula. Stack copies of the square grid, one floor per level. A grid point z, raised to higher and higher powers, climbs through the floors as one spiral; a second, smaller point w gives a second spiral, a quarter-turn ahead. The candidate is the squared distance between the two spirals at level L (Figure " + fn("space_spiral") + "). With w = 1 it is the old spiral formula."));
+  out.push(...figure("space_spiral", fig("fig_space_spiral.png"), 540, "Two spirals rising through a stack of grids. At level 4 the squared distance between them is 449, a prime."));
+  out.push(p("On small numbers it kept the old formula's good habits: the same rule about which primes can divide it, the same richness (" + SS1.rich.richness_new.toFixed(2) + " against " + SS1.rich.richness_old.toFixed(2) + "), and thousands of times as many candidates of a given size. It lost two things. Its quick multiplication needed a new carrying rule, because a carry could go round the ring for ever; a rule that stops after three passes fixed that, with no wrong answer in thousands of tests. And it lost the proof: its primes are only probable primes."));
+  if (SS2.twist) out.push(p("Trying variations showed how rigid the shape is (Figure " + fn("space_variations") + "). Without the quarter-turn the number always splits into two factors, so the turn is forced. A triangular grid or a four-dimensional grid works just as well, but not better."));
+  out.push(...figure("space_variations", fig("fig_space_variations.png"), 540, "Left: richness of the space spiral and its variations. Right: how often the quick test gives up as the second spiral grows; it never gave a wrong answer."));
+  if (SS3) out.push(p("Then thirteen ways of bending it, including several with pi (Figure " + fn("space_bending") + "). Every change that keeps both spirals as exact powers of grid points kept the richness; every change that breaks that lost it. Pi fits in exactly one place: as the angle between the two spirals, where the quarter-turn is pi/2. Anywhere else pi has to be rounded, and rounding gives ordinary numbers."));
+  if (SS3) out.push(...figure("space_bending", fig("fig_space_bending.png"), 540, "Thirteen ways of bending the space spiral. Blue keeps the shape's strength; grey loses it."));
+  if (TRI) out.push(p("On the triangular grid the old proven formula can also use powers with a factor 3, which would give proven primes at the sizes between the old bands. The mathematics allows it on small numbers, but the program's transform cannot do it as it stands."));
+  out.push(p("All of this is close to known ground. In ordinary whole numbers the two-spiral shape is the classical family a^L + b^L; a version on the grid of complex points was not found in one search, which does not make it new."));
+  return out;
+};
+const stepPlain = () => {
+  if (!STEP) return [];
+  const out = [h3("The step-changing spiral")];
+  out.push(p("One bending gave a surprise. Instead of multiplying z by itself again and again, multiply z by its neighbours: z × (z + 1) × (z + 2) × … with m steps, subtract i, and take the squared size. The candidates are about as rich as the space spiral's, and for a reason of their own (Figure " + fn("step_how") + "). Among enough neighbouring grid points one is always a multiple of the small grid primes, so the product is a multiple of them, and the product minus i never is."));
+  out.push(...figure("step_how", fig("fig_step_how.png"), 560, "Eight neighbouring grid points. For the primes 2 and 5 one of them is always a multiple, so those primes can never divide the number."));
+  out.push(p("Our first explanation of this was incomplete. It is the whole story only for 2 and 5. For other small primes the true reason is finer, and a few, such as 17 and 37, divide these numbers more often than usual (Figure " + fn("step_results") + "). More steps make the numbers richer."));
+  out.push(...figure("step_results", fig("fig_step_results.png"), 560, "Left: how often each small prime divides the numbers. Right: richness against the number of steps."));
+  out.push(...figure("neighbour_map", fig("fig_neighbour_map.png"), 560, "Where three of the shapes are prime on the same patch of grid points: the old spiral, the neighbouring-point spiral and the step-changing spiral."));
+  if (STP && STP["48C"]) out.push(p("Unlike the space spiral, this shape keeps a proof. For each of its primes the plain curve y² = x³ − x has exactly a known number of points, made only of small factors. The proof found a prime of **" + fmt(STP["48B"].digits) + " digits** in under a minute and one of **" + fmt(STP["48C"].digits) + " digits** in " + fmt(STP["48C"].total_seconds / 60) + " minutes, both proven."));
+  if (STS && GST) out.push(p("On the graphics card a sieve removed about four candidates in ten before testing, and a new general-purpose multiplication tested numbers correctly. It was not three times as fast as the processor, as we had hoped: " + GST.rate_1500.ratio.toFixed(1) + " times as first run, and a little over three times after changing one setting."));
+  if (S49E) out.push(p(S49EP.length ? "The last test of this run found **" + S49EP.length + " proven prime" + (S49EP.length > 1 ? "s" : "") + " of about " + fmt(Math.max(...S49EP.map((x) => x.digits))) + " digits**." : "The last test of this run, a proven prime of 20,000 digits, did not succeed."));
+  else out.push(p("The last test, a proven prime of at least 20,000 digits, had found candidates on the graphics card; their proofs had not finished when this draft was built."));
+  out.push(p("Its simplest case, starting at 1, is the old sequence (m!)² + 1, which others have proven prime at over a million digits with an ordinary method. The family with a moving start was not found in one search, and its proof uses a published method."));
+  return out;
+};
+const piPlain = () => {
+  if (!PIP && !PAT) return [];
+  const out = [h2("Pi, patterns and Riemann's waves")];
+  out.push(p("The user believes the secret of the primes is tied to pi and that some pattern should predict them. Three rounds looked at this, starting from what is already proven."));
+  if (PIP) out.push(p("Pi really is tied to the primes, by theorems from the 1700s and 1800s. From the list of primes below a hundred million alone we worked out pi as " + PIP.pi_from_squares.toFixed(9) + ", against the true 3.141592654. And an exact formula, due to Riemann, rebuilds the primes from waves, with pi written in it (Figure " + fn("pi_primes") + ")."));
+  if (PIP) out.push(...figure("pi_primes", fig("fig_pi_primes.png"), 560, "Left: pi worked out from the primes alone, two ways. Right: the primes rebuilt from Riemann's waves."));
+  if (PAT) out.push(p("Then a fair test for any pattern. After crossing out small factors, about " + Math.round(100 * PAT.survivors.share_prime) + "% of the numbers near a trillion that are left are prime. A real pattern would pick out the prime ones more often. Thirteen ideas were tried, from the digits of pi to the golden ratio to the number's neighbours: none did better than chance (Figure " + fn("pattern_hunt") + "). Riemann's waves are the one real pattern: they pick the primes out perfectly among small numbers, but each wave costs work and the same waves go blind as the numbers grow."));
+  if (PAT) out.push(...figure("pattern_hunt", fig("fig_pattern_hunt.png"), 580, "Left: Riemann's waves spike at the primes. Middle: the same waves see less and less as the numbers grow. Right: other patterns, all within chance."));
+  if (WAV) out.push(p("Can the waves be had more cheaply? No. Adding them more cleverly gave almost nothing, and half the waves give half the information. Each wave is worth about a quarter of a yes-or-no answer, wherever it is spent (Figure " + fn("wave_cost") + "). Finding primes by testing is tens of millions of times cheaper."));
+  if (WAV) out.push(...figure("wave_cost", fig("fig_wave_cost.png"), 560, "Left: information the waves give in each range, against the number of waves. Right: different ways of adding the same waves hardly differ."));
+  out.push(p("All of this is classical mathematics, checked here on one PC; none of it is ours. No pattern cheaper than testing was found."));
+  return out;
+};
 const round20Plain = () => {
   if (!PB) return [];
   const out = [h3("Rounds 20 to 25: proven primes of 10,000 digits and more")];
@@ -688,7 +840,7 @@ const part1 = [
   h1("The project in plain terms", { newPage: true }),
 
   h2("The short version"),
-  p("This project set out to find prime numbers faster on an ordinary home computer, and to come up with formulas of our own for doing it. This report covers everything done so far: thirty-one rounds of experiments, all run on one PC with one graphics card. It is a working draft and will change as the work goes on."),
+  p("This project set out to find prime numbers faster on an ordinary home computer, and to come up with formulas of our own for doing it. This report covers everything done so far: forty-two rounds of experiments, all run on one PC with one graphics card. It is a working draft and will change as the work goes on."),
   ...bullets([
     "**A formula of our own that is richer in primes than any we could find in print.** We call it the woven formula. As a kind of polynomial it turned out to be known already (see below); using it for richness is our part. Its values are up to 15.8 times as likely to be prime as ordinary numbers of the same size. At 111 digits about 1 of its values in 16 is prime. An ordinary number of that size is prime about 1 time in 255.",
     "**A formula of our own that is faster than the best method we had before.** We call it the roof formula. On one home graphics card it produced about 7.9 million primes of 78 digits a second and about 34,700 primes of 309 digits a second, 1.5 to 2.1 times the rate of our previous fastest method on the same card. "
@@ -817,6 +969,9 @@ const part1 = [
   ...round30bPlain(),
   ...round31Plain(),
   ...round32Plain(),
+  ...spacePlain(),
+  ...stepPlain(),
+  ...piPlain(),
 
   h2("Other ideas we tested"),
   ...table(["Idea", "What we found"], [
@@ -839,7 +994,7 @@ const part1 = [
   ], [1, 2.2]),
 
   h2("Running it yourself: the control panel"),
-  p("The project now has a control panel. Double-click `Start control panel.bat` in the project folder and a page opens in your browser. Pick a method (the 2D formula, the roof formula, the proven shape, the spiral formula or the prime maker), type the size you want in digits, and the page tells you roughly how long it will take and how many primes to expect before you start. While it runs you see the progress, the speed and each prime as it is found, labelled probable or proven, with graphs; a Stop button ends the run and keeps what it has found."),
+  p("The project now has a control panel. Double-click `Start control panel.bat` in the project folder and a page opens in your browser. Pick a method (the 2D formula, the roof formula, the proven shape, the spiral formula, the step-changing spiral or the prime maker), type the size you want in digits, and the page tells you roughly how long it will take and how many primes to expect before you start. While it runs you see the progress, the speed and each prime as it is found, labelled probable or proven, with graphs; a Stop button ends the run and keeps what it has found."),
   p("It runs only on your own computer and sends nothing anywhere. It uses the same programs as the rest of this report and changes none of them. Two honest limits: it has been tested on one graphics card only (an RTX 4070 with 12 GB; other NVIDIA cards should work but are untested), and the woven formula is not in it, because we have no program that produces primes from that formula on demand."),
 
   h2("Can you check this?"),
@@ -908,7 +1063,7 @@ const front = [
   new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "A plain-language summary of the project", size: 30, color: INK2 })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Malcolm Christopher", size: 26 })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Working draft, 1 December 2026", size: 24 })] }),
-  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "Covers rounds 1 to 31 of the project. Figures and text will change as the work continues.", size: 22, color: INK2 })] }),
+  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "Covers rounds 1 to 42 of the project. Figures and text will change as the work continues.", size: 22, color: INK2 })] }),
   note("This summary is written for anyone and needs no mathematics. The definitions, exact formulas, proofs, data and the commands needed to repeat every result are in the companion paper, `Prime_project_paper.docx`. Graphs are drawn from the project's saved result files. Everything is public at https://github.com/Neon-Sparks/prime-rich-polynomials."),
   new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: "Contents", bold: true, size: 34 })] }),
 ];
@@ -962,4 +1117,4 @@ Packer.toBuffer(doc).then((buf) => {
   console.log(`wrote ${out} (${(buf.length / 1e6).toFixed(1)} MB), ${figN} figures, ${REG.length} tests: ${nPass} pass, ${nFail} fail, ${nPart} part`);
 });
 
-module.exports = { S2, S2WRONG, REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, PB, P30, PRATE, TUNE, TGAIN, tuneRow, TR, PSV, trStage, trWorth, trSecs, NTT, nttRate, nttHours, ECPP, N10K, C10K, RN, RN_RATE, RN_SIEVE, RN_PREP, RN30, RN30_OK, SP, WHL, NBR, SG, S4, S4P, SPF, SIX, S8, S8F, S8P, SGRATE, ROOF24, fmt };
+module.exports = { SS1, SS2, SS3, TRI, STEP, STP, STS, GST, PIP, PAT, WAV, S49E, S49EP, S2, S2WRONG, REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, PB, P30, PRATE, TUNE, TGAIN, tuneRow, TR, PSV, trStage, trWorth, trSecs, NTT, nttRate, nttHours, ECPP, N10K, C10K, RN, RN_RATE, RN_SIEVE, RN_PREP, RN30, RN30_OK, SP, WHL, NBR, SG, S4, S4P, SPF, SIX, S8, S8F, S8P, SGRATE, ROOF24, fmt };

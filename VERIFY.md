@@ -58,6 +58,15 @@ The spiral formula is N(z) = |z^L − i|² = (a² + b²)^L − 2·Im(z^L) + 1, w
 
 To repeat the small-number tests (CPU only, needs PARI through `cypari`): `python formulas/spiral_lab.py all` and `python formulas/neighbour_lab.py all`. The runs on the graphics card are `python gpu/gpu_spiral.py selftest`, `python gpu/gpu_spiral.py sieve 4096` and `python gpu/gpu_spiral.py hunt 4096 8192`. Results go to `results/spiral_lab.json` and `results/neighbour_lab.json`.
 
-## 7. Everything else
+## 7. The space spiral and the step-changing spiral (paper, Section 9)
+
+- Is the Gaussian two-base family N(z, w) = |z^L − i·w^L|² in print? In ordinary whole numbers it is the classical two-base generalized Fermat family a^(2L) + b^(2L) (Björn and Riesel, 1998); one search did not find the Gaussian version. `python formulas/space_spiral.py all` repeats the small-number tests; `python formulas/space_spiral2.py carry` the carrying rule that stops; `python formulas/space_spiral3.py run` the thirteen bendings.
+- Is the family N(z, m) = |z(z + 1)⋯(z + m − 1) − i|² with a moving start in print? Its case z = 1 is (m!)² + 1 (OEIS A046029), proven by others far beyond anything here. Is the argument of the paper's Section 9.7, that for m ≥ 8 the curve y² = x³ − x has exactly Norm(z)·Norm(z + 1)⋯Norm(z + m − 1) points modulo a prime N, right as stated? `python formulas/step_spiral.py proof` checks it on 100 small primes, `python formulas/step_proof.py small` proves 300 primes and rejects 300 composites, and `python formulas/step_proof.py hunt 600 3000` finds and proves a prime of about 3,000 digits (z = 87 + 21i, 3,041 digits, in `results/step_proof.json`).
+
+## 8. Pi, patterns and Riemann's waves (paper, Section 10)
+
+All classical; what is worth checking is the scoring. Is the pattern score of Section 10.2 fair, and is there a pattern it should be tried on? `python formulas/pi_and_primes.py`, `python formulas/pattern_hunt.py run` and `python formulas/wave_cost.py run` repeat the three rounds (the last needs the graphics card for its sums).
+
+## 9. Everything else
 
 `TESTS.md` records every test with its pass mark written before the run. Each program prints PASS or FAIL for its own tests; Appendix D of the paper gives the command for every table.

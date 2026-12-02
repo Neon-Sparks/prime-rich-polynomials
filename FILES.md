@@ -32,6 +32,16 @@ Everything else stays where it was: results in `results/`, the paper in `report/
 | `spiral_lab.py` | Round 27: the spiral formula on small numbers. |
 | `neighbour_lab.py` | Round 29: the neighbour rule and the nine grids (the imaginary quadratic fields of class number one). |
 | `spiral_proof.py` | Round 30 (test 39F): the curve proof for the spiral formula, with no search for the curve. |
+| `space_spiral.py` | Round 33: the space spiral, N = abs(z^L − i·w^L)², on small numbers (tests 42A to 42D). |
+| `space_spiral2.py` | Round 34: the space spiral's capped carry, its sieve and its variations (tests 43A to 43F); draws `fig_space_variations.png`. |
+| `space_spiral3.py` | Round 36: thirteen ways of bending the space spiral (tests 45A to 45L); draws `fig_space_bending.png`. |
+| `space_spiral_picture.py` | Draws the space spiral: two spirals rising through a stack of grids (`fig_space_spiral.png`). |
+| `triangle_between.py` | Round 35: the spiral formula on the triangular grid with a factor 3 in L (tests 44A, 44B). |
+| `step_spiral.py` | Round 37: neighbours, locked spirals and the step-changing spiral on small numbers (tests 46A to 46G); draws three figures. |
+| `step_proof.py` | Round 38: the proof for the step-changing spiral, and the hunts for primes of 3,000 and 8,000 digits (tests 48A to 48C). |
+| `pi_and_primes.py` | Round 40: pi from the primes, and the primes from Riemann's waves (tests 50A to 50C); draws `fig_pi_primes.png`. |
+| `pattern_hunt.py` | Round 41: a fair score for any pattern among the survivors of a sieve (tests 51A to 51E); draws `fig_pattern_hunt.png`. |
+| `wave_cost.py` | Round 42: what one of Riemann's waves is worth (tests 52A to 52C; the sums run on the graphics card); draws `fig_wave_cost.png`. |
 
 ## gpu/
 
@@ -56,6 +66,8 @@ Everything else stays where it was: results in `results/`, the paper in `report/
 | `gpu_wheel.py` | Round 28: a faster prime maker for the sieve beyond 10^9 (wheel and bit-packing). |
 | `gpu_spiral.py` | Round 30: the spiral formula on the graphics card. |
 | `gpu_spiral2.py` | Round 32: the spiral formula's arithmetic, tuned. Same mathematics as `gpu_spiral.py`, less traffic through memory. |
+| `gpu_step_sieve.py` | Round 39: a sieve for the step-changing spiral on the graphics card (tests 49A, 49B). |
+| `gpu_step.py` | Round 39: general Montgomery arithmetic on the graphics card for the step-changing spiral, and its hunt (tests 49C to 49E). |
 
 ## checks/
 

@@ -1085,7 +1085,11 @@ def main():
                       ("neighbour", "neighbour_lab.json"), ("wheel", "gpu_wheel.json"),
                       ("spiral_gpu", "gpu_spiral.json"), ("spiral4096", "gpu_spiral4096.json"), ("spiral_proof", "spiral_proof.json"),
                       ("spiral8192", "gpu_spiral8192.json"), ("spiral8192_found", "gpu_spiral8192_found.json"),
-                      ("spiral_tuned", "gpu_spiral2.json")):
+                      ("spiral_tuned", "gpu_spiral2.json"),
+                      ("space1", "space_spiral.json"), ("space2", "space_spiral2.json"), ("space3", "space_spiral3.json"),
+                      ("tri_between", "triangle_between.json"), ("step", "step_spiral.json"), ("step_proof", "step_proof.json"),
+                      ("step_sieve", "gpu_step_sieve.json"), ("gpu_step", "gpu_step.json"), ("pi_primes", "pi_and_primes.json"),
+                      ("pattern", "pattern_hunt.json"), ("wave_cost", "wave_cost.json")):
         if os.path.exists(os.path.join(RES, name)):
             data[key] = load(name)
     if os.path.exists(os.path.join(RES, "gpu_under_titanic.json")):

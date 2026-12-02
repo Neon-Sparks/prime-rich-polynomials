@@ -19,12 +19,12 @@ From a terminal: `python panel/server.py` (add `--no-browser` to start it withou
 **Choose a run**
 
 - *Method.* Five are offered:
-  - **2D formula**: n² + n + A, probable primes of exactly the number of digits you ask for, any number of digits from 20 to 300.
-  - **Roof formula**: 2^b minus a small amount; probable primes. 78 to 1,002 digits in steps of about 9.6 digits, then 2,004, 5,010 and 10,019 digits, then 24,044 and 30,209 digits (these two in batches of 8,192 candidates, about 45 minutes each).
-  - **Proven shape**: 2^b − n·2^a + 1; every prime it finds is proven. 78 to 309 digits in steps of about 9.6 digits, then 10,019 digits (batches of 4,096, a few minutes), 30,209 digits (batches of 8,192, about 50 minutes) and 101,108 digits (batches of 8,192, **about 10 hours each**).
-  - **Spiral formula**: |z^L − i|² with z = a + bi; at L = 4,096 (about 24,000 digits) or L = 8,192 (about 46,000 digits). You choose how many candidates to test (64 to 8,192). Each prime found is then proven on the processor, which takes about 15 minutes (L = 4,096) or 35 minutes (L = 8,192), several at once.
-  - **Prime maker**: counts every prime up to the number you choose (any number from 1,000 to 10¹³) and shows the largest five. This is the only method that takes "up to a number"; the others hunt primes of a chosen size.
-- *Size.* Type the number of digits you want (for the prime maker, the "up to" number, written in full like 1000000000 or as 1e9). Straight underneath, the page says which size will really be used. The 2D formula uses exactly the number you type (20 to 300). The roof formula and the proven shape work in steps of about 9.6 digits up to 1,002 and 309 digits, and above that only at a few sizes, which are shown as buttons beside the box; the spiral formula has only two sizes. A size in between is moved to the nearest one the method can do ("This method works in steps: the nearest size it can do is 30,209 digits"). A size outside what the method can do is refused with its smallest and largest size, and Start stays off. The server checks and moves the size itself; it never takes the page's word for it.
+  - **2D formula**: n² + n + A, probable primes of exactly the number of digits you ask for, any number of digits from 20 to 327 (the program's own limit).
+  - **Roof formula**: 2^b minus a small amount; probable primes. Any size from 78 digits up, in steps of about 9.6 digits. Timed sizes: 78 to 1,002 digits, 2,004, 5,010, 10,019, then 24,044 and 30,209 digits (these two in batches of 8,192 candidates, about 45 minutes each).
+  - **Proven shape**: 2^b − n·2^a + 1; every prime it finds is proven. Any size from 78 digits up. Timed sizes: 78 to 309 digits, 10,019 digits (batches of 4,096, a few minutes), 30,209 digits (batches of 8,192, about 50 minutes) and 101,108 digits (batches of 8,192, **about 10 hours each**).
+  - **Spiral formula**: |z^L − i|² with z = a + bi, L a power of two; timed at L = 4,096 (about 24,000 digits) and L = 8,192 (about 45,000 digits). You choose how many candidates to test. Each prime found is then proven on the processor, which takes about 15 minutes (L = 4,096) or 35 minutes (L = 8,192), several at once.
+  - **Prime maker**: counts every prime up to the number you choose (any number from 10 to 10¹⁸) and shows the largest five. This is the only method that takes "up to a number"; the others hunt primes of a chosen size.
+- *Size.* Type the number of digits you want (for the prime maker, the "up to" number, written in full like 1000000000 or as 1e9). Straight underneath, the page says which size will really be used. The 2D formula uses exactly the number you type. The roof formula and the proven shape work in steps of about 9.6 digits; the spiral formula in powers of two of L. A size in between is moved to the nearest one the method can do ("This method works in steps: the nearest size it can do is 30,209 digits"). Timed sizes are shown as buttons beside the box. The server checks and moves the size itself; it never takes the page's word for it. See "No fixed limits" below.
 - *How many.* For the quick methods, how many primes to find (the run stops when it has them). For the big sizes, how many batches. For the spiral formula, how many candidates.
 - *Estimate.* How long the run should take and roughly how many primes to expect, worked out from the speeds measured earlier and stored in `results/*.json`. It is an estimate: finding primes is partly luck. If the same run was done before, the page also says how long it took then.
 - *The tick box.* A run estimated at over an hour can only start once you tick "I know this will take about N hours".
@@ -58,6 +58,36 @@ From a terminal: `python panel/server.py` (add `--no-browser` to start it withou
 **What the program is printing**: the raw output, for when something goes wrong.
 
 **Past runs**: every panel run, newest first. Click one to see its primes and graphs.
+
+## The step-changing spiral
+
+N(z, m) = |z·(z+1)·(z+2)···(z+m−1) − i|², with z = a + bi a grid point (b ≥ 1) and m steps (at least 8). Every prime it finds is proven, at any size (`formulas/step_proof.py`). It is slower per test than the spiral formula because it needs general-purpose arithmetic (`gpu/gpu_step.py`).
+
+- *Size*: type the digits; the panel picks the fewest steps m whose smallest candidate (z = i) has at least that many digits, and shows m and the real digit range. It starts at about 300 digits; above that the only limits are the card's memory and the exact transform (about 180 million digits).
+- *How many*: proven primes to find (default 1).
+- *Candidates*: columns a0 to a0 + min(400, m) − 1, rows 1 to 40. When a block is used up the run sieves the next block of columns.
+- *Phases*: (1) the sieve on the card (primes 1 mod 4 up to 10 million below 5,000 digits, 100 million above); (2) the test: on the card from 2,000 digits (with progress lines and tests a second), with GMP on the processor below that, where the card is not worth starting; (3) each find is confirmed with GMP and PARI's BPSW and proven with `step_proof.prove` on up to 8 processor threads. The proof gives no progress of its own, so the page shows the time against an estimate from the measured proofs (3,000 digits: 7 s on 8 threads; 8,400 digits: 111 s); a busy processor makes it slower.
+- A find whose proof does not finish ("not proven", "too small") is listed as "probable (proof did not finish)", never as proven. A failed confirmation or a proof that finds a factor stops the run in red.
+- Timed sizes: 1,500 steps (about 8,200 digits) and 3,300 steps (about 20,300 digits). Every other size is untested: no estimate at first, the speed is measured live.
+- Stop works in every phase and keeps what was proven; the next run at the size starts again at the batch that was cut off.
+
+## No fixed limits
+
+The panel lets you try any size the programs can run, so you can see how high this computer can reach. It refuses a size only for one of two real reasons, and then says exactly why:
+
+- **The 2D formula's program stops at 327 digits.** Its arithmetic was written for numbers up to 1,088 bits. Above that, the page explains this and offers a button, "Use the roof formula at this size": the roof formula is the same n² + n + A pattern counted down from a power of two, which is what makes big sizes affordable.
+- **The graphics card's memory.** For each run the panel works out roughly how much card memory it needs from the size and the batch, and compares that with the card's free memory (from nvidia-smi). If it does not fit, the batch is halved until it does, and the page says so. If even a small batch does not fit, the size is refused with the numbers ("needs about 14 GB on the graphics card; the card has 11 GB free"). The prime maker's arithmetic stops at 10¹⁸ (its stored primes reach 10⁹, the square root of 10¹⁸).
+
+Everything else is allowed:
+- Roof formula: any size from 78 digits up (the small program to 1,002 digits, then Karatsuba to about 19,000 digits, then the transform program).
+- Proven shape: any size from 78 digits up. Where no candidate list sieved to 10 trillion exists (it exists only at 10,019, 30,209 and 101,108 digits), the program's own sieve to a billion is used and the page says that this sieve is shallower, so fewer candidates are primes.
+- Spiral formula: any power of two L from 16 up; the typed digits are moved to the nearest L. If no candidate list exists for that L, the run first builds one (the program's own sieve, shown as "Stage 1") and keeps it in `results/panel/work/spiral_sieved_L.npz`.
+- Prime maker: any number up to 10¹⁸; known counts are stored up to 10¹⁶, and above that the page says that none is stored.
+- Amounts (how many primes, batches or candidates) and the primes file have no fixed caps either. The file needs a tick above 200 MB, and is refused only if it would not fit on the disk.
+
+**Tested and untested sizes.** A tested size is one whose speed was measured in the project (the sizes in the round results); it shows a time estimate as before. Any other size is labelled "Untested size: no time estimate". Starting it needs a tick, "This size is untested and may take very long; I can stop it at any time". The panel measures the speed as the run goes and shows the time left from the live speed. At the end it saves the measured speed in `results/panel/speeds.json`, and the next estimate at that size (or within 10% of its digits) uses it, labelled "Speed measured on this computer on <date>".
+
+**The processor re-check at untested sizes.** Results at sizes nobody has checked are not taken on faith. Every listed prime is re-checked on the processor with GMP before it is listed (25 Miller-Rabin rounds up to 2,000 digits, a strong test to base 3 up to 20,000 digits, a Fermat test to base 3 above that) and marked "double-checked on the processor". In the first batch, a sample of 8 candidates the card called composite (2 above 20,000 digits, where each check takes minutes) is re-checked too, to catch a wrong "no". If any re-check disagrees, the run stops and says so in red. Tested sizes are not re-checked this way (the proven shape and spiral formula always confirm their primes on the processor anyway).
 
 ## Where things are kept
 

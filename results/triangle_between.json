@@ -1,0 +1,38 @@
+{
+  "law": {
+    "L6": {
+      "numbers": 1000,
+      "primes": 47,
+      "factors_1_mod_6L": 3426,
+      "others_dividing_at_least_twice": 29,
+      "exceptions": 0
+    },
+    "L12": {
+      "numbers": 1000,
+      "primes": 90,
+      "factors_1_mod_6L": 2975,
+      "others_dividing_at_least_twice": 61,
+      "exceptions": 0
+    },
+    "L24": {
+      "numbers": 226,
+      "primes": 18,
+      "factors_1_mod_6L": 694,
+      "others_dividing_at_least_twice": 24,
+      "exceptions": 0
+    },
+    "primes_in_all": 155,
+    "44A": false
+  },
+  "proof": {
+    "L6": {
+      "primes": 40,
+      "with_a_curve_of_Norm_z_to_the_L_points": 40
+    },
+    "L12": {
+      "primes": 40,
+      "with_a_curve_of_Norm_z_to_the_L_points": 40
+    },
+    "44B": true
+  }
+}

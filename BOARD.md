@@ -2,6 +2,19 @@
 
 Rule (set by the user, 2026-12-01): keep the **fastest** method, the **richest** method, the **most promising** one, and try **one new idea** each round. Methods that turn out not to be ours are dropped.
 
+## After round 42
+
+The project is being wrapped up for now. The board after round 32 below still stands for the methods it lists; rounds 33 to 42 added relatives of the spiral formula and a look at pi and patterns.
+
+| Slot | Method | Best result | Status |
+|---|---|---|---|
+| **Fastest** | Unchanged: the roof formula and, at large sizes, the tuned spiral arithmetic (see the board after round 32) | | |
+| **Richest** | Unchanged: the woven formula | | |
+| **Most promising, proven primes** | **Spiral formula** with the tuned arithmetic (`gpu_spiral2.py`) | Proven prime of 44,589 digits (round 31); 9.37 tests a second at about 24,000 digits (round 32) | Limited to bands of size and a finite list of candidates per band |
+| **New idea, rounds 33 to 36** | **Space spiral**, N = abs(z^L − i·w^L)² (`space_spiral.py`, `space_spiral2.py`, `space_spiral3.py`) | As rich as the spiral formula; thousands of times the candidates; the same fast arithmetic with a carry capped at three passes (no wrong verdict in 4,870 tests); sieve works | Small numbers only, no graphics-card program. No proof: probable primes only (42D). The shape is rigid (thirteen bendings). A Gaussian version of the classical two-base family; not found in one search |
+| **New idea, rounds 37 to 39** | **Step-changing spiral**, N = abs(z(z+1)…(z+m−1) − i)² (`step_spiral.py`, `step_proof.py`, `gpu_step.py`) | Dodges the small primes by construction; proof with y² = x³ − x; proven primes of 3,041 and 8,448 digits; on the card 3.4 times GMP after tuning | No fast arithmetic. z = 1 is (m!)² + 1, proven by others past a million digits. 49E (20,000 digits) was running when this was written |
+| **Rounds 40 to 42** | Pi, patterns and Riemann's waves (`pi_and_primes.py`, `pattern_hunt.py`, `wave_cost.py`) | Pi from the primes to 9 digits; no pattern among thirteen beats chance; a wave is worth about a quarter of a bit | Classical, checked here; nothing cheaper than testing found |
+
 ## After round 32
 
 | Slot | Method | Best result | Status |
@@ -116,6 +129,18 @@ Rule (set by the user, 2026-12-01): keep the **fastest** method, the **richest**
 - Round 32 (`gpu_spiral2.py`): 41A passed (800 steps exact), 41B passed (22,000 verdicts equal GMP's), 41C passed (the seven proven primes found again; 320 verdicts equal the untuned routine's), 41D passed (9.37 tests a second against 5.14 untuned and 4.15 for the roof formula).
 - 2 December 2026: the programs were sorted into `formulas/`, `gpu/`, `checks/` and `tools/` (see `FILES.md`), and a local control panel was added (`Start control panel.bat`, `panel/`). Program names on this board are bare names; `FILES.md` gives the folder.
 - Round 26 finished: 35D passed, six roof probable primes of 30,209 digits in one batch, each confirmed by GMP and BPSW.
+
+## Rounds 33 to 42
+
+- Round 33 (`space_spiral.py`): the space spiral. 42A, 42B, 42B′ passed; 42C failed (carries that never settle), 42C′ failed by one candidate (a carry flipping sign for ever), 42D failed as predicted (no proof).
+- Round 34 (`space_spiral2.py`): 43A to 43F passed: a carry capped at three passes, the band up to 0.4 to 0.5, a sieve, the quarter-turn is forced (without it the number always splits), the triangular and four-dimensional grids no richer.
+- Round 35 (`triangle_between.py`): 44A failed on the letter (only 226 numbers exist at L = 24), the law held; 44B passed. Needs a different transform prime.
+- Round 36 (`space_spiral3.py`): thirteen bendings; 45D, 45E (pi/6), 45G, 45H, 45J passed; the rest failed, among them 45E (pi/5) where I predicted a pass. Pi fits only as the angle.
+- Round 37 (`step_spiral.py`): 46A, 46B, 46D, 46F, 46G passed; 46C failed on the letter (my explanation of the dodge was incomplete), 46E failed.
+- Round 38 (`step_proof.py`): 48A to 48C passed; proven primes of 3,041 and 8,448 digits.
+- Round 39 (`gpu_step_sieve.py`, `gpu_step.py`): 49A to 49C passed; 49D failed as run (1.6 times GMP; 3.4 after changing the batch size); 49E running.
+- Rounds 40 to 42 (`pi_and_primes.py`, `pattern_hunt.py`, `wave_cost.py`): 50A, 50B, 51A, 51B, 51C, 51D′, 52C passed; 50C, 51D, 51E, 52A, 52B failed. All classical.
+- Literature: `research/11_space_spiral_prior_art.md` and `research/12_step_spiral_prior_art.md`. Nothing here is claimed as new.
 
 ## Open
 

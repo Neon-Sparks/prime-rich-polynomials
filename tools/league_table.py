@@ -1,0 +1,61 @@
+"""Draws the league table of the project's methods: report/figures/fig_league.png.
+
+The figures are the measured ones recorded in TESTS.md (rounds 12 to 39). The "promise" column is a judgment, not a measurement.
+
+  python tools/league_table.py
+"""
+import os
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+import _paths
+
+GOOD, MID, WEAK, NONE = "#cfe3f7", "#eef1f4", "#e4e1d8", "#ffffff"
+COLS = ["Method", "Gives", "Speed", "Biggest so far", "Richness", "Sizes", "Candidates", "Promise"]
+ROWS = [
+    (("Spiral formula (tuned)", NONE), ("Proven", GOOD), ("9.4 tests a second\nat 24,000 digits", GOOD), ("44,589 digits", GOOD), ("High (not\nmeasured at size)", MID),
+     ("Fixed bands only", WEAK), ("Limited; the list\nruns out", WEAK), ("●●●●○", NONE)),
+    (("Two-slot spiral (idea)", NONE), ("Proven (expected)", MID), ("Same as the spiral\n(expected)", MID), ("Not built yet", WEAK), ("As the spiral", MID),
+     ("Any size (expected)", MID), ("Endless (expected)", MID), ("●●●●●", NONE)),
+    (("Step-changing spiral", NONE), ("Proven", GOOD), ("7 a second at\n8,200 digits (slow)", WEAK), ("20,551 digits", GOOD), ("6 to 9, grows\nwith the steps", MID),
+     ("Any size", GOOD), ("Endless", GOOD), ("●●●○○", NONE)),
+    (("Space Spiral", NONE), ("Probable only", WEAK), ("As the spiral (expected);\nno card program yet", MID), ("None yet", WEAK), ("7.4, same as\nthe spiral", MID),
+     ("Fixed bands", WEAK), ("Endless: about\n6,000 times the spiral", GOOD), ("●●●○○", NONE)),
+    (("Proven shape", NONE), ("Proven (an easy,\nwell-known shape)", MID), ("0.22 a second at\n101,000 digits", MID), ("30,209 digits", MID), ("Ordinary", WEAK),
+     ("Any size", GOOD), ("Endless", GOOD), ("●●●○○", NONE)),
+    (("Roof formula", NONE), ("Probable only", WEAK), ("4.2 a second at 24,000\ndigits; fastest when small", MID), ("30,209 digits\n(probable)", MID), ("About 7", MID),
+     ("Any size", GOOD), ("Endless", GOOD), ("●●○○○", NONE)),
+    (("2D formula", NONE), ("Probable (provable\nup to about 2,000 digits)", MID), ("585,000 a second\nat 327 digits", GOOD), ("327 digits", WEAK),
+     ("11.7 (above the published\nrecord, if an assumption holds)", GOOD), ("Up to 327 digits", WEAK), ("Endless", GOOD), ("●●○○○", NONE)),
+    (("Woven formula", NONE), ("Richness only; no\nprime-finding program", WEAK), ("-", NONE), ("111-digit numbers", WEAK), ("15.77, our richest\n(independently confirmed)", GOOD),
+     ("-", NONE), ("-", NONE), ("●●○○○", NONE)),
+    (("Prime maker", NONE), ("Every prime up\nto a limit", MID), ("28.8 billion numbers\na second", GOOD), ("Lists up to 10¹⁸", MID), ("-", NONE), ("Small primes only", WEAK),
+     ("-", NONE), ("●○○○○", NONE)),
+    (("Riemann's waves", NONE), ("A true pattern,\nbut dearer than testing", WEAK), ("About 800 answers\na second", WEAK), ("-", NONE), ("-", NONE), ("Fades as\nnumbers grow", WEAK),
+     ("-", NONE), ("●○○○○", NONE)),
+]
+
+fig, ax = plt.subplots(figsize=(15.5, 8.2))
+ax.axis("off")
+widths = [0.135, 0.15, 0.15, 0.1, 0.175, 0.105, 0.135, 0.07]
+table = ax.table(cellText=[[c[0] for c in row] for row in ROWS], colLabels=COLS, cellColours=[[c[1] for c in row] for row in ROWS],
+                 colWidths=widths, loc="center", cellLoc="left")
+table.auto_set_font_size(False)
+table.set_fontsize(7.9)
+table.scale(1, 3.1)
+for (r, c), cell in table.get_celld().items():
+    cell.set_edgecolor("#b9b6ab")
+    cell.set_linewidth(0.6)
+    if r == 0:
+        cell.set_facecolor("#333333")
+        cell.set_text_props(color="white", fontweight="bold")
+    elif c == 0:
+        cell.set_text_props(fontweight="bold")
+    elif c == 7:
+        cell.set_text_props(fontsize=12, color="#2a78d6")
+ax.set_title("League table of our methods (blue = strong, grey = weak; the Promise column is a judgment, not a measurement)", fontsize=11, pad=4)
+out = os.path.join(_paths.ROOT, "report", "figures", "fig_league.png")
+fig.savefig(out, dpi=170, bbox_inches="tight")
+print("wrote", out)

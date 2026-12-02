@@ -17,7 +17,7 @@ CHANCE_K = 1.781                       # the programs' own rule: chance = 1.781 
 # Measured with the panel's own test runs on 2 December 2026 (the routines were already compiled and cached;
 # the very first run on a computer compiles them and takes longer).
 STARTUP = {"factory": 2, "deep": 2, "kara": 3, "roof_ntt": 10, "proven_small": 2, "proven_big": 10,
-           "spiral": 10, "wheel": 1}
+           "spiral": 10, "wheel": 1, "step": 10}
 
 
 def load(name):
@@ -182,110 +182,192 @@ METHOD_TEXT = {
     "spiral": ("Spiral formula", "proven",
                "A newer formula, |z^L − i|², where z = a + bi is a point on a square grid. The graphics card tests a list of "
                "prepared candidates; the processor then proves each prime it finds."),
+    "step": ("Step-changing spiral", "proven",
+             "A product of m neighbouring grid points, z(z+1)···(z+m−1), minus i, size squared. Every prime it finds is proven, "
+             "at any size; it is slower per test than the spiral formula because it needs general-purpose arithmetic."),
     "wheel": ("Prime maker", "proven",
               "Counts every prime up to the number you choose and shows the largest ones. The count is compared with the "
               "known count where one is known."),
 }
 
 
-def method_sizes(method, gpu_ok=True, info=None):
-    """The sizes on offer: list of dicts with value, label, digits, engine, amount spec, available, why_not."""
-    info = info or {}
-    r = rates()
-    out = []
-
-    def add(value, label, digits, engine, amount, available=True, why=""):
-        out.append({"value": value, "label": label, "digits": digits, "engine": engine, "amount": amount,
-                    "available": bool(available and gpu_ok), "why_not": why if available else why})
-
-    primes_amount = {"kind": "primes", "min": 1, "max": 5000, "default": 10,
-                     "text": "How many primes to find"}
-    if method == "two_d":
-        ok = "factory" in r
-        for d in range(20, 301):
-            add(d, f"{d} digits", d, "factory", primes_amount, ok, "" if ok else "No measured speed in results/gpu_factory.json")
-    elif method == "roof":
-        ok = "deep" in r
-        for nl in range(8, 105):
-            dg = digits_pow2(32 * nl)
-            add(nl, f"{fmt_int(dg)} digits", dg, "deep", primes_amount, ok, "" if ok else "No measured speed in results/gpu_deep.json")
-        for nl in KARA:
-            dg = digits_pow2(32 * nl)
-            ok = nl in r.get("kara", {})
-            add(nl, f"{fmt_int(dg)} digits", dg, "kara",
-                {"kind": "primes", "min": 1, "max": 100, "default": 3, "text": "How many primes to find"},
-                ok, "" if ok else "No measured speed in results/gpu_kara.json")
-        for nl in ROOF_NTT:
-            dg = digits_pow2(32 * nl)
-            ok = nl in r.get("roof_ntt", {})
-            add(nl, f"{fmt_int(dg)} digits", dg, "roof_ntt",
-                {"kind": "batches", "min": 1, "max": 10, "default": 1, "batch": 8192,
-                 "text": "How many batches (each batch tests 8,192 candidates)"},
-                ok, "" if ok else "No measured speed in results/gpu_roof_ntt.json")
-    elif method == "proven":
-        ok = "proven_small" in r
-        for nl in range(8, 33):
-            dg = digits_pow2(32 * nl)
-            add(nl, f"{fmt_int(dg)} digits", dg, "proven_small", primes_amount, ok, "" if ok else "No measured speed in results/gpu_proven.json")
-        for nl, spec in PROVEN_BIG.items():
-            dg = digits_pow2(32 * nl)
-            have_rate = nl in r.get("proven_big", {})
-            have_list = os.path.exists(os.path.join(RESULTS, spec["list"]))
-            why = "" if have_rate and have_list else (
-                f"The prepared list results/{spec['list']} is missing (make it with gpu/gpu_trillion.py run)" if not have_list
-                else "No measured speed for this size")
-            maxb = {1040: 10, 3136: 5, 10496: 2}[nl]
-            add(nl, f"{fmt_int(dg)} digits", dg, "proven_big",
-                {"kind": "batches", "min": 1, "max": maxb, "default": 1, "batch": spec["batch"],
-                 "text": f"How many batches (each batch tests {fmt_int(spec['batch'])} candidates)"},
-                have_rate and have_list, why)
-    elif method == "spiral":
-        for L in (4096, 8192):
-            lo, hi = SPIRAL_DIGITS[L]
-            have_list = os.path.exists(os.path.join(RESULTS, f"spiral_sieved_{L}.npz"))
-            ok = have_list and L in r.get("spiral", {})
-            add(L, f"L = {fmt_int(L)}: about {fmt_int(round((lo + hi) / 2, -3))} digits ({fmt_int(lo)} to {fmt_int(hi)})",
-                (lo + hi) // 2, "spiral",
-                {"kind": "candidates", "choices": [64, 128, 256, 512, 1024, 2048, 4096, 8192], "default": 64,
-                 "text": "How many candidates to test (one batch)"},
-                ok, "" if ok else f"The prepared list results/spiral_sieved_{L}.npz or its measured speed is missing")
-    elif method == "wheel":
-        for x in WHEEL_SIZES:
-            out.append(wheel_size(x, gpu_ok, r))
-    return out
+LIMIT_2D = 327                      # gpu_factory.py: `assert self.nl <= 34`, numbers up to 1,088 bits
+WHEEL_MIN, WHEEL_MAX = 10, 10 ** 18  # gpu_wheel.py: `hi <= (isqrt(10**18))**2`; its stored primes reach 10^9 = sqrt(10^18)
+PI.update({10 ** 14: 3204941750802, 10 ** 15: 29844570422669, 10 ** 16: 279238341033925})
+KARA_TO, PROVEN_SMALL_TO = 1999, 32  # engines by size (limbs of 32 bits): the small program, then Karatsuba, then the transform
+SPIRAL_LS = [1 << k for k in range(4, 23)]
+LIST_MAX = 5000                      # primes listed on the page and in the run's record; the file has them all
 
 
-WHEEL_MIN, WHEEL_MAX = 1000, 10 ** 13
+def spiral_band(L):
+    """Digits of |z^L - i|^2 for the candidates gpu_spiral.Spiral(L) sieves: a^2 + b^2 from nmax/2 to nmax."""
+    nmax = (((1 << 31) - (1 << 26)) * 2) // L
+    return int(L * math.log10(nmax / 2)) + 1, int(L * math.log10(nmax)) + 1
 
 
-def wheel_size(x, gpu_ok=True, r=None):
-    """The prime maker takes any whole number from 1,000 to 10^13 as its 'up to'."""
-    ok = "wheel" in (r if r is not None else rates())
-    return {"value": x, "label": f"every prime up to {fmt_big(x)}",
-            "digits": len(str(x)), "engine": "wheel", "amount": {"kind": "none"}, "available": bool(ok and gpu_ok),
-            "why_not": "" if ok else "No measured speed in results/gpu_wheel.json"}
+def spiral_list(L):
+    """The prepared candidate list for L: the project's own (results/) if there is one, else the panel's (results/panel/work/)."""
+    own = os.path.join(RESULTS, f"spiral_sieved_{L}.npz")
+    return own if os.path.exists(own) else os.path.join(RESULTS, "panel", "work", f"spiral_sieved_{L}.npz")
 
 
-def find_size(method, value):
-    if method == "wheel":
-        return wheel_size(value) if isinstance(value, int) and WHEEL_MIN <= value <= WHEEL_MAX else None
-    for s in method_sizes(method):
-        if s["value"] == value:
-            return s
+def ntt_lg(nl):
+    """gpu_ntt.params: the transform length 2^lg for numbers of nl limbs (copied here: the server has no CuPy)."""
+    bits = 32 * nl
+    for lg in range(8, 27):
+        for w in range(8, 33):
+            nd = -(-bits // w)
+            if 2 * nd <= (1 << lg) and nd * (1 << (2 * w)) < (1 << 62):
+                return lg
     return None
 
 
-# What the page shows beside the typed size: the range, and the few fixed sizes as clickable hints.
+def gpu_bytes(eng, v, batch):
+    """None per candidate if the size is beyond the transform of gpu_ntt.py (lengths up to 2^26). Otherwise roughly how much card memory a run needs: the fixed part (the list of primes to a billion and its roots,
+    the library) and the part per candidate in a batch."""
+    base = 1.0e9
+    if eng in ("roof_ntt", "proven_big", "step"):
+        nl0 = v if eng != "step" else int(step_digits(v, step_width(v) - 1, STEP_ROWS) / LOG10_2) // 32 + 2
+        if (eng != "proven_big" or v >= 2000) and ntt_lg(nl0) is None:
+            return base, None
+    if eng == "roof_ntt":
+        per = v * 4 + (2 * v + 16) * 4 + (1 << ntt_lg(v)) * 8
+    elif eng == "proven_big":
+        per = v * 4 + ((3 * v + 16) * 4 + (1 << ntt_lg(v)) * 8 if v >= 2000 else (6 * v + 72) * 4)
+    elif eng == "spiral":
+        lo, hi = spiral_band(v)
+        per = 16 * v + hi * 3.33 / 8 + 64
+        base = 0.4e9
+    elif eng == "step":                                        # three transform-length arrays of 64-bit words, about 5 of NL limbs
+        nl = int(step_digits(v, step_width(v) - 1, STEP_ROWS) / LOG10_2) // 32 + 2
+        per = 3 * (1 << ntt_lg(nl)) * 8 + 5 * nl * 4
+        base = 0.4e9
+    else:
+        return base, 0.0
+    return base, float(per)
+
+
+def fit_batch(eng, v, batch, free_bytes, smallest=64):
+    """Halve the batch until it fits in 85% of the card's free memory. Returns (batch, need, None) or (None, need, why)."""
+    base, per = gpu_bytes(eng, v, batch)
+    if per is None:
+        return None, None, ("This size is beyond the program's arithmetic: its exact transform (gpu_ntt.py) goes up to "
+                            "2^26 words, about 180 million digits.")
+    if free_bytes is None or per == 0:
+        return batch, base + per * batch, None
+    b = batch
+    while b > smallest and base + per * b > 0.85 * free_bytes:
+        b //= 2
+    need = base + per * b
+    if need > 0.85 * free_bytes:
+        return None, need, (f"This size needs about {fmt_bytes(need)} on the graphics card even with {fmt_int(b)} candidates at a time; "
+                            f"the card has {fmt_bytes(free_bytes)} free.")
+    return b, need, None
+
+
+def nl_for(d):
+    return max(8, round(d * math.log2(10) / 32))
+
+
+def make_size(method, v, gpu_ok=True, r=None):
+    """One size of one method, for any value the program can take; None if the program cannot take it."""
+    r = r if r is not None else rates()
+    primes_amount = {"kind": "primes", "min": 1, "max": 10 ** 9, "default": 10, "text": "How many primes to find"}
+    batches = lambda b: {"kind": "batches", "min": 1, "max": 100000, "default": 1, "batch": b,
+                         "text": f"How many batches (each batch tests up to {fmt_int(b)} candidates)"}
+    s = {"value": v, "available": gpu_ok, "why_not": "" if gpu_ok else "No NVIDIA graphics card", "notes": []}
+    if method == "two_d":
+        if not (isinstance(v, int) and 20 <= v <= LIMIT_2D):
+            return None
+        s.update(label=f"{v} digits", digits=v, engine="factory", amount=primes_amount, tested=v <= 300)
+    elif method == "roof":
+        if not (isinstance(v, int) and v >= 8):
+            return None
+        dg = digits_pow2(32 * v)
+        if v <= 104:
+            s.update(engine="deep", amount=primes_amount, tested="deep" in r)
+        elif v <= KARA_TO:
+            s.update(engine="kara", amount=dict(primes_amount, default=3), tested=v in r.get("kara", {}))
+        else:
+            s.update(engine="roof_ntt", amount=batches(8192), tested=v in r.get("roof_ntt", {}))
+        s.update(label=f"{fmt_int(dg)} digits", digits=dg)
+    elif method == "proven":
+        if not (isinstance(v, int) and v >= 8):
+            return None
+        dg = digits_pow2(32 * v)
+        s.update(label=f"{fmt_int(dg)} digits", digits=dg)
+        if v <= PROVEN_SMALL_TO:
+            s.update(engine="proven_small", amount=primes_amount, tested="proven_small" in r)
+        else:
+            spec = PROVEN_BIG.get(v)
+            has_list = bool(spec) and os.path.exists(os.path.join(RESULTS, spec["list"]))
+            s.update(engine="proven_big", amount=batches(8192 if v >= 2000 else 4096),
+                     tested=has_list and v in r.get("proven_big", {}), sieved_list=has_list)
+            if not has_list:
+                s["notes"].append("No candidate list sieved to 10 trillion exists for this size, so the program's own sieve "
+                                  "(to a billion) is used: it is shallower, so fewer of the candidates are primes.")
+    elif method == "spiral":
+        if v not in SPIRAL_LS:
+            return None
+        lo, hi = spiral_band(v)
+        have = os.path.exists(spiral_list(v))
+        s.update(label=f"L = {fmt_int(v)}: about {fmt_big(round((lo + hi) / 2, -2))} digits ({fmt_int(lo)} to {fmt_int(hi)})",
+                 digits=(lo + hi) // 2, engine="spiral", tested=v in r.get("spiral", {}) and spiral_list(v).startswith(RESULTS) and have,
+                 amount={"kind": "candidates", "min": 1, "max": 10 ** 7, "default": 64 if v in (4096, 8192) else 256,
+                         "text": "How many candidates to test (one batch)"})
+        if not have:
+            s["notes"].append(f"No candidate list exists yet for L = {fmt_int(v)}: the run first builds it (the sieve with "
+                              f"primes of the form 1 mod {fmt_int(4 * v)} below 4 billion) and keeps it in results/panel/work/.")
+    elif method == "step":
+        if not (isinstance(v, int) and v >= 8):
+            return None
+        lo, hi = step_digits(v), step_digits(v, step_width(v) - 1, STEP_ROWS)
+        s.update(label=f"{fmt_int(v)} steps: {fmt_int(lo)} to {fmt_int(hi)} digits", digits=lo, digits_max=hi, engine="step",
+                 tested=v in STEP_TESTED,
+                 amount={"kind": "primes", "min": 1, "max": 10 ** 6, "default": 1, "text": "How many proven primes to find"})
+        s["notes"].append(f"Candidates: columns 0 to {step_width(v) - 1}, rows 1 to {STEP_ROWS}, sieved on the card to "
+                          f"{fmt_big(step_limit(lo))}; then " + ("tested on the processor with GMP (below 2,000 digits the card is "
+                                                                   "not worth starting)" if lo < STEP_CARD_FROM else "tested on the card")
+                          + ", and every find confirmed (GMP, PARI BPSW) and proven on the processor.")
+    elif method == "wheel":
+        if not (isinstance(v, int) and WHEEL_MIN <= v <= WHEEL_MAX):
+            return None
+        s.update(label=f"every prime up to {fmt_big(v)}", digits=len(str(v)), engine="wheel", amount={"kind": "none"},
+                 tested="wheel" in r and v <= 10 ** 13)
+    else:
+        return None
+    return s
+
+
+def method_sizes(method, gpu_ok=True, info=None):
+    """The measured ('tested') sizes of a method, for the hints beside the size box."""
+    r = rates()
+    vals = {"two_d": [20, 100, 300, LIMIT_2D], "roof": [8, 19, 32, 104] + list(KARA) + list(ROOF_NTT),
+            "proven": [8, 32] + list(PROVEN_BIG), "spiral": [2048, 4096, 8192, 16384], "wheel": WHEEL_SIZES,
+            "step": [100, 600, 1500, 3300]}[method]
+    return [s for s in (make_size(method, v, gpu_ok, r) for v in vals) if s]
+
+
+def find_size(method, value):
+    return make_size(method, value)
+
+
+# What the page shows beside the typed size.
 SIZE_INPUT = {
-    "two_d": {"kind": "digits", "text": "Any whole number of digits from 20 to 300; it is used exactly as typed.", "hints": [20, 100, 300]},
-    "roof": {"kind": "digits", "text": "From 78 to 1,002 digits in steps of about 9.6 digits; above that only these sizes:",
-             "hints": [2004, 5010, 10019, 24044, 30209]},
-    "proven": {"kind": "digits", "text": "From 78 to 309 digits in steps of about 9.6 digits; above that only these sizes:",
-               "hints": [10019, 30209, 101108]},
-    "spiral": {"kind": "digits", "text": "Two sizes only (L = 4,096 and L = 8,192); the digits vary a little from prime to prime:",
-               "hints": [24075, 45475]},
-    "wheel": {"kind": "up_to", "text": "Any whole number from 1,000 to 10¹³. You can type it in full (1000000000) or as 1e9.",
-              "hints": [10 ** 9, 10 ** 10, 10 ** 11, 10 ** 12, 10 ** 13]},
+    "two_d": {"kind": "digits", "text": f"Any whole number of digits from 20 to {LIMIT_2D}; it is used exactly as typed. "
+                                        "Sizes above 300 have not been timed.", "hints": [20, 100, 300, LIMIT_2D]},
+    "roof": {"kind": "digits", "text": "Any size from 78 digits up, in steps of about 9.6 digits. Timed sizes:",
+             "hints": [184, 1002, 2004, 5010, 10019, 24044, 30209]},
+    "proven": {"kind": "digits", "text": "Any size from 78 digits up, in steps of about 9.6 digits. Timed sizes:",
+               "hints": [309, 10019, 30209, 101108]},
+    "spiral": {"kind": "digits", "text": "L is a power of two; the size is moved to the nearest one. Some sizes:",
+               "hints": [spiral_band(L)[0] // 2 + spiral_band(L)[1] // 2 for L in (2048, 4096, 8192, 16384)]},
+    "step": {"kind": "digits", "text": "Any size from about 300 digits up; the number of steps m is chosen from the digits. "
+                                       "Timed: 1,500 steps (about 8,200 digits) and 3,300 steps (about 20,300 digits).",
+             "hints": [600, 3000, 8224, 20354]},
+    "wheel": {"kind": "up_to", "text": "Any whole number from 10 up to 10¹⁸ (the limit of the program's arithmetic). "
+                                       "Type it in full (1000000000) or as 1e9. Timed up to 10¹³.",
+              "hints": [10 ** 9, 10 ** 11, 10 ** 13, 10 ** 15]},
 }
 
 
@@ -316,45 +398,63 @@ def parse_up_to(raw):
     return None
 
 
+TWO_D_TOO_BIG = ("The 2D formula's program was written for numbers up to about {limit} digits (its arithmetic stops at "
+                 "1,088 bits), so it cannot make {d}-digit primes. The roof formula is the same n² + n + A pattern, counted "
+                 "down from a power of two, and that is what makes big sizes affordable.")
+
+
 def resolve(method, body):
-    """From what the page sends to one supported size. Returns (size dict, note, None) or (None, None, error).
+    """From what the page sends to one size the program can take. Returns (size dict, note, None) or (None, None, error).
     The typed number is never trusted: it is checked here and moved to the nearest size the method can really do."""
     if not isinstance(method, str) or method not in METHOD_TEXT:
         return None, None, "There is no method of that name. Choose one of: " + ", ".join(v[0] for v in METHOD_TEXT.values()) + "."
-    name = METHOD_TEXT[method][0]
     if method == "wheel":
         raw = body.get("up_to", body.get("size"))
         x = parse_up_to(raw)
         if x is None:
             return None, None, "Type the 'up to' number as a whole number, for example 1000000000 or 1e9."
         if not WHEEL_MIN <= x <= WHEEL_MAX:
-            return None, None, f"The prime maker works from {fmt_int(WHEEL_MIN)} up to 10 trillion. {fmt_big(x)} is outside that."
+            return None, None, (f"The prime maker's arithmetic works from {WHEEL_MIN} up to 10¹⁸ (its stored primes reach "
+                                f"10⁹, the square root of 10¹⁸). {fmt_big(x)} is outside that.")
         exact = fmt_int(x)
-        return wheel_size(x), f"Counts every prime up to {exact}" + ("." if exact == fmt_big(x) else f" ({fmt_big(x)}).") , None
+        return make_size("wheel", x), f"Counts every prime up to {exact}" + ("." if exact == fmt_big(x) else f" ({fmt_big(x)}).") , None
     if "digits" in body:
         d, err = check_int(body.get("digits"), "number of digits")
         if err:
             return None, None, err
-        sizes = method_sizes(method)
-        lo, hi = min(s["digits"] for s in sizes), max(s["digits"] for s in sizes)
+        if method == "two_d":
+            if d > LIMIT_2D:
+                return None, None, TWO_D_TOO_BIG.format(limit=LIMIT_2D, d=fmt_int(d))
+            if d < 20:
+                return None, None, "The 2D formula starts at 20 digits."
+            return make_size("two_d", d), f"Uses exactly {fmt_int(d)} digits.", None
+        if method in ("roof", "proven"):
+            if d < 78:
+                return None, None, f"{METHOD_TEXT[method][0]} starts at 78 digits (the program's smallest size, 8 words of 32 bits)."
+            s = make_size(method, nl_for(d))
+            note = (f"Uses exactly {fmt_int(d)} digits." if s["digits"] == d else
+                    f"This method works in steps: the nearest size it can do is {fmt_int(s['digits'])} digits.")
+            return s, note, None
+        if method == "step":
+            if d < STEP_MIN_DIGITS:
+                return None, None, f"The step-changing spiral starts at about {STEP_MIN_DIGITS} digits (fewer steps give numbers too small to be worth a proof)."
+            m = step_m_for(d)
+            s = make_size("step", m)
+            return s, (f"{fmt_int(m)} steps: the candidates have {fmt_int(s['digits'])} to {fmt_int(s['digits_max'])} digits "
+                       f"(the steps are chosen so that the smallest has at least {fmt_int(d)})."), None
         if method == "spiral":
-            lo, hi = SPIRAL_DIGITS[4096][0], SPIRAL_DIGITS[8192][1]
-        if not lo <= d <= hi:
-            return None, None, f"{name} works from {fmt_int(lo)} to {fmt_int(hi)} digits. {fmt_int(d)} is outside that."
-        s = min(sizes, key=lambda s: (abs(s["digits"] - d), s["digits"]))
-        if method == "spiral":
-            note = f"Only two sizes: the nearest is {s['label']}."
-        elif s["digits"] == d:
-            note = f"Uses exactly {fmt_int(d)} digits."
-        else:
-            note = f"This method works in steps: the nearest size it can do is {fmt_int(s['digits'])} digits."
-        return s, note, None
+            L = min(SPIRAL_LS, key=lambda L: abs(sum(spiral_band(L)) / 2 - d))
+            lo, hi = spiral_band(L)
+            if d < spiral_band(16)[0] // 2 or d > spiral_band(SPIRAL_LS[-1])[1] * 2:
+                return None, None, (f"The spiral formula's sizes run from about {fmt_int(spiral_band(16)[0])} to "
+                                    f"{fmt_big(spiral_band(SPIRAL_LS[-1])[1])} digits.")
+            return make_size("spiral", L), f"L works in powers of two: the nearest is L = {fmt_int(L)}, primes of {fmt_int(lo)} to {fmt_int(hi)} digits.", None
     size, err = check_int(body.get("size"), "size")
     if err:
         return None, None, err
     s = find_size(method, size)
     if s is None:
-        return None, None, f"{name} does not offer that size."
+        return None, None, f"{METHOD_TEXT[method][0]} cannot take that size."
     return s, "", None
 
 
@@ -367,7 +467,7 @@ def check_int(x, name):
 
 
 def validate(method, size, amount):
-    """Returns (size dict, amount, None) or (None, None, polite error text). `size` is an exact supported size."""
+    """Returns (size dict, amount, None) or (None, None, polite error text). `size` is an exact size value."""
     s, _, err = resolve(method, {"size": size})
     if err:
         return None, None, err
@@ -383,11 +483,8 @@ def check_amount(s, amount):
     amount, err = check_int(amount, "amount")
     if err:
         return None, None, err
-    if "choices" in spec:
-        if amount not in spec["choices"]:
-            return None, None, "Choose one of these amounts: " + ", ".join(fmt_int(c) for c in spec["choices"]) + "."
-    elif not spec["min"] <= amount <= spec["max"]:
-        return None, None, f"The amount must be between {fmt_int(spec['min'])} and {fmt_int(spec['max'])} for this size."
+    if not spec["min"] <= amount <= spec["max"]:
+        return None, None, f"The amount must be between {fmt_int(spec['min'])} and {fmt_int(spec['max'])}."
     return s, amount, None
 
 
@@ -402,19 +499,61 @@ def hours_text(sec):
     return f"about {h:.1f} hours" if h < 10 else f"about {round(h)} hours"
 
 
-def estimate(method, s, amount, start=None, left=None, scale=1.0):
-    """Time and expected primes for a run, from the measured speeds. All values are estimates."""
-    r = rates()
+def expected_primes(s, amount, batch):
     eng, v = s["engine"], s["value"]
-    sec, primes, notes, batch = STARTUP[eng], 0.0, [], None
-    digits = s["digits"]
+    if eng in ("factory", "deep", "proven_small", "kara", "step"):
+        return amount
+    if eng == "roof_ntt":
+        return amount * batch * chance(10 ** 9, 32 * v)
+    if eng == "proven_big":
+        return amount * batch * chance(10 ** 13 if s.get("sieved_list") else 10 ** 9, 32 * v)
+    if eng == "spiral":
+        return amount * SPIRAL_HIT.get(v, 0.0) if v in SPIRAL_HIT else None
+    if eng == "wheel":
+        return PI.get(v) or v / (math.log(v) - 1.08)
+    return None
+
+
+def estimate(method, s, amount, start=None, left=None, scale=1.0, batch=None, measured=None):
+    """Time and expected primes. Tested sizes: from the project's measured speeds. Other sizes: from a speed the panel
+    measured on this computer at or near the size, if any; else no time estimate (seconds = None)."""
+    eng, v, digits = s["engine"], s["value"], s["digits"]
+    batch = batch or (s["amount"].get("batch") if s["amount"]["kind"] == "batches" else (amount if eng == "spiral" else None))
+    primes = expected_primes(s, amount, batch)
+    notes = list(s.get("notes", []))
+    if not s.get("tested"):
+        if measured:
+            spt = measured["sec_per_test"] * (digits / measured["digits"]) ** 2.5
+            if eng in ("factory", "deep", "proven_small"):
+                ppt = measured.get("primes_per_test")
+                tests = amount / ppt if ppt else None
+            elif eng == "kara":
+                p = chance(10 ** 9, 32 * v)
+                tests = math.ceil(amount / (2048 * p)) * 2048
+            elif eng == "wheel":
+                tests = v
+            elif eng == "step":
+                ppt = measured.get("primes_per_test")
+                tests = amount / ppt if ppt else amount / step_chance(digits, step_limit(digits))
+            else:
+                tests = amount * batch
+            if tests:
+                sec = STARTUP[eng] + tests * spt
+                notes.insert(0, f"Untested size. Speed measured on this computer on {measured['date']}"
+                                + ("" if measured["digits"] == digits else f" at {fmt_int(measured['digits'])} digits") + ".")
+                return {"seconds": sec, "primes": primes, "notes": notes, "batch": batch, "long": sec > 3600,
+                        "time_text": hours_text(sec), "untested": True, "measured": measured}
+        notes.insert(0, "Untested size: no time estimate. The panel will measure the speed in the first minute and then show the time left.")
+        return {"seconds": None, "primes": primes, "notes": notes, "batch": batch, "long": False,
+                "time_text": "No time estimate (untested size)", "untested": True}
+    r = rates()
+    sec = STARTUP[eng]
     if eng in ("factory", "deep", "proven_small"):
         pps = interp(r[eng]["pps"], digits)
         tps = interp(r[eng]["tps"], digits)
         if eng == "deep":
             pps *= 0.9                                    # the find loop paces itself to about one second a step
         sec += max(1.0, amount / pps)
-        primes = amount
         notes.append(f"Measured speed near this size: about {fmt_big(pps)} primes a second ({fmt_big(tps)} numbers tested a second).")
         if eng == "deep":
             notes.append("The first run on a computer builds a list of the primes up to a billion (about a minute, 200 MB).")
@@ -423,48 +562,47 @@ def estimate(method, s, amount, start=None, left=None, scale=1.0):
         p = chance(10 ** 9, 32 * v)
         nb = math.ceil(amount / (2048 * p))                   # the find loop tests 2,048 candidates at a time
         sec += nb * 2048 / tps + math.ceil(amount / 10) * {208: 0.5, 520: 1.5, 1040: 6.0}.get(v, 5.0)   # + PARI's checks
-        primes = amount
         notes.append(f"Tests about {tps:,.1f} candidates a second; about one in {round(1 / p):,} is prime, so one prime every "
                      f"{hours_text(1 / (tps * p))[6:]}. The time is random: it can be half or twice this.")
     elif eng in ("roof_ntt", "proven_big"):
-        batch = scaled_batch(s["amount"]["batch"], scale)
-        tps = r[eng][v] * batch / s["amount"]["batch"]
-        depth = 10 ** 9 if eng == "roof_ntt" else 10 ** 13
-        p = chance(depth, 32 * v)
+        full = s["amount"]["batch"]
+        tps = r[eng][v] * batch / full
+        p = chance(10 ** 9 if eng == "roof_ntt" else 10 ** 13, 32 * v)
         per_batch = batch / tps
-        sec += amount * per_batch
-        primes = amount * batch * p
-        cpu = {2496: 120, 3136: 180, 1040: 5, 10496: 600}.get(v, 60)   # the checks on the processor, per prime
-        sec += primes * cpu
+        sec += amount * per_batch + primes * {2496: 120, 3136: 180, 1040: 5, 10496: 600}.get(v, 60)
         notes.append(f"One batch of {fmt_int(batch)} candidates takes {hours_text(per_batch)}; about one candidate in "
                      f"{round(1 / p):,} is prime.")
-        if batch != s["amount"]["batch"]:
-            notes.append(f"Batch made smaller for your card's memory ({fmt_int(s['amount']['batch'])} → {fmt_int(batch)}).")
-        if eng == "proven_big" and left is not None and left < amount * batch:
-            notes.append(f"Only {fmt_int(left)} prepared candidates are left at this size.")
     elif eng == "spiral":
         sp = r["spiral"][v]
-        batch = amount
         (b0, t0), (b1, t1) = sp["steps"]
         step = t0 if batch <= b0 else t0 + (t1 - t0) * (batch - b0) / (b1 - b0)
         gpu = sp["bits"] * step
-        primes = batch * SPIRAL_HIT[v]
         sec += gpu + SPIRAL_CPU[v] * (1 - math.exp(-primes))
         notes.append(f"Graphics card part: {hours_text(gpu)}. Each prime found then needs {hours_text(SPIRAL_CPU[v])} "
                      f"on the processor for its proof (several at once).")
         notes.append("Expected primes are based on the 7 found in the first two batches, so they are rough.")
+    elif eng == "step":
+        t = STEP_TESTED[v]
+        p = step_chance(digits, step_limit(digits))
+        tps = t["tps"] * (batch or t["batch"]) / t["batch"] if batch and batch < t["batch"] else t["tps"]
+        proof = t["proof8"] or step_proof_seconds(digits)
+        sec += t["sieve"] + amount / (p * tps) + amount * (proof + 30)
+        notes.append(f"Sieve about {hours_text(t['sieve'])[6:]}; the card tests about {tps:.2f} candidates a second and about one in "
+                     f"{round(1 / p):,} is prime (from round 39), so the time is partly luck. Each prime then needs about "
+                     f"{hours_text(proof)[6:]} to prove on 8 processor threads (longer if the processor is busy).")
     elif eng == "wheel":
         above = max(0, v - 10 ** 9)
         sec += above * r["wheel"] * (1 + 0.15 * max(0, math.log10(max(v, 1e11)) - 11))
-        primes = PI.get(v) or v / (math.log(v) - 1.08)
         notes.append("Primes up to a billion come from the stored list; the graphics card makes the rest.")
         if v > 10 ** 11:
             notes.append("Measured up to 10¹¹; beyond that the time is extrapolated.")
     return {"seconds": sec, "primes": primes, "notes": notes, "batch": batch, "long": sec > 3600,
-            "time_text": hours_text(sec)}
+            "time_text": hours_text(sec), "untested": False}
 
 
 def primes_text(primes, kind):
+    if primes is None:
+        return "an unknown number of primes (no measurements at this size)"
     if kind == "primes":
         return f"{fmt_int(primes)} primes (it stops when it has them)"
     if primes >= 100:
@@ -477,9 +615,25 @@ def primes_text(primes, kind):
 
 
 # ---------------------------------------------------------------- the primes file
-FILE_CAP = 2 * 10 ** 9             # one run never writes more than this
-FILE_TICK = 200 * 10 ** 6           # above this the page asks for a tick, as for long runs
-KEEP_N_MAX = 10 ** 7                # the largest-N list is held in memory until the count finishes
+FILE_TICK = 200 * 10 ** 6           # above this the page asks for a tick, as for long runs; refused only if the disk is too small
+
+
+def free_ram():
+    """Free memory of the computer (bytes), or None if it cannot be read."""
+    try:
+        import ctypes
+
+        class MS(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                        ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
+                        ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                        ("ullAvailVirtual", ctypes.c_ulonglong), ("sullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        m = MS()
+        m.dwLength = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return int(m.ullAvailPhys)
+    except Exception:
+        return None
 FIND_ENGINES = ("factory", "deep", "proven_small")
 
 
@@ -517,8 +671,12 @@ def output_plan(method, s, amount, body, free_bytes=None):
             n, err = check_int(n, "number of primes to keep")
             if err:
                 return None, err
-            if not 1 <= n <= KEEP_N_MAX:
-                return None, f"Keep between 1 and {fmt_int(KEEP_N_MAX)} of the largest primes (10 million at most, held in memory until the end)."
+            if n < 1:
+                return None, "Keep at least 1 prime."
+            ram = free_ram()
+            if ram and 24 * min(n, approx_pi(x)) > 0.5 * ram:          # the list is held in memory until the count ends
+                return None, (f"Keeping the largest {fmt_big(n)} primes needs about {fmt_bytes(24 * min(n, approx_pi(x)))} of the "
+                              f"computer's memory until the count ends; it has {fmt_bytes(ram)} free. Keep fewer, or keep a range instead.")
             lines = min(n, approx_pi(x))
             plan.update(n=n, lines=lines, bytes=lines * width,
                         text=f"The largest {fmt_int(min(n, round(lines)))} primes up to {fmt_big(x)}, written when the count finishes.")
@@ -558,14 +716,13 @@ def output_plan(method, s, amount, body, free_bytes=None):
             plan["warning"] = (f"Each number has about {fmt_int(s['digits'])} digits, so every prime adds about "
                                f"{fmt_bytes(s['digits'])} to the file.")
     b = plan["bytes"]
-    if b > FILE_CAP:
-        return None, (f"That file would be about {fmt_bytes(b)}, more than the 2 GB one run may write. "
-                      "Keep fewer primes or a shorter range.")
     if free_bytes is not None and b > free_bytes - 10 ** 9:
-        return None, f"That file would be about {fmt_bytes(b)}, but the disk has only {fmt_bytes(free_bytes)} free."
+        return None, (f"That file would be about {fmt_bytes(b)}, but the disk has only {fmt_bytes(free_bytes)} free "
+                      "(and 1 GB is left spare). Keep fewer primes or a shorter range.")
     plan["needs_tick"] = b > FILE_TICK
     if plan.get("lines"):
-        plan["size_text"] = f"about {fmt_big(round(plan['lines']))} lines, about {fmt_bytes(b)}"
+        plan["size_text"] = (f"about {fmt_big(round(plan['lines']))} lines, about {fmt_bytes(b)}"
+                             + (f"; the disk has {fmt_bytes(free_bytes)} free" if free_bytes else ""))
     return plan, None
 
 
@@ -605,3 +762,52 @@ def proof_estimate(digits):
             "basis": (f"From the proofs timed in round 25 (results/ecpp_time.json): {len(rows)} roof primes from "
                       f"{fmt_int(min(r['digits'] for r in rows))} to {fmt_int(biggest['digits'])} digits, the largest taking "
                       f"{hours_text(biggest['seconds_proof'])}; the time grows like digits^{k:.1f}. It can be off by a factor of two or three.")}
+
+
+# ---------------------------------------------------------------- the step-changing spiral (gpu/gpu_step.py, formulas/step_proof.py)
+STEP_ROWS = 40                       # b = 1 .. 40
+STEP_MIN_DIGITS = 300
+STEP_CARD_FROM = 2000                # below this the processor (GMP, a pool) tests the candidates; the card is not worth starting
+STEP_TESTED = {1500: {"tps": 7.05, "batch": 4096, "proof8": 111.0, "sieve": 95.0 * 1500 / 3300},
+               3300: {"tps": 4096 / 3300.0, "batch": 4096, "proof8": None, "sieve": 95.0}}
+STEP_RICH = 2.4                      # observed: 7 primes in 4,096 sieved candidates at 20,300 digits, 2.4 times the plain rule
+
+
+def step_width(m):
+    return min(400, m)
+
+
+def step_digits(m, a0=0, b=1):
+    """Digits of N(z, m) = |z (z+1) ... (z+m-1) - i|^2 for z = a0 + b i (from logarithms; the server has no big-number library to spare)."""
+    if m > 100000:                                             # very large m: Stirling (lgamma) is exact enough and fast
+        lo = max(a0, 1)
+        return int(2 * (math.lgamma(lo + m) - math.lgamma(lo)) / math.log(10)) + 1
+    return int(sum(math.log10((a0 + k) ** 2 + b * b) for k in range(m))) + 1
+
+
+def step_m_for(d):
+    """The fewest steps whose smallest candidate (first column, first row) has at least d digits."""
+    lo, hi = 8, 16
+    while step_digits(hi) < d:
+        hi *= 2
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if step_digits(mid) >= d:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+def step_limit(digits):
+    return 10 ** 7 if digits < 5000 else 10 ** 8
+
+
+def step_proof_seconds(digits, workers=8):
+    """From the measured proofs (round 38: 3,000 digits 7 s and 8,400 digits 111 s on eight processes)."""
+    k = math.log(111 / 7) / math.log(8400 / 3000)
+    return 7.0 * (digits / 3000) ** k * (8 / max(1, min(8, workers))) ** 0.8
+
+
+def step_chance(digits, limit):
+    return min(1.0, STEP_RICH * chance(limit, digits / LOG10_2))

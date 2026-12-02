@@ -1,0 +1,152 @@
+{
+  "zeros": 10142,
+  "seconds_to_find_them": 3.251875200003269,
+  "zeros_per_second": 3118.815875833674,
+  "52A": {
+    "100000-1000000": {
+      "round 41's (high waves count less)": 0.5728355506415902,
+      "all waves equal": 0.5839187741254148,
+      "bell-shaped taper": 0.5678961280616258,
+      "high waves count more": 0.5737555156002064,
+      "fitted by the computer in 20 bands": 0.5838689156329251,
+      "best": "all waves equal",
+      "gain": 0.011083223483824622
+    },
+    "1000000-10000000": {
+      "round 41's (high waves count less)": 0.5196521692572289,
+      "all waves equal": 0.5225370808642285,
+      "bell-shaped taper": 0.5182901359632623,
+      "high waves count more": 0.519766557230164,
+      "fitted by the computer in 20 bands": 0.5223621475821958,
+      "best": "all waves equal",
+      "gain": 0.0028849116069995517
+    },
+    "52A": false
+  },
+  "52B": {
+    "bits_per_wave": [
+      0.264643568006959,
+      0.288197582979194,
+      0.24289022383398398,
+      0.1594818714739313
+    ],
+    "52B": false
+  },
+  "52C": {
+    "bits_per_wave_with_half": [
+      0.2962534247775751,
+      0.29926336409669224,
+      0.2559571510168967,
+      0.18724268562405752
+    ],
+    "52C": true
+  },
+  "table": {
+    "all": {
+      "waves": 10142,
+      "rows": [
+        {
+          "range": [
+            10000,
+            100000
+          ],
+          "survivors": 14231,
+          "sampled": 14231,
+          "auc": 0.7821103089769337,
+          "bits_per_survivor": 0.18860340571474796,
+          "bits_in_range": 2684.015066726578,
+          "bits_per_wave": 0.264643568006959
+        },
+        {
+          "range": [
+            100000,
+            1000000
+          ],
+          "survivors": 142134,
+          "sampled": 142134,
+          "auc": 0.5952068821578634,
+          "bits_per_survivor": 0.020564396179485453,
+          "bits_in_range": 2922.8998865749854,
+          "bits_per_wave": 0.288197582979194
+        },
+        {
+          "range": [
+            1000000,
+            10000000
+          ],
+          "survivors": 1421532,
+          "sampled": 1421532,
+          "auc": 0.5282207151592502,
+          "bits_per_survivor": 0.0017329139619257712,
+          "bits_in_range": 2463.3926501242654,
+          "bits_per_wave": 0.24289022383398398
+        },
+        {
+          "range": [
+            10000000,
+            100000000
+          ],
+          "survivors": 14215248,
+          "sampled": 2000000,
+          "auc": 0.5075184443922666,
+          "bits_per_survivor": 0.0001137838144286059,
+          "bits_in_range": 1617.4651404886113,
+          "bits_per_wave": 0.1594818714739313
+        }
+      ]
+    },
+    "half": {
+      "waves": 4520,
+      "rows": [
+        {
+          "range": [
+            10000,
+            100000
+          ],
+          "survivors": 14231,
+          "sampled": 14231,
+          "auc": 0.704304597921787,
+          "bits_per_survivor": 0.0940949673244775,
+          "bits_in_range": 1339.0654799946394,
+          "bits_per_wave": 0.2962534247775751
+        },
+        {
+          "range": [
+            100000,
+            1000000
+          ],
+          "survivors": 142134,
+          "sampled": 142134,
+          "auc": 0.564630112181361,
+          "bits_per_survivor": 0.009516867221896583,
+          "bits_in_range": 1352.6704057170489,
+          "bits_per_wave": 0.29926336409669224
+        },
+        {
+          "range": [
+            1000000,
+            10000000
+          ],
+          "survivors": 1421532,
+          "sampled": 1421532,
+          "auc": 0.5193873257744644,
+          "bits_per_survivor": 0.0008138587964227137,
+          "bits_in_range": 1156.926322596373,
+          "bits_per_wave": 0.2559571510168967
+        },
+        {
+          "range": [
+            10000000,
+            100000000
+          ],
+          "survivors": 14215248,
+          "sampled": 2000000,
+          "auc": 0.5054380214629519,
+          "bits_per_survivor": 5.953726160955757e-05,
+          "bits_in_range": 846.33693902074,
+          "bits_per_wave": 0.18724268562405752
+        }
+      ]
+    }
+  }
+}

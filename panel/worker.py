@@ -79,6 +79,9 @@ class PrimeFile:
             self.fh.close()
 
 
+LIST_MAX = 5000                        # primes listed on the page and in the run's record; the file has them all
+
+
 class Primes:
     """Numbers the prime events (the sample shown on the page) and keeps count."""
 
@@ -87,8 +90,54 @@ class Primes:
 
     def add(self, formula, digits, label, **details):
         self.n += 1
-        emit("prime", id=self.n, formula=formula, digits=int(digits), label=label, details=details)
+        if self.n <= LIST_MAX:
+            emit("prime", id=self.n, formula=formula, digits=int(digits), label=label, details=details)
         return self.n
+
+
+def gmp_check(N):
+    """An independent look on the processor with GMP: (is it prime?, how it was checked)."""
+    import gmpy2
+    N = gmpy2.mpz(N)
+    d = int(N.bit_length() * 0.30103) + 1
+    if d <= 2000:
+        return bool(gmpy2.is_prime(N, 25)), "double-checked on the processor (GMP, 25 Miller-Rabin rounds)"
+    if d <= 20000:
+        return bool(gmpy2.is_strong_prp(N, 3)), "double-checked on the processor (GMP strong test to base 3)"
+    return bool(gmpy2.is_fermat_prp(N, 3)), "double-checked on the processor (GMP Fermat test to base 3)"
+
+
+class Checker:
+    """At untested sizes: every listed prime is re-checked with GMP before it is listed, and in the first batch a sample
+    of 8 candidates the card called composite is re-checked too. Any disagreement stops the run."""
+
+    def __init__(self, on, digits=0):
+        self.on, self.sampled = on, False
+        self.size = 8 if digits <= 20000 else 2                  # GMP takes minutes per number above 20,000 digits
+
+    def fail(self, text):
+        emit("recheck_failed", text=text)
+        raise SystemExit("A re-check on the processor disagreed with the graphics card: " + text)
+
+    def prime(self, N, name):
+        if not self.on:
+            return {}
+        ok, how = gmp_check(N)
+        if not ok:
+            self.fail(f"the card said {name} is (probably) prime, GMP says it is not.")
+        return {"recheck": how}
+
+    def composites(self, values, name_of=str):
+        if not self.on or self.sampled or not values:
+            return
+        self.sampled = True
+        vals = values[:self.size]
+        for N in vals:
+            ok, _ = gmp_check(N)
+            if ok:
+                self.fail(f"the card said {name_of(N)} is not prime, GMP says it is.")
+        emit("recheck", composites_checked=len(vals), agree=True,
+             text=f"{len(vals)} candidates the graphics card called composite were re-checked with GMP: all composite.")
 
 
 def used(text, **constants):
@@ -121,9 +170,18 @@ def run_factory(digits, count, start, opt, **_):
     emit("phase", text=f"Testing n² + n + A from n = {f.n0:,} on the graphics card")
     out, tests, total = Primes(), 0, 0
     first = f.n0
+    chk = Checker(opt["check"])
     note = used(f"n² + n + A, with A = the {len(str(a))}-digit constant A, about to try n from {first:,}.", A=a)
     while out.n < count:
+        n_before = f.n0
         hits, n = f.step()
+        if chk.on and not chk.sampled:                        # 8 sieve survivors the card called composite
+            import gmpy2
+            hitset = set(cp.asnumpy(hits[:100000]).tolist())
+            sieve = gmpy2.primorial(10 ** 4) // 2
+            comp = [f.value(x) for x in range(n_before, n_before + 20000)
+                    if x not in hitset and gmpy2.gcd(f.value(x), sieve) == 1][:8]
+            chk.composites(comp)
         tests += n
         total += len(hits)
         note = used(f"n² + n + A, with A = the {len(str(a))}-digit constant A, tried for n from {first:,} to {f.n0 - 1:,}.", A=a)
@@ -131,7 +189,8 @@ def run_factory(digits, count, start, opt, **_):
         for x in cp.asnumpy(hits[:count - out.n]).tolist():
             v = f.value(int(x))
             ok = bool(pari(f"ispseudoprime({v})"))           # the find command asserts this for every prime it prints
-            out.add("n² + n + A", len(str(v)), "probable" if ok else "failed the check", n=str(x))
+            out.add("n² + n + A", len(str(v)), "probable" if ok else "failed the check", n=str(x),
+                    **(chk.prime(v, f"n = {x}") if out.n < LIST_MAX else {}))
             listed.append(line(f"n^2 + n + A, n = {x}", len(str(v)), "probable" if ok else "failed the check", v if opt["full"] else None))
         if opt["keep"] == "all":
             rest = cp.asnumpy(hits[len(listed):]).tolist()
@@ -156,7 +215,8 @@ def deep_step(f):
     a = f.a
     f.n0 += s
     flags = f.fermat(ns)
-    return [f.value(int(x), a) for x in cp.asnumpy(ns[flags == 1]).tolist()], len(ns)
+    comp = [f.value(int(x), a) for x in cp.asnumpy(ns[flags == 0][:8]).tolist()]
+    return [f.value(int(x), a) for x in cp.asnumpy(ns[flags == 1]).tolist()], len(ns), comp
 
 
 def run_deep(nl, count, start, opt, **_):
@@ -170,11 +230,13 @@ def run_deep(nl, count, start, opt, **_):
     emit("next", start=seed + 1)                              # the next run, even after a stop, uses a new A
     f.limit = f.batch = min(f.batch, 1 << 14)                 # run(pace=1.0), as the find command does
     out, tests, total = Primes(), 0, 0
+    chk = Checker(opt["check"])
     note = used(f"2^b − (n² + n + A), with b = {f.b} and A = {f.a}, about to try n from 1.", b=f.b, A=f.a)
     while out.n < count:
         t1 = time.perf_counter()
         a_was = f.a
-        hits, n = deep_step(f)
+        hits, n, comp = deep_step(f)
+        chk.composites(comp, lambda N: f"2^{f.b} - {(1 << f.b) - N}")
         if f.a != a_was:
             note = used(f"2^b − (n² + n + A), with b = {f.b}; A changed to {f.a} after n reached about 2.1 billion.", b=f.b, A=f.a)
         note = used(f"2^b − (n² + n + A), with b = {f.b} and A = {f.a}, tried for n from 1 to {f.n0 - 1:,}.", b=f.b, A=f.a)
@@ -185,7 +247,8 @@ def run_deep(nl, count, start, opt, **_):
         total += len(hits)
         listed = hits[:count - out.n]
         for v in listed:
-            out.add(f"2^{f.b} − {(1 << f.b) - v}", len(str(v)), "probable")
+            out.add(f"2^{f.b} − {(1 << f.b) - v}", len(str(v)), "probable",
+                    **(chk.prime(v, f"2^{f.b} - {(1 << f.b) - v}") if out.n < LIST_MAX else {}))
         keep = hits if opt["keep"] == "all" else listed
         pf.write([line(f"2^{f.b} - {(1 << f.b) - v}", len(str(v)), "probable", v if opt["full"] else None) for v in keep])
         emit("progress", unit="primes", done=out.n, total=count, tests=tests, found_total=total)
@@ -205,6 +268,7 @@ def run_kara(nl, count, start, opt, **_):
     emit("constants", A=str(f.a), bits=f.b, first_n=f.n0)
     emit("phase", text=f"Testing 2^{f.b} − (n² + n + A) on the graphics card, 2,048 at a time")
     out, tested, ids, batches = Primes(), 0, [], 0
+    chk = Checker(opt["check"])
     first = f.n0
     note = used(f"2^b − (n² + n + A), with b = {f.b} and A = {f.a}, about to try n from {first:,}.", b=f.b, A=f.a)
     while out.n < count:
@@ -217,9 +281,13 @@ def run_kara(nl, count, start, opt, **_):
         tested += len(ns)
         batches += 1
         rows = []
+        chk.composites([f.value(int(k)) for k in cp.asnumpy(ns)[~flags][:8].tolist()],
+                       lambda N: f"2^{f.b} - {(1 << f.b) - N}")
         for k in cp.asnumpy(ns)[flags].tolist():
             c = k * k + k + f.a
-            ids.append((out.add(f"2^{f.b} − {c}", len(str(f.value(k))), "probable"), c))
+            if chk.on:
+                emit("phase", text=f"Re-checking 2^{f.b} − {c} on the processor with GMP")
+            ids.append((out.add(f"2^{f.b} − {c}", len(str(f.value(k))), "probable", **chk.prime(f.value(k), f"2^{f.b} - {c}")), c))
             rows.append(line(f"2^{f.b} - {c}", digits_of(f.b), "probable", f.value(k) if opt["full"] else None))
         pf.write(rows)
         emit("progress", unit="primes", done=out.n, total=count, tests=tested, found_total=out.n, batches=batches)
@@ -248,6 +316,7 @@ def run_roof_ntt(nl, batches, start, batch, work, opt, **_):
     emit("constants", A=str(f.A), bits=f.b, first_n=f.m0)
     b, A, digits = f.b, f.A, digits_of(f.b)
     out, tested, found = Primes(), 0, []
+    chk = Checker(opt["check"], digits)
     first = f.m0
     note = used(f"2^b − (n² + n + A), with b = {b} and A = {A}, n from {first:,} (survivors of the sieve to a billion).", b=b, A=A)
     for k in range(batches):
@@ -267,6 +336,9 @@ def run_roof_ntt(nl, batches, start, batch, work, opt, **_):
             os.remove(f.checkpoint)
         flags = cp.asnumpy(flags).astype(bool)
         tested += len(ns)
+        if chk.on and not chk.sampled:
+            emit("phase", text="Re-checking a sample of the candidates the card called composite, with GMP on the processor")
+        chk.composites([(1 << b) - f.c(int(n)) for n in cp.asnumpy(ns)[~flags][:8].tolist()], lambda N: f"2^{b} - {(1 << b) - N}")
         for n in cp.asnumpy(ns)[flags].tolist():
             c = f.c(int(n))
             found.append((out.add(f"2^{b} − {c}", digits, "checking", n=str(n)), c))
@@ -335,22 +407,25 @@ def run_proven_big(nl, batches, start, batch, work, opt, **_):
     import gpu_proven_big as pb
     import gpu_trillion as gt
     from gpu_under import cp
+    import gpu_proven_ntt as gpn
+    has_list = os.path.exists(os.path.join(_paths.ROOT, "results", f"sieved_{nl}.npz"))
     if nl >= 2000:
-        import gpu_proven_ntt as gpn
-        cls = gpn.Fast                                        # the sieve to 10^13 and the transform squaring
+        cls = gpn.Fast if has_list else gpn.ProvenNTT        # transform squaring; sieve to 10^13 where the list exists
     else:
-        cls = gt.Sieved                                       # the sieve to 10^13 and Karatsuba
+        cls = gt.Sieved if has_list else pb.ProvenBig        # Karatsuba; sieve to 10^13 where the list exists, else to 10^9
     f = cls(nl)
     f.checkpoint = os.path.join(work, f"checkpoint_proven_{nl}.npz")
     f.m0 = max(1, start)
     digits = digits_of(f.b)
     pf = opt["file"]([f"Proven shape 2^{f.b} - n*2^{f.a} + 1, proven by Proth's theorem (GPU, then GMP and PARI on the processor)",
                       "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
-    emit("constants", bits=f.b, a_bits=f.a, first_m=f.m0, sieved_to=int(f.depth))
+    emit("constants", bits=f.b, a_bits=f.a, first_m=f.m0, sieved_to=int(getattr(f, "depth", 10 ** 9)))
     out, tested = Primes(), 0
+    chk = Checker(opt["check"], digits)
     first = f.m0
-    note = used(f"2^b − n·2^a + 1, with b = {f.b}, a = {f.a} and n = 3m, m taken from the list sieved to 10 trillion "
-                f"(results/sieved_{nl}.npz), from m = {first:,}.", b=f.b, a=f.a)
+    where = (f"m taken from the list sieved to 10 trillion (results/sieved_{nl}.npz)" if has_list else
+             "m taken from the survivors of the program's own sieve to a billion (no deeper list exists for this size)")
+    note = used(f"2^b − n·2^a + 1, with b = {f.b}, a = {f.a} and n = 3m, {where}, from m = {first:,}.", b=f.b, a=f.a)
     for k in range(batches):
         if os.path.exists(f.checkpoint):
             ck = np.load(f.checkpoint)
@@ -360,7 +435,7 @@ def run_proven_big(nl, batches, start, batch, work, opt, **_):
             emit("phase", text=f"Batch {k + 1} of {batches}: carrying on a stopped batch from {1 - hi / f.b:.1%}")
             flags = f.test(ms, progress=[time.perf_counter(), 15], state=state, hi=hi, save_every=300)
         else:
-            left = len(f.deep) - int(np.searchsorted(f.deep, np.uint64(f.m0)))
+            left = len(f.deep) - int(np.searchsorted(f.deep, np.uint64(f.m0))) if has_list else batch
             if left < batch:
                 raise SystemExit(f"Only {left:,} prepared candidates are left at this size; a batch needs {batch:,}.")
             ms = f.next_batch(batch)
@@ -373,10 +448,13 @@ def run_proven_big(nl, batches, start, batch, work, opt, **_):
         tested += len(ms)
         found = [int(m) for m in cp.asnumpy(ms)[flags].tolist()]
         ids = [out.add(f"2^{f.b} − {3 * m}·2^{f.a} + 1", digits, "checking", m=str(m)) for m in found]
-        left = len(f.deep) - int(np.searchsorted(f.deep, np.uint64(f.m0)))
+        left = len(f.deep) - int(np.searchsorted(f.deep, np.uint64(f.m0))) if has_list else None
         emit("next", start=f.m0, left=left)
-        note = used(f"2^b − n·2^a + 1, with b = {f.b}, a = {f.a} and n = 3m, m taken from the list sieved to 10 trillion "
-                    f"(results/sieved_{nl}.npz), m from {first:,} to {f.m0 - 1:,}.", b=f.b, a=f.a)
+        note = used(f"2^b − n·2^a + 1, with b = {f.b}, a = {f.a} and n = 3m, {where}, m from {first:,} to {f.m0 - 1:,}.", b=f.b, a=f.a)
+        if chk.on and not chk.sampled:
+            emit("phase", text="Re-checking a sample of the candidates the card called composite, with GMP on the processor")
+        chk.composites([f.value(int(m)) for m in cp.asnumpy(ms)[~flags][:8].tolist()],
+                       lambda N: f"2^{f.b} - {((1 << f.b) + 1 - N) // (1 << f.a)}*2^{f.a} + 1")
         if found:
             emit("phase", text=f"Batch {k + 1}: proving {len(found)} prime(s) on the processor (GMP and PARI)")
         for i, m in zip(ids, found):                          # the proof: Proth's criterion again, on the CPU, twice
@@ -398,21 +476,41 @@ def run_spiral(L, count, start, work, opt, **_):
     import gpu_spiral as gs
     import gpu_spiral2 as g2
     import spiral_lab as sl
+    import catalog
     skip = max(0, start)
-    z = np.load(gs.sieved_path(L))
+    path = catalog.spiral_list(L)
+    if not os.path.exists(path):                              # build the list (Spiral.sieve, as gpu_spiral.py sieve does)
+        emit("phase", text=f"Stage 1: building the candidate list for L = {L:,} (sieve with the primes 1 mod {4 * L:,} below 4 billion)")
+        emit("batch", size=0)
+        s0 = g2.Spiral2(L)
+        a, b, fac, ps, secs = s0.sieve(s0.nmax // 2, s0.nmax)
+        keep = fac == 0
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        np.savez(path, a=a[keep], b=b[keep])
+        emit("phase", text=f"Stage 1 done: {len(a):,} candidates, {int(keep.sum()):,} left after the sieve ({secs:.0f} s); "
+                           f"kept in {path}")
+        del s0
+        free_gpu()
+    z = np.load(path)
     za, zb = z["a"][skip:skip + count], z["b"][skip:skip + count]
     if len(za) < count:
         raise SystemExit(f"Only {len(za):,} prepared candidates are left at L = {L}.")
     f = g2.Spiral2(L)
+    chk = Checker(opt["check"], len(str(sl.spiral(int(za[0]), int(zb[0]), L))) if len(za) else 0)
     pf = opt["file"]([f"Spiral formula |(a + bi)^{L} - i|^2; proven by the curve proof on the processor",
                       "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
     emit("constants", L=L, first_in_list=skip, list_length=int(len(z["a"])))
     note = used(f"|z^L − i|², with L = {L} and z = a + bi taken from positions {skip:,} to {skip + len(za) - 1:,} of the "
-                f"prepared list of {len(z['a']):,} candidates (results/spiral_sieved_{L}.npz).", L=L)
+                f"prepared list of {len(z['a']):,} candidates ({os.path.relpath(path, _paths.ROOT)}).", L=L)
     emit("batch", size=int(len(za)))
     emit("phase", text=f"Testing {len(za):,} candidates on the graphics card (list positions {skip:,} to {skip + len(za) - 1:,})")
     flags = f.test(za, zb, progress=[time.perf_counter(), 15])
     found = [(int(a), int(b)) for a, b, fl in zip(za, zb, flags) if fl == 1]
+    if (flags == 2).any():
+        emit("phase", text=f"{int((flags == 2).sum())} candidate(s) had an unsettled carry and were not decided")
+    if chk.on:
+        emit("phase", text="Re-checking a sample of the candidates the card called composite, with GMP on the processor")
+        chk.composites([sl.spiral(int(a), int(b), L) for a, b, fl in zip(za, zb, flags) if fl == 0][:8])
     del f
     free_gpu()
     out = Primes()
@@ -502,12 +600,119 @@ def run_wheel(x, opt, **_):
     return f"{total:,} primes up to {x:,}" + (f"; the known count is {known:,}: {'the same' if known == total else 'DIFFERENT'}" if known else "")
 
 
+# ------------------------------------------------------------------ step-changing spiral (gpu/gpu_step.py, gpu/gpu_step_sieve.py, formulas/step_proof.py)
+def _step_try(args):
+    """formulas/step_proof.py's own test of one candidate (trial division, then Fermat to base 3 with GMP)."""
+    import step_proof as stp
+    return stp._try(args)
+
+
+def run_step(m, count, start, batch, work, opt, **_):
+    """Sieve a block of columns on the card, test the survivors (on the card from 2,000 digits, else with GMP on the
+    processor), then confirm each find with GMP and PARI's BPSW and prove it (step_proof.prove). As gpu_step.hunt does,
+    without its record in results/gpu_step.json."""
+    from multiprocessing import Pool
+    import gmpy2
+    import catalog
+    import gpu_step as gs
+    import step_proof as stp
+    from cypari import pari
+    from gpu_under import cp
+    pari.allocatemem(2 * 10 ** 9, silent=True)
+    width, rows = catalog.step_width(m), list(range(1, catalog.STEP_ROWS + 1))
+    workers = min(8, os.cpu_count() or 1)
+    a0, pos = divmod(max(0, start), 10 ** 6)
+    digits0 = len(str(stp.number((a0, 1), m)))
+    limit = catalog.step_limit(digits0)
+    on_card = digits0 >= catalog.STEP_CARD_FROM
+    chk = Checker(opt["check"], digits0)
+    pf = opt["file"]([f"Step-changing spiral |z(z+1)...(z+{m - 1}) - i|^2, {m} steps; every prime proven by step_proof.prove",
+                      "columns: formula with z and m, digits, kind, proof seconds" + (", the number in full" if opt["full"] else "")])
+    out, tested, proven = Primes(), 0, 0
+    p_guess = catalog.step_chance(digits0, limit)
+    emit("step_rate", p=p_guess)
+    note = ""
+    while proven < count:
+        # ---- 1. sieve this block of columns on the card
+        emit("phase", text=f"Sieving columns {a0:,} to {a0 + width - 1:,}, rows 1 to {len(rows)}, on the graphics card "
+                           f"with the primes 1 mod 4 up to {limit:,}")
+        t1 = time.perf_counter()
+        zs = gs.sieved(m, a0, width, rows, limit)
+        sieve_s = time.perf_counter() - t1
+        total_block = width * len(rows)
+        note = used(f"|z(z+1)···(z+m−1) − i|² with m = {m:,} steps; z = a + bi for columns a = {a0:,} to {a0 + width - 1:,} and rows "
+                    f"b = 1 to {len(rows)}; sieved to {limit:,}, which left {len(zs):,} of {total_block:,} candidates "
+                    f"({sieve_s:.0f} s); starting at candidate {pos:,} of them.", m=m)
+        part_all = zs[pos:]
+        i = 0
+        while i < len(part_all) and proven < count:
+            # ---- 2. test a batch (on the card, or with GMP on the processor below 2,000 digits)
+            part = part_all[i:i + (batch if on_card else 4 * workers)]
+            Ns = [stp.number(z, m) for z in part]
+            if on_card:
+                emit("batch", size=len(part))
+                emit("phase", text=f"Testing {len(part):,} candidates on the graphics card (Fermat test to base 3)")
+                f = gs.Step(gs.nl_for(Ns))
+                flags = [bool(x) for x in f.test(Ns, progress=[time.perf_counter(), 15])]
+                del f
+                cp.get_default_memory_pool().free_all_blocks()
+                chk.composites([N for N, fl in zip(Ns, flags) if not fl][:8], lambda N: "a candidate")
+            else:
+                emit("phase", text=f"Testing candidates with GMP on the processor ({workers} processes)")
+                with Pool(workers) as pool:
+                    flags = [ok for _, ok in pool.map(_step_try, [(z, m) for z in part], chunksize=1)]
+            i += len(part)
+            tested += len(part)
+            emit("progress", unit="primes", done=proven, total=count, tests=tested, found_total=proven)
+            # ---- 3. confirm and prove every find on the processor (the start point moves on only after this)
+            for j, (z, N, fl) in enumerate(zip(part, Ns, flags)):
+                if proven >= count:                           # enough: the next run starts right after the last prime used,
+                    emit("next", start=a0 * 10 ** 6 + pos + i - len(part) + j)   # so later finds of this batch are not lost
+                    break
+                if not fl:
+                    continue
+                d = len(str(N))
+                form = f"|z(z+1)···(z+{m - 1}) − i|² with z = {z[0]} + {z[1]}i, {m:,} steps"
+                pid = out.add(form, d, "checking", a=z[0], b=z[1], m=m)
+                emit("phase", text=f"Confirming z = {z[0]} + {z[1]}i ({d:,} digits) with GMP and PARI's BPSW, then proving it on "
+                                   f"{workers} processor threads: about {catalog.hours_text(catalog.step_proof_seconds(d, workers))[6:]} "
+                                   "(an estimate; the proof gives no finer progress)")
+                g = bool(gmpy2.powmod(3, N - 1, N) == 1)
+                bpsw = bool(pari(int(N)).ispseudoprime())
+                if not (g and bpsw):
+                    emit("update", id=pid, label="NOT PRIME", details={"gmp_fermat_base_3": g, "pari_bpsw": bpsw})
+                    pf.write([line(form, d, "NOT PRIME (confirmation failed)")])
+                    emit("recheck_failed", text=f"z = {z[0]} + {z[1]}i passed on the {'card' if on_card else 'first test'} but "
+                                                f"GMP says {g} and PARI's BPSW says {bpsw}.")
+                    raise SystemExit(f"z = {z[0]} + {z[1]}i: the confirmation on the processor failed (GMP {g}, BPSW {bpsw}).")
+                verdict, attempts, secs, share = stp.prove(z, m, N, workers=workers)
+                if verdict == "COMPOSITE":
+                    emit("update", id=pid, label="NOT PRIME", details={"proof": verdict})
+                    pf.write([line(form, d, "NOT PRIME (the proof found a factor)")])
+                    emit("recheck_failed", text=f"the proof says z = {z[0]} + {z[1]}i gives a composite number.")
+                    raise SystemExit(f"z = {z[0]} + {z[1]}i: the proof says COMPOSITE.")
+                label = "proven" if verdict == "PROVEN" else "probable (proof did not finish)"
+                emit("update", id=pid, label=label, details={"gmp_fermat_base_3": g, "pari_bpsw": bpsw, "proof": f"step_proof.prove: {verdict}",
+                                                             "proof_seconds": round(secs, 1), "attempts": attempts})
+                pf.write([line(form, d, label, None) + f"\t{secs:.1f} s" + (f"\t{N}" if opt["full"] else "")])
+                proven += verdict == "PROVEN"
+                emit("progress", unit="primes", done=proven, total=count, tests=tested, found_total=out.n)
+            else:
+                emit("next", start=a0 * 10 ** 6 + pos + i)       # the whole batch is settled
+        if proven < count:                                    # this block is used up: the next block of columns
+            a0, pos = a0 + width, 0
+            emit("next", start=a0 * 10 ** 6)
+    pf.close(note)
+    return f"{tested:,} candidates tested; {out.n} found, {proven} proven."
+
+
 def digits_of(bits):
     return int(bits * math.log10(2)) + 1
 
 
 ENGINES = {"factory": run_factory, "deep": run_deep, "kara": run_kara, "roof_ntt": run_roof_ntt,
-           "proven_small": run_proven_small, "proven_big": run_proven_big, "spiral": run_spiral, "wheel": run_wheel}
+           "proven_small": run_proven_small, "proven_big": run_proven_big, "spiral": run_spiral, "wheel": run_wheel,
+           "step": run_step}
 
 
 def info():
@@ -535,7 +740,7 @@ def options(extra, s):
             raise SystemExit("The primes file must be named primes_<run>.txt.")
     n = int(o.get("n", 1000))
     frm = int(o.get("from", 2))
-    return {"keep": keep, "full": o.get("full", "0") == "1", "n": max(1, n), "from": max(2, frm),
+    return {"keep": keep, "check": o.get("check", "0") == "1", "full": o.get("full", "0") == "1", "n": max(1, n), "from": max(2, frm),
             "file": lambda header: PrimeFile(out, header)}
 
 

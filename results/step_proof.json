@@ -1,0 +1,56 @@
+{
+  "small": {
+    "primes": 300,
+    "proven": 300,
+    "other_verdicts": [],
+    "most_attempts": 1,
+    "composites": 300,
+    "composites_proven": 0,
+    "pari_isprime_agrees": 30,
+    "of": 30,
+    "digits": [
+      100,
+      294
+    ],
+    "seconds": 21.003664400006528,
+    "48A": true
+  },
+  "48B": {
+    "m": 600,
+    "z": [
+      87,
+      21
+    ],
+    "form": "|z(z+1)...(z+599) - i|^2 with z = 87 + 21i",
+    "digits": 3041,
+    "tested": 821,
+    "search_seconds": 25.9052323000069,
+    "gmp_fermat_base_3": true,
+    "pari_bpsw": true,
+    "proof": "PROVEN",
+    "attempts": 1,
+    "proof_seconds": 20.52769009998883,
+    "share_of_order_shown": 0.689108910891089,
+    "total_seconds": 47.040361599996686,
+    "48B": true
+  },
+  "48C": {
+    "m": 1500,
+    "z": [
+      58,
+      35
+    ],
+    "form": "|z(z+1)...(z+1499) - i|^2 with z = 58 + 35i",
+    "digits": 8448,
+    "tested": 2355,
+    "search_seconds": 995.9373266000039,
+    "gmp_fermat_base_3": true,
+    "pari_bpsw": true,
+    "proof": "PROVEN",
+    "attempts": 1,
+    "proof_seconds": 333.56332460000704,
+    "share_of_order_shown": 0.740619320813883,
+    "total_seconds": 1337.539585999999,
+    "48C": true
+  }
+}

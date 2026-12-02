@@ -137,32 +137,79 @@ def start_point(method, s):
     if saved:
         return saved.get("start", 0), saved.get("left")
     if eng == "spiral":
+        own = catalog.spiral_list(s["value"]).startswith(catalog.RESULTS + os.sep + "spiral_sieved")
         n = list_info.get(f"spiral_sieved_{s['value']}")
-        return 8192, (n - 8192 if n else None)                 # the first 8,192 of each list were tested in rounds 30 to 32
+        if own and n:
+            return 8192, n - 8192                              # the first 8,192 of each list were tested in rounds 30 to 32
+        return 0, None                                         # a list the panel builds (or built): from its start
     if eng == "proven_big":
-        return 1, list_info.get(f"sieved_{s['value']}")
+        return 1, list_info.get(f"sieved_{s['value']}") if s.get("sieved_list") else None
     if eng == "deep":
         return 0, None                                         # the seed: 0 is the program's own choice of A
+    if eng == "step":
+        return 0, None                                         # column a0 * 10^6 + position in that block's sieved list
     return 1, None
 
 
 def start_text(method, s, start):
     eng = s["engine"]
-    if eng == "two_d" or eng == "factory":
+    if eng == "factory":
         return "from n = 1 (the program's own start)" if start <= 1 else f"from n = {start:,}, where the last panel run stopped"
     if eng == "deep":
         return "with the program's own constant A" if start == 0 else f"with a new constant A (number {start}), so new primes"
     if eng == "spiral":
-        return f"at position {start:,} of the prepared list"
+        return f"at position {start:,} of the candidate list"
+    if eng == "step":
+        a0, pos = divmod(start, 10 ** 6)
+        return f"from column {a0:,}" + (f", candidate {pos:,} of that block, where the last panel run stopped" if pos else "")
     if eng == "wheel":
         return ""
     return "at the program's own start" if start <= 1 else f"from {start:,}, where the last panel run stopped"
+
+
+def measured_speed(s):
+    """A speed the panel measured on this computer at this size, or the nearest one within 10% of the digits."""
+    d = read_json(os.path.join(RUNS, "speeds.json"), {})
+    exact = d.get(f"{s['engine']}:{s['value']}")
+    if exact:
+        return exact
+    near = [x for k, x in d.items() if k.startswith(s["engine"] + ":") and abs(x["digits"] - s["digits"]) <= 0.1 * s["digits"]]
+    return min(near, key=lambda x: abs(x["digits"] - s["digits"])) if near else None
+
+
+def save_speed(run):
+    """After a run at an untested size: keep its measured speed for the next estimate there."""
+    tests = live_tests(run)
+    if not run.get("untested") or not run.get("t_ready") or tests <= 0:
+        return
+    secs = (run.get("t_end") or time.time()) - run["t_ready"]
+    if secs < 5:
+        return
+    path = os.path.join(RUNS, "speeds.json")
+    d = read_json(path, {})
+    d[f"{run['engine']}:{run['size']}"] = {
+        "engine": run["engine"], "size": run["size"], "digits": run["digits"], "sec_per_test": secs / tests,
+        "tests_per_second": tests / secs, "primes_per_test": (run.get("found_total") or 0) / tests if run.get("found_total") else None,
+        "batch": run.get("batch"), "date": time.strftime("%Y-%m-%d"), "run": run["id"]}
+    write_json(path, d)
+    run["speed_saved"] = d[f"{run['engine']}:{run['size']}"]
+
+
+def gpu_free_bytes():
+    g = gpu()
+    if not g.get("found"):
+        return None
+    return (g["memory_mb"] - g["used_mb"]) * 1024 * 1024
 
 
 def build_estimate(body):
     method, amount = body.get("method"), body.get("amount")
     s, size_note, err = catalog.resolve(method, body)          # the typed size is checked and snapped here
     if err:
+        d = body.get("digits")
+        if method == "two_d" and isinstance(d, int) and not isinstance(d, bool) and d > catalog.LIMIT_2D:
+            return None, {"error": err, "switch": {"method": "roof", "digits": d,
+                                                   "label": "Use the roof formula at this size"}}
         return None, err
     reset = "amount_kind" in body and body.get("amount_kind") != s["amount"]["kind"]
     if not reset and "amount_for" in body and body.get("amount_for") != s["value"]:
@@ -175,21 +222,50 @@ def build_estimate(body):
     g = gpu()
     if not g.get("found"):
         return None, "No NVIDIA graphics card was found, so the methods that use it cannot run."
-    if not s["available"]:
-        return None, s["why_not"] or "This size is not available on this computer."
+    eng = s["engine"]
     start, left = start_point(method, s)
-    e = catalog.estimate(method, s, amount, start, left, scale())
-    if s["engine"] == "spiral" and left is not None and left < amount:
-        return None, f"Only {left:,} prepared candidates are left at this size."
-    if s["engine"] == "proven_big" and left is not None and left < e["batch"] * amount:
+    # memory: shrink the batch (halving) until it fits the card's free memory; refuse only if even a small one does not
+    free_gpu = gpu_free_bytes()
+    batch, mem_note = None, None
+    if eng in ("roof_ntt", "proven_big"):
+        full = s["amount"]["batch"]
+        batch, need, why = catalog.fit_batch(eng, s["value"], full, free_gpu)
+        if why:
+            return None, why
+        if batch < full:
+            mem_note = (f"Batch made smaller to fit the card's free memory ({catalog.fmt_bytes(free_gpu)}): {batch:,} candidates "
+                        f"at a time instead of {full:,} (about {catalog.fmt_bytes(need)} on the card). Each batch is then less efficient.")
+    elif eng == "step" and s["digits"] >= catalog.STEP_CARD_FROM:
+        # enough candidates for about three times the primes asked for, between 256 and 4,096 at a time
+        want = 3 * amount / catalog.step_chance(s["digits"], catalog.step_limit(s["digits"]))
+        start_b = min(4096, max(256, catalog.pow2_floor(int(want)) * 2))
+        batch, need, why = catalog.fit_batch(eng, s["value"], start_b, free_gpu)
+        if why:
+            return None, why
+        if batch < start_b:
+            mem_note = f"Batch made smaller to fit the card's free memory: {batch:,} candidates at a time instead of {start_b:,}."
+    elif eng == "spiral":
+        b, need, why = catalog.fit_batch(eng, s["value"], amount, free_gpu, smallest=1)
+        if why or b < amount:
+            return None, (f"{amount:,} candidates at L = {s['value']:,} need about "
+                          f"{catalog.fmt_bytes(catalog.gpu_bytes(eng, s['value'], amount)[0] + catalog.gpu_bytes(eng, s['value'], amount)[1] * amount)} "
+                          f"on the graphics card; it has {catalog.fmt_bytes(free_gpu)} free. At most about {b:,} fit."
+                          if b else why)
+        batch = amount
+    if eng == "spiral" and left is not None and left < amount:
+        return None, f"Only {left:,} candidates are left in the list at this size."
+    if eng == "proven_big" and left is not None and left < batch * amount:
         return None, f"Only {left:,} prepared candidates are left at this size; that is not enough for {amount} batch(es)."
+    e = catalog.estimate(method, s, amount, start, left, scale(), batch=batch, measured=None if s["tested"] else measured_speed(s))
+    if mem_note:
+        e["notes"].append(mem_note)
     last = None
     for r in list_runs():
         if r["method"] == method and r["size"] == s["value"] and r.get("amount") == amount and r["status"] == "finished":
             last = {"seconds": r["seconds"], "when": r["started"]}
             break
-    resume = s["engine"] in ("proven_big", "roof_ntt") and os.path.exists(
-        os.path.join(WORK, f"checkpoint_{'roof' if s['engine'] == 'roof_ntt' else 'proven'}_{s['value']}.npz"))
+    resume = eng in ("proven_big", "roof_ntt") and os.path.exists(
+        os.path.join(WORK, f"checkpoint_{'roof' if eng == 'roof_ntt' else 'proven'}_{s['value']}.npz"))
     try:
         free = shutil.disk_usage(RUNS).free
     except OSError:
@@ -197,11 +273,13 @@ def build_estimate(body):
     plan, err = catalog.output_plan(method, s, amount, body, free)   # what goes into the primes file, checked here
     if err:
         return None, err
-    return {"output": plan, "file_options": file_options(s),"method": method, "method_name": catalog.METHOD_TEXT[method][0], "size": s["value"], "size_label": s["label"],
-            "digits": s["digits"], "amount": amount, "amount_kind": s["amount"]["kind"], "engine": s["engine"],
-            "label": catalog.METHOD_TEXT[method][1], "seconds": round(e["seconds"], 1), "time_text": e["time_text"],
+    sec = e["seconds"]
+    return {"output": plan, "file_options": file_options(s), "method": method, "method_name": catalog.METHOD_TEXT[method][0],
+            "size": s["value"], "size_label": s["label"], "digits": s["digits"], "amount": amount,
+            "amount_kind": s["amount"]["kind"], "engine": eng, "label": catalog.METHOD_TEXT[method][1],
+            "seconds": None if sec is None else round(sec, 1), "time_text": e["time_text"], "untested": e["untested"],
             "primes": e["primes"], "primes_text": catalog.primes_text(e["primes"], s["amount"]["kind"]),
-            "notes": e["notes"], "long": e["long"], "hours": round(e["seconds"] / 3600, 1), "batch": e["batch"],
+            "notes": e["notes"], "long": e["long"], "hours": None if sec is None else round(sec / 3600, 1), "batch": batch,
             "start": start, "left": left, "start_text": start_text(method, s, start), "last_time": last,
             "resume": resume, "size_note": size_note, "amount_spec": s["amount"], "amount_reset": reset}, None
 
@@ -274,6 +352,8 @@ def handle_event(run, ev):
                 p["details"].update(ev.get("details", {}))
     elif kind == "progress":
         run["progress"] = {"unit": ev["unit"], "done": ev["done"], "total": ev["total"]}
+        if "batches" in ev:
+            run["batches_done"] = ev["batches"]
         run["tests"] = ev.get("tests", run.get("tests"))
         run["found_total"] = ev.get("found_total", run.get("found_total"))
         run["batch_pct"] = 0.0
@@ -296,12 +376,19 @@ def handle_event(run, ev):
             run["file"].update(lines=ev.get("lines", 0), bytes=ev.get("bytes", 0), capped=ev.get("capped", False))
     elif kind == "used":
         run["used"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
+        run.setdefault("t_ready", time.time())                # set up and testing from now: the speed is measured from here
+    elif kind == "recheck_failed":
+        run["error"] = "STOPPED: " + ev.get("text", "a re-check on the processor disagreed with the graphics card.")
+    elif kind == "recheck":
+        run["recheck"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
     elif kind == "proof":
         run["proof_result"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
         if ev.get("verdict") == "PROVEN":
             run["found_total"] = 1
     elif kind == "file_capped":
         run.setdefault("notes", []).append(ev.get("text"))
+    elif kind == "step_rate":
+        run["step_p"] = ev.get("p")
     elif kind == "summary":
         run["summary"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
     elif kind == "end":
@@ -328,6 +415,14 @@ def fraction(run):
         done = p["done"] if p else 0
         total = p["total"] if p else (1 if run.get("engine") == "spiral" else max(1, run.get("amount") or 1))
         return min(1.0, (done + (pct / 100.0 if done < total else 0)) / max(total, 1))
+    if run.get("engine") == "step" and run.get("step_p"):  # proven primes come by luck: count tests by the expected rate
+        exp_tests = (run.get("amount") or 1) / run["step_p"]
+        return min(0.99, max(live_tests(run) / exp_tests, p["done"] / p["total"] if p else 0.0))
+    if run.get("engine") == "kara":                            # primes come a batch at a time: count batches by the expected rate
+        exp = 2048 * catalog.chance(10 ** 9, 32 * run["size"])
+        done_b = (run.get("batches_done") or 0) + pct / 100.0
+        by_batches = done_b * exp / max(1, run.get("amount") or 1)
+        return min(0.99 if not p or p["done"] < p["total"] else 1.0, max(by_batches, p["done"] / p["total"] if p else 0.0))
     if p and p["total"]:
         return min(1.0, p["done"] / p["total"])
     return 0.0
@@ -385,7 +480,12 @@ def finish(run, code):
     global current, proc
     with lock:
         run["exit_code"] = code
+        run["t_end"] = time.time()
         run["ended"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        try:
+            save_speed(run)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
         run["seconds"] = round(time.time() - run["t0"], 1)
         if run.get("stop_requested"):
             run["status"] = "stopped"
@@ -437,6 +537,9 @@ def stop_note(run, unchecked):
             f"Stopped by you. The {n:,} prime{'s' if n != 1 else ''} found before the stop {'are' if n != 1 else 'is'} kept in this record")
     if unchecked:
         kept += f" ({unchecked} not yet checked on the processor, marked so)"
+    if eng == "step":
+        return kept + ("; the primes listed as proven are proven. The next run at this size goes on after the last candidate tested "
+                       "(its block of columns is sieved again first); a find whose proof was cut off is listed as not checked.")
     if eng == "proof":
         return "Proof stopped by you. The prime stays marked probable; PARI keeps nothing part-way, so a new proof starts from the beginning."
     if eng in ("factory", "proven_small"):
@@ -469,6 +572,9 @@ def start_run(body):
         if est["long"] and body.get("confirm_long") is not True:
             return None, (f"This run is estimated at about {est['hours']} hours. Tick the box that says you know this, "
                           "then start it again.")
+        if est.get("untested") and body.get("confirm_untested") is not True:
+            return None, ("This size is untested and may take very long. Tick \"This size is untested and may take very long; "
+                          "I can stop it at any time\", then start it again.")
         out = est["output"]
         if out.get("needs_tick") and body.get("confirm_big") is not True:
             return None, (f"The primes file would be {out['size_text']}. Tick the box that says you know this, "
@@ -484,6 +590,8 @@ def start_run(body):
             args.append(f"from={int(out['from'])}")
         if path:
             args.append(f"out={path}")
+        if est.get("untested"):
+            args.append("check=1")                         # re-check every prime (and a sample of 'no's) on the processor
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         kw = {"start_new_session": True} if not WIN else {}
         p = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -496,6 +604,7 @@ def start_run(body):
                "estimate_seconds": est["seconds"], "estimate_primes": est["primes"], "estimate_text": est["time_text"],
                "primes_text": est["primes_text"], "start": est["start"], "start_text": est["start_text"], "batch": batch,
                "pid": p.pid, "command": ["python", "panel/worker.py"] + args[3:],
+               "untested": bool(est.get("untested")), "measured_basis": est.get("notes", [""])[0] if est.get("untested") else None,
                "output": out, "file": ({"path": path, "name": os.path.basename(path), "url": f"/api/file/{rid}",
                                         "lines": 0, "bytes": 0} if path else None),
                "gpu": {k: g.get(k) for k in ("name", "memory_mb")}, "primes": [], "primes_listed": 0, "found_total": 0,
@@ -665,12 +774,15 @@ def status():
             return {"running": False}
         el = time.time() - run["t0"]
         f = fraction(run)
-        if f > 0.02 and el > 5:
-            left = el * (1 - f) / f
-        else:
+        busy = time.time() - run["t_ready"] if run.get("t_ready") else el
+        if f > 0.005 and busy > 5:
+            left = busy * (1 - f) / f                          # from the live speed
+        elif run.get("estimate_seconds") is not None:
             left = max(0.0, run["estimate_seconds"] - el)
+        else:
+            left = None                                        # untested size: still measuring
         d = {k: v for k, v in run.items() if k not in ("log", "t0", "primes", "series")}
-        d.update({"elapsed": round(el, 1), "fraction": round(f, 4), "left": round(left, 1),
+        d.update({"elapsed": round(el, 1), "fraction": round(f, 4), "left": None if left is None else round(left, 1),
                   "primes": run["primes"][-300:], "series": run["series"][-600:], "log": list(run["log"])[-200:],
                   "tests_live": live_tests(run)})
         return {"running": True, "run": d}
@@ -690,9 +802,13 @@ def methods_payload():
         if m == "wheel":
             si.update(min=catalog.WHEEL_MIN, max=catalog.WHEEL_MAX)
         elif m == "spiral":
-            si.update(min=catalog.SPIRAL_DIGITS[4096][0], max=catalog.SPIRAL_DIGITS[8192][1])
+            si.update(min=catalog.spiral_band(16)[0], max=catalog.spiral_band(catalog.SPIRAL_LS[-1])[1])
+        elif m == "two_d":
+            si.update(min=20, max=catalog.LIMIT_2D)
+        elif m == "step":
+            si.update(min=catalog.STEP_MIN_DIGITS, max=None)
         else:
-            si.update(min=min(s["digits"] for s in sizes), max=max(s["digits"] for s in sizes))
+            si.update(min=78, max=None)                        # no upper limit but the card's memory
         out.append({"id": m, "name": name, "label": label, "text": text, "sizes": sizes, "size_input": si,
                     "continue": {k.split(":")[1]: v for k, v in cont.items() if k.startswith(m + ":")}})
     return out
@@ -732,7 +848,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def error(self, code, text):
-        self.send(code, {"ok": False, "error": text})
+        self.send(code, dict(text, ok=False) if isinstance(text, dict) else {"ok": False, "error": text})
 
     def local_only(self):
         host = (self.headers.get("Host") or "").split(":")[0]

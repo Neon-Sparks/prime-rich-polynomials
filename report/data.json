@@ -4466,6 +4466,1595 @@
    "41D": true
   }
  },
+ "space1": {
+  "rich": {
+   "L": 8,
+   "range": [
+    "1e30",
+    "1e40"
+   ],
+   "old_candidates": 37064,
+   "old_primes": 3147,
+   "old_share": 0.0849071875674509,
+   "new_sampled": 100000,
+   "new_primes": 8315,
+   "new_share": 0.08315,
+   "share_ratio": 0.9793046075627582,
+   "richness_old": 7.22487886973198,
+   "richness_new": 7.312161400364692,
+   "pairs_in_range_estimate": 1351536621.383912,
+   "times_as_many_candidates": 36464.94229937169,
+   "42B_i": true,
+   "42B_ii": true,
+   "42B": true
+  },
+  "law": {
+   "L4": {
+    "pairs": 1000,
+    "factors_1_mod_4L": 3549,
+    "factors_minus1_mod_2L_dividing_twice": 101,
+    "exceptions": 0,
+    "examples": []
+   },
+   "L8": {
+    "pairs": 1000,
+    "factors_1_mod_4L": 3184,
+    "factors_minus1_mod_2L_dividing_twice": 18,
+    "exceptions": 0,
+    "examples": []
+   },
+   "L16": {
+    "pairs": 1000,
+    "factors_1_mod_4L": 3023,
+    "factors_minus1_mod_2L_dividing_twice": 25,
+    "exceptions": 0,
+    "examples": []
+   },
+   "42A": true
+  },
+  "arith": {
+   "largest_w_over_z_allowed": 1.0,
+   "products_L8": {
+    "pairs": 200,
+    "products_checked": 400,
+    "wrong": 0,
+    "carry_never_settled": 41,
+    "smallest_w_over_z_unsettled": 0.5360701466353134,
+    "largest_coefficient_over_L_norm_z": 0.21223307976040157,
+    "most_carry_passes": 19
+   },
+   "products_L16": {
+    "pairs": 200,
+    "products_checked": 400,
+    "wrong": 0,
+    "carry_never_settled": 26,
+    "smallest_w_over_z_unsettled": 0.7567329264059572,
+    "largest_coefficient_over_L_norm_z": 0.15661152244331328,
+    "most_carry_passes": 23
+   },
+   "verdicts_L8": {
+    "candidates": 2000,
+    "differ": 1382,
+    "pass_base_3": 197,
+    "misses": [
+     [
+      [
+       49,
+       105
+      ],
+      [
+       19,
+       60
+      ],
+      false,
+      0.5431616510531055
+     ],
+     [
+      [
+       65,
+       49
+      ],
+      [
+       52,
+       59
+      ],
+      false,
+      0.96614906119685
+     ],
+     [
+      [
+       4,
+       91
+      ],
+      [
+       52,
+       18
+      ],
+      false,
+      0.6041118995484924
+     ],
+     [
+      [
+       93,
+       107
+      ],
+      [
+       80,
+       15
+      ],
+      false,
+      0.5741383017455782
+     ],
+     [
+      [
+       46,
+       100
+      ],
+      [
+       54,
+       51
+      ],
+      false,
+      0.6747950057379652
+     ],
+     [
+      [
+       63,
+       116
+      ],
+      [
+       15,
+       61
+      ],
+      false,
+      0.4758741861385198
+     ],
+     [
+      [
+       64,
+       40
+      ],
+      [
+       67,
+       26
+      ],
+      false,
+      0.9522482267734912
+     ],
+     [
+      [
+       86,
+       28
+      ],
+      [
+       47,
+       58
+      ],
+      false,
+      0.8254064716979038
+     ],
+     [
+      [
+       96,
+       9
+      ],
+      [
+       76,
+       0
+      ],
+      false,
+      0.788210428963603
+     ],
+     [
+      [
+       116,
+       28
+      ],
+      [
+       65,
+       82
+      ],
+      false,
+      0.8768639857116965
+     ]
+    ],
+    "largest_w_over_z_among_misses": 0.9998688381238211
+   },
+   "smallest_w_over_z_among_misses": 0.23016664852867127,
+   "42C_i": false,
+   "42C_ii": false,
+   "42C_iii": true,
+   "42C": false
+  },
+  "rich_narrow": {
+   "largest_w_over_z_allowed": 0.2,
+   "L": 8,
+   "range": [
+    "1e30",
+    "1e40"
+   ],
+   "old_candidates": 37064,
+   "old_primes": 3147,
+   "old_share": 0.0849071875674509,
+   "new_sampled": 100000,
+   "new_primes": 8276,
+   "new_share": 0.08276,
+   "share_ratio": 0.9747113568477915,
+   "richness_old": 7.22487886973198,
+   "richness_new": 7.28353462428139,
+   "pairs_in_range_estimate": 54197212.28475165,
+   "times_as_many_candidates": 1462.2602062581386,
+   "42B'_i": true,
+   "42B'_ii": true,
+   "42B'": true
+  },
+  "arith_narrow": {
+   "largest_w_over_z_allowed": 0.2,
+   "products_L8": {
+    "pairs": 200,
+    "products_checked": 400,
+    "wrong": 0,
+    "carry_never_settled": 0,
+    "smallest_w_over_z_unsettled": null,
+    "largest_coefficient_over_L_norm_z": 0.19590704622511665,
+    "most_carry_passes": 3
+   },
+   "products_L16": {
+    "pairs": 200,
+    "products_checked": 400,
+    "wrong": 0,
+    "carry_never_settled": 0,
+    "smallest_w_over_z_unsettled": null,
+    "largest_coefficient_over_L_norm_z": 0.15566293352601157,
+    "most_carry_passes": 2
+   },
+   "verdicts_L8": {
+    "candidates": 2000,
+    "differ": 1,
+    "pass_base_3": 216,
+    "misses": [
+     [
+      [
+       101,
+       43
+      ],
+      [
+       3,
+       20
+      ],
+      false,
+      0.18423329968736094
+     ]
+    ],
+    "largest_w_over_z_among_misses": 0.18423329968736094
+   },
+   "smallest_w_over_z_among_misses": 0.18423329968736094,
+   "42C'_i": true,
+   "42C'_ii": false,
+   "42C'_iii": true,
+   "42C'": false
+  },
+  "proof": {
+   "formula_check": {
+    "primes": 40,
+    "agree": 40
+   },
+   "primes": 300,
+   "digits": [
+    121,
+    284
+   ],
+   "with_a_large_enough_known_part": 0,
+   "median_known_part_as_power_of_N": 0.028453501627790295,
+   "largest_known_part_as_power_of_N": 0.06450175327403147,
+   "needed_power_of_N": 0.5,
+   "42D": false
+  }
+ },
+ "space2": {
+  "twist": {
+   "quarter_turn": {
+    "candidates": 100000,
+    "primes": 8382,
+    "richness": 7.375544077410667
+   },
+   "no_turn": {
+    "candidates": 100000,
+    "primes": 0,
+    "richness": 0.0
+   },
+   "ratio": 0.0,
+   "43D": true
+  },
+  "sieve": {
+   "L": 8,
+   "w": [
+    2,
+    1
+   ],
+   "candidates": 36081,
+   "primes_used": 599,
+   "struck": 22951,
+   "strikes_with_a_wrong_factor": 0,
+   "left": 13130,
+   "left_with_a_missed_factor": 0,
+   "share_left": 0.3639034394833846,
+   "predicted_share_left": 0.36234487898038875,
+   "43C": true
+  },
+  "carry": {
+   "L8": {
+    "candidates": 2000,
+    "probable_primes_by_gmp": 214,
+    "flagged": 0,
+    "wrong_composite": 0,
+    "wrong_prime": 0
+   },
+   "L64": {
+    "candidates": 300,
+    "probable_primes_by_gmp": 10,
+    "flagged": 0,
+    "wrong_composite": 0,
+    "wrong_prime": 0
+   },
+   "L256": {
+    "candidates": 60,
+    "probable_primes_by_gmp": 5,
+    "flagged": 0,
+    "wrong_composite": 0,
+    "wrong_prime": 0
+   },
+   "43A": true
+  },
+  "triangle": {
+   "factor_law": {
+    "pairs": 1000,
+    "factors_1_mod_6L": 3074,
+    "other_factors_dividing_twice_or_more": 58,
+    "exceptions": 0
+   },
+   "candidates": 100000,
+   "primes": 8422,
+   "richness": 7.293756585063134,
+   "square_grid_richness": 7.375544077410667,
+   "ratio": 0.988910988601095,
+   "43E_i": true,
+   "43E_ii": true,
+   "43E": true
+  },
+  "four": {
+   "factor_law": {
+    "points": 1000,
+    "factors_dividing_once_1_mod_32": 3092,
+    "factors_dividing_twice_or_more": 28,
+    "exceptions": 0
+   },
+   "candidates": 100000,
+   "primes": 8316,
+   "richness": 7.141399761942486,
+   "square_grid_L8_richness": 7.22487886973198,
+   "ratio": 0.9884456045153611,
+   "43F_i": true,
+   "43F_ii": true,
+   "43F": true
+  },
+  "bands": {
+   "L8": [
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 36,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.0,
+      0.1
+     ]
+    },
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 32,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.1,
+      0.2
+     ]
+    },
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 30,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.2,
+      0.3
+     ]
+    },
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 25,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.3,
+      0.4
+     ]
+    },
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 30,
+     "flagged": 3,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.4,
+      0.5
+     ]
+    },
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 35,
+     "flagged": 24,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.5,
+      0.6
+     ]
+    },
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 29,
+     "flagged": 40,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.6,
+      0.7
+     ]
+    },
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 24,
+     "flagged": 267,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.7,
+      0.8
+     ]
+    },
+    {
+     "candidates": 334,
+     "probable_primes_by_gmp": 36,
+     "flagged": 334,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.8,
+      0.9
+     ]
+    }
+   ],
+   "L64": [
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.0,
+      0.1
+     ]
+    },
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.1,
+      0.2
+     ]
+    },
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.2,
+      0.3
+     ]
+    },
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.3,
+      0.4
+     ]
+    },
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.4,
+      0.5
+     ]
+    },
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 2,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.5,
+      0.6
+     ]
+    },
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 2,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.6,
+      0.7
+     ]
+    },
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 3,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.7,
+      0.8
+     ]
+    },
+    {
+     "candidates": 56,
+     "probable_primes_by_gmp": 3,
+     "flagged": 3,
+     "wrong_composite": 0,
+     "wrong_prime": 0,
+     "band": [
+      0.8,
+      0.9
+     ]
+    }
+   ],
+   "bands_at_or_above_0.4_that_work": [
+    [
+     0.4,
+     0.5
+    ]
+   ],
+   "43B": true
+  }
+ },
+ "space3": {
+  "base": {
+   "numbers": 65004,
+   "primes": 5448,
+   "richness": 7.376250787099019,
+   "break_the_factor_law": 0
+  },
+  "45A": {
+   "numbers": 100000,
+   "primes": 4883,
+   "richness": 4.297335438759058,
+   "break_the_factor_law": 44711,
+   "ratio_to_space_spiral": 0.5825907446470028,
+   "label": "unequal heights",
+   "prediction": "FAIL",
+   "pass": false
+  },
+  "45B": {
+   "numbers": 65017,
+   "primes": 0,
+   "richness": 0.0,
+   "break_the_factor_law": 65017,
+   "ratio_to_space_spiral": 0.0,
+   "label": "one spiral moved sideways",
+   "prediction": "FAIL",
+   "pass": false
+  },
+  "45C": {
+   "numbers": 43202,
+   "primes": 1231,
+   "richness": 2.5072029936473186,
+   "break_the_factor_law": 32294,
+   "ratio_to_space_spiral": 0.33990208115380094,
+   "label": "a turn of about 53 degrees",
+   "prediction": "FAIL",
+   "pass": false
+  },
+  "45D": {
+   "label": "direction of the first spiral",
+   "fans": [
+    {
+     "numbers": 10808,
+     "primes": 926,
+     "richness": 7.536605270303895,
+     "break_the_factor_law": 0
+    },
+    {
+     "numbers": 10912,
+     "primes": 883,
+     "richness": 7.116128348104649,
+     "break_the_factor_law": 0
+    },
+    {
+     "numbers": 10996,
+     "primes": 940,
+     "richness": 7.523618263032279,
+     "break_the_factor_law": 0
+    },
+    {
+     "numbers": 10857,
+     "primes": 945,
+     "richness": 7.651712121084012,
+     "break_the_factor_law": 0
+    },
+    {
+     "numbers": 10860,
+     "primes": 860,
+     "richness": 6.967525503279161,
+     "break_the_factor_law": 0
+    },
+    {
+     "numbers": 10799,
+     "primes": 935,
+     "richness": 7.622251188764557,
+     "break_the_factor_law": 0
+    }
+   ],
+   "richness_of_all": 7.402663153218606,
+   "pass": true,
+   "prediction": "PASS"
+  },
+  "45E12": {
+   "numbers": 100000,
+   "primes": 7417,
+   "richness": 6.309496801844258,
+   "break_the_factor_law": 0,
+   "ratio_to_space_spiral": 0.8553799191425946,
+   "label": "a turn of pi/6 (twelfth roots, four coordinates)",
+   "prediction": "PASS",
+   "pass": true
+  },
+  "45E10": {
+   "numbers": 100000,
+   "primes": 6907,
+   "richness": 5.880606770593525,
+   "break_the_factor_law": 0,
+   "ratio_to_space_spiral": 0.7972351998766964,
+   "label": "a turn of pi/5 (tenth roots, four coordinates)",
+   "prediction": "PASS",
+   "pass": false
+  },
+  "45F": {
+   "numbers": 60781,
+   "primes": 719,
+   "richness": 1.0408579837677545,
+   "break_the_factor_law": 54185,
+   "ratio_to_space_spiral": 0.14110935403500702,
+   "label": "multiplied by pi and rounded down",
+   "prediction": "FAIL",
+   "pass": false
+  },
+  "45G": {
+   "numbers": 60495,
+   "primes": 5006,
+   "richness": 7.262929006238934,
+   "break_the_factor_law": 0,
+   "ratio_to_space_spiral": 0.9846369403466754,
+   "label": "grid points read from the digits of pi",
+   "prediction": "PASS",
+   "pass": true
+  },
+  "45H": {
+   "numbers": 32729,
+   "primes": 2778,
+   "richness": 7.223230589800494,
+   "break_the_factor_law": 0,
+   "ratio_to_space_spiral": 0.979255016984217,
+   "label": "second spiral = first shrunk by pi",
+   "prediction": "PASS",
+   "pass": true
+  },
+  "45I": {
+   "numbers": 71048,
+   "primes": 0,
+   "richness": 0.0,
+   "break_the_factor_law": 71048,
+   "ratio_to_space_spiral": 0.0,
+   "label": "second spiral = mirror image of the first",
+   "prediction": "FAIL",
+   "pass": false
+  },
+  "45J": {
+   "numbers": 67975,
+   "primes": 5874,
+   "richness": 7.3533594963744076,
+   "break_the_factor_law": 0,
+   "ratio_to_space_spiral": 0.9968966225003294,
+   "label": "second spiral starts at the neighbouring point",
+   "prediction": "PASS",
+   "pass": true
+  },
+  "45K": {
+   "numbers": 73276,
+   "primes": 5299,
+   "richness": 6.155544283491202,
+   "break_the_factor_law": 32672,
+   "ratio_to_space_spiral": 0.834508541149005,
+   "label": "first spiral's step changes every level",
+   "prediction": "FAIL",
+   "pass": false
+  },
+  "45L": {
+   "numbers": 64898,
+   "primes": 1069,
+   "richness": 1.4495306773950605,
+   "break_the_factor_law": 53124,
+   "ratio_to_space_spiral": 0.19651320423246368,
+   "label": "second spiral's step changes every level",
+   "prediction": "FAIL",
+   "pass": false
+  },
+  "45Bx": {
+   "numbers": 64633,
+   "primes": 1851,
+   "richness": 2.5204267553547974,
+   "break_the_factor_law": 46937,
+   "ratio_to_space_spiral": 0.34169482954172276,
+   "label": "one spiral moved sideways by 1 + i",
+   "prediction": "FAIL",
+   "pass": false
+  }
+ },
+ "tri_between": {
+  "law": {
+   "L6": {
+    "numbers": 1000,
+    "primes": 47,
+    "factors_1_mod_6L": 3426,
+    "others_dividing_at_least_twice": 29,
+    "exceptions": 0
+   },
+   "L12": {
+    "numbers": 1000,
+    "primes": 90,
+    "factors_1_mod_6L": 2975,
+    "others_dividing_at_least_twice": 61,
+    "exceptions": 0
+   },
+   "L24": {
+    "numbers": 226,
+    "primes": 18,
+    "factors_1_mod_6L": 694,
+    "others_dividing_at_least_twice": 24,
+    "exceptions": 0
+   },
+   "primes_in_all": 155,
+   "44A": false
+  },
+  "proof": {
+   "L6": {
+    "primes": 40,
+    "with_a_curve_of_Norm_z_to_the_L_points": 40
+   },
+   "L12": {
+    "primes": 40,
+    "with_a_curve_of_Norm_z_to_the_L_points": 40
+   },
+   "44B": true
+  }
+ },
+ "step": {
+  "neighbours": {
+   "z + 1": {
+    "numbers": 67975,
+    "primes": 5874,
+    "richness": 7.3533594963744076,
+    "break_the_factor_law": 0
+   },
+   "z - 1": {
+    "numbers": 67975,
+    "primes": 5896,
+    "richness": 7.380898626051495,
+    "break_the_factor_law": 0
+   },
+   "z + i": {
+    "numbers": 67744,
+    "primes": 5867,
+    "richness": 7.3703415953266855,
+    "break_the_factor_law": 0
+   },
+   "z - i": {
+    "numbers": 68206,
+    "primes": 5893,
+    "richness": 7.351462146472405,
+    "break_the_factor_law": 0
+   },
+   "46A": true
+  },
+  "locked": {
+   "grid_points": 10100,
+   "admissible": 10100,
+   "richness": {
+    "numbers": 8211,
+    "primes": 693,
+    "richness": 7.181974582565911,
+    "break_the_factor_law": 0
+   },
+   "carry": {
+    "L8": {
+     "candidates": 2000,
+     "probable_primes_by_gmp": 178,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0
+    },
+    "L64": {
+     "candidates": 300,
+     "probable_primes_by_gmp": 10,
+     "flagged": 0,
+     "wrong_composite": 0,
+     "wrong_prime": 0
+    }
+   },
+   "46B_i": true,
+   "46B_ii": true,
+   "46B_iii": true,
+   "46B": true
+  },
+  "dodge": {
+   "numbers": {
+    "row_of_8": 100000,
+    "plain_sums_of_two_squares": 100000,
+    "block_3x3": 100000,
+    "space_spiral": 65562
+   },
+   "share_divisible": {
+    "row_of_8": {
+     "2": 0.0,
+     "3": 0.0,
+     "5": 0.0,
+     "7": 0.0,
+     "11": 0.0,
+     "13": 0.0,
+     "17": 0.11809,
+     "19": 0.0,
+     "23": 0.0,
+     "29": 0.0,
+     "31": 0.00202,
+     "37": 0.10454,
+     "41": 0.0
+    },
+    "plain_sums_of_two_squares": {
+     "2": 0.50102,
+     "3": 0.11074,
+     "5": 0.35863,
+     "7": 0.02016,
+     "11": 0.00839,
+     "13": 0.14773,
+     "17": 0.1145,
+     "19": 0.0025,
+     "23": 0.00183,
+     "29": 0.06858,
+     "31": 0.00097,
+     "37": 0.05413,
+     "41": 0.04834
+    },
+    "block_3x3": {
+     "2": 0.0,
+     "3": 0.0,
+     "5": 0.0,
+     "7": 0.04093,
+     "11": 0.02472,
+     "13": 0.0,
+     "17": 0.0,
+     "19": 0.0,
+     "23": 0.0091,
+     "29": 0.0,
+     "31": 0.00211,
+     "37": 0.10467,
+     "41": 0.0
+    },
+    "space_spiral": {
+     "2": 0.0,
+     "3": 0.0,
+     "5": 0.0,
+     "7": 0.0,
+     "11": 0.0,
+     "13": 0.0,
+     "17": 0.0,
+     "19": 0.0,
+     "23": 0.0,
+     "29": 0.0,
+     "31": 0.008389005826545864,
+     "37": 0.0,
+     "41": 0.0
+    }
+   },
+   "46C": false
+  },
+  "steps": {
+   "2": {
+    "numbers": 100000,
+    "primes": 3249,
+    "richness": 2.925678421039538,
+    "range": [
+     "1000000000000000000000000000000",
+     "10000000000000000000000000000000000000000"
+    ]
+   },
+   "4": {
+    "numbers": 100000,
+    "primes": 5173,
+    "richness": 4.5522432339137815,
+    "range": [
+     "1000000000000000000000000000000",
+     "10000000000000000000000000000000000000000"
+    ]
+   },
+   "8": {
+    "numbers": 100000,
+    "primes": 7395,
+    "richness": 6.292636086906514,
+    "range": [
+     "1000000000000000000000000000000",
+     "10000000000000000000000000000000000000000"
+    ]
+   },
+   "12": {
+    "numbers": 19160,
+    "primes": 1330,
+    "richness": 6.691015252780339,
+    "range": [
+     "10000000000000000000000000000000000",
+     "10000000000000000000000000000000000000000000000"
+    ]
+   },
+   "16": {
+    "numbers": 2590,
+    "primes": 238,
+    "richness": 9.025281439162805,
+    "range": [
+     "10000000000000000000000000000000000",
+     "1000000000000000000000000000000000000000000000000"
+    ]
+   },
+   "46D": true
+  },
+  "block": {
+   "row_of_9": {
+    "numbers": 100000,
+    "primes": 5701,
+    "richness": 5.576098554809983
+   },
+   "block_3x3": {
+    "numbers": 100000,
+    "primes": 6089,
+    "richness": 5.956390324119123
+   },
+   "ratio": 1.0682003313913988,
+   "46E": false
+  },
+  "proof": {
+   "primes": 100,
+   "digits": [
+    18,
+    36
+   ],
+   "with_a_curve_of_exactly_Norm_of_the_product_points": 100,
+   "46F": true
+  },
+  "known": {
+   "start_1_steps_giving_primes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    9,
+    10,
+    11,
+    13,
+    24,
+    65,
+    76
+   ],
+   "oeis_A046029_up_to_80": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    9,
+    10,
+    11,
+    13,
+    24,
+    65,
+    76
+   ],
+   "other_starting_points": {
+    "1 + i": [
+     0,
+     2,
+     4,
+     56,
+     69
+    ],
+    "2 + i": [
+     0,
+     2,
+     4,
+     11,
+     30,
+     46,
+     48
+    ]
+   },
+   "46G": true
+  }
+ },
+ "step_proof": {
+  "small": {
+   "primes": 300,
+   "proven": 300,
+   "other_verdicts": [],
+   "most_attempts": 1,
+   "composites": 300,
+   "composites_proven": 0,
+   "pari_isprime_agrees": 30,
+   "of": 30,
+   "digits": [
+    100,
+    294
+   ],
+   "seconds": 21.003664400006528,
+   "48A": true
+  },
+  "48B": {
+   "m": 600,
+   "z": [
+    87,
+    21
+   ],
+   "form": "|z(z+1)...(z+599) - i|^2 with z = 87 + 21i",
+   "digits": 3041,
+   "tested": 821,
+   "search_seconds": 25.9052323000069,
+   "gmp_fermat_base_3": true,
+   "pari_bpsw": true,
+   "proof": "PROVEN",
+   "attempts": 1,
+   "proof_seconds": 20.52769009998883,
+   "share_of_order_shown": 0.689108910891089,
+   "total_seconds": 47.040361599996686,
+   "48B": true
+  },
+  "48C": {
+   "m": 1500,
+   "z": [
+    58,
+    35
+   ],
+   "form": "|z(z+1)...(z+1499) - i|^2 with z = 58 + 35i",
+   "digits": 8448,
+   "tested": 2355,
+   "search_seconds": 995.9373266000039,
+   "gmp_fermat_base_3": true,
+   "pari_bpsw": true,
+   "proof": "PROVEN",
+   "attempts": 1,
+   "proof_seconds": 333.56332460000704,
+   "share_of_order_shown": 0.740619320813883,
+   "total_seconds": 1337.539585999999,
+   "48C": true
+  }
+ },
+ "step_sieve": {
+  "test": {
+   "m": 600,
+   "candidates": 16000,
+   "primes_used": 332180,
+   "sieve_seconds": 17.129463499994017,
+   "struck": 8683,
+   "strikes_with_a_wrong_factor": 0,
+   "left": 7317,
+   "left_with_a_missed_factor": 0,
+   "known_prime_left_standing": true,
+   "left_by_trial_division_to_20000": 11714,
+   "left_by_both": 7180,
+   "ratio": 0.6129417790677821,
+   "49A": true,
+   "49B": true,
+   "left_after_1e8": 6284,
+   "ratio_1e8": 0.5364521085880143,
+   "sieve_seconds_1e8": 45.56164830000489,
+   "primes_used_1e8": 2880504
+  }
+ },
+ "gpu_step": {
+  "selftest": {
+   "squarings_3000": {
+    "numbers": 200,
+    "wrong": 0,
+    "limbs": 312,
+    "transform_length": 1024,
+    "digit_bits": 20
+   },
+   "squarings_8000": {
+    "numbers": 200,
+    "wrong": 0,
+    "limbs": 831,
+    "transform_length": 2048,
+    "digit_bits": 26
+   },
+   "verdicts": {
+    "candidates": 500,
+    "probable_primes_by_gmp": 3,
+    "differ": 0,
+    "digits": 2987
+   },
+   "49C": true
+  },
+  "rate_1500": {
+   "m": 1500,
+   "digits": 8224,
+   "batch": 1024,
+   "card_tests_per_second": 3.293623908218612,
+   "gmp_10_processes_tests_per_second": 2.046724054413209,
+   "ratio": 1.6092173740357425,
+   "49D": false
+  }
+ },
+ "pi_primes": {
+  "primes_below": 100000000,
+  "primes": 5761455,
+  "pi_from_squares": 3.141592652776889,
+  "error_squares": 8.129039663629101e-10,
+  "50A": true,
+  "pi_from_1_or_3": 3.141613678258394,
+  "error_1_or_3": 2.102466860076646e-05,
+  "50B": true,
+  "zeros": 269,
+  "first_zero": 14.134725141734695,
+  "points": 98,
+  "average_error": 0.10947635763645042,
+  "largest_error": 0.5307718081853068,
+  "within_0.35": 92,
+  "50C": false
+ },
+ "pattern": {
+  "survivors": {
+   "count": 1618996,
+   "primes": 723063,
+   "share_prime": 0.4466119743347111
+  },
+  "51A": {
+   "random numbers": {
+    "top_lift": 1.0046168206481951,
+    "top_z": 1.179702774120141,
+    "bottom_lift": 1.0011858278708354,
+    "bottom_z": 0.303006015492591,
+    "counts_as_a_pattern": false
+   },
+   "cheat: looks at factors from 1,009 to 5,000": {
+    "top_lift": 1.2293468475652558,
+    "top_z": 58.60334046422547,
+    "bottom_lift": 0.0,
+    "bottom_z": -255.52276426015018,
+    "counts_as_a_pattern": true
+   },
+   "51A": true
+  },
+  "51B": {
+   "fractional part of n x pi": {
+    "top_lift": 1.0009368042015108,
+    "top_z": 0.23937479914057064,
+    "bottom_lift": 1.0023756076242747,
+    "bottom_z": 0.6070218269521485,
+    "counts_as_a_pattern": false
+   },
+   "fractional part of n / pi": {
+    "top_lift": 1.0032886944117978,
+    "top_z": 0.840336286909461,
+    "bottom_lift": 1.0024309462174579,
+    "bottom_z": 0.6211620972525974,
+    "counts_as_a_pattern": false
+   },
+   "fractional part of n x golden ratio": {
+    "top_lift": 0.9970354333820938,
+    "top_z": -0.7575142570407637,
+    "bottom_lift": 1.0013241743537933,
+    "bottom_z": 0.3383566912436816,
+    "counts_as_a_pattern": false
+   },
+   "first Riemann wave, cos(14.1347 ln n)": {
+    "top_lift": 0.9989999534400981,
+    "top_z": -0.2555346613749843,
+    "bottom_lift": 1.0032610251152063,
+    "bottom_z": 0.8332661517592683,
+    "counts_as_a_pattern": false
+   },
+   "number of 1s in binary": {
+    "top_lift": 0.9994149928889723,
+    "top_z": -0.14948263412164883,
+    "bottom_lift": 0.9932724090456349,
+    "bottom_z": -1.7190526374709756,
+    "counts_as_a_pattern": false
+   },
+   "last six decimal digits": {
+    "top_lift": 1.0035377180811222,
+    "top_z": 0.9039675032614813,
+    "bottom_lift": 0.9994426621855639,
+    "bottom_z": -0.14241249897142436,
+    "counts_as_a_pattern": false
+   },
+   "rule fitted by the computer on the first half": {
+    "top_lift": 1.007245403824398,
+    "top_z": 1.8513656133912761,
+    "bottom_lift": 0.9950709133240895,
+    "bottom_z": -1.2594938527065431,
+    "counts_as_a_pattern": false
+   },
+   "51B_none_counts": true
+  },
+  "51C": {
+   "survivors within 30 either side": {
+    "top_lift": 1.002264930437908,
+    "top_z": 0.5787412863512504,
+    "bottom_lift": 0.9984188982116744,
+    "bottom_z": -0.4040074995296349,
+    "counts_as_a_pattern": false
+   },
+   "n - 2 or n + 2 is prime": {
+    "top_lift": 1.0077711204596387,
+    "top_z": 1.9856981812454777,
+    "bottom_lift": 0.9956519685525133,
+    "bottom_z": -1.1110210145518609,
+    "counts_as_a_pattern": false
+   },
+   "distance back to the previous prime": {
+    "top_lift": 0.9902287864205576,
+    "top_z": -2.4967675039954464,
+    "bottom_lift": 1.0033163637083893,
+    "bottom_z": 0.8474064220596855,
+    "counts_as_a_pattern": false
+   },
+   "size of the gap before that": {
+    "top_lift": 1.004838175020928,
+    "top_z": 1.2362638553219367,
+    "bottom_lift": 1.0031780172254314,
+    "bottom_z": 0.8120557463085949,
+    "counts_as_a_pattern": false
+   },
+   "51C_none_counts": true
+  },
+  "51D": {
+   "zeros": {
+    "count": 10142,
+    "expected_about": 10142.965347526813,
+    "first_three": [
+     14.137196101019596,
+     21.024376714325232,
+     25.0184014006472
+    ]
+   },
+   "waves, 1,000 to 10,000": {
+    "top_lift": 1.3327049952874648,
+    "top_z": 6.849190049599479,
+    "bottom_lift": 0.0,
+    "bottom_z": -20.58637575814461,
+    "counts_as_a_pattern": true,
+    "survivors": 1414,
+    "share_prime": 0.7503536067892503
+   },
+   "waves, 10,000 to 100,000": {
+    "top_lift": 1.5749044014692095,
+    "top_z": 25.890120958858517,
+    "bottom_lift": 0.22361968342805028,
+    "bottom_z": -34.96334391379883,
+    "counts_as_a_pattern": true,
+    "survivors": 14231,
+    "share_prime": 0.5876607406366383
+   },
+   "waves, 100,000 to 1,000,000": {
+    "top_lift": 1.301810066604471,
+    "top_z": 34.90330342064837,
+    "bottom_lift": 0.6868971064926379,
+    "bottom_z": -36.20928028319292,
+    "counts_as_a_pattern": true,
+    "survivors": 142134,
+    "share_prime": 0.4847960375420378
+   },
+   "waves, 1,000,000 to 10,000,000": {
+    "top_lift": 1.1141895422453914,
+    "top_z": 13.502731497254434,
+    "bottom_lift": 0.8994689706293365,
+    "bottom_z": -11.887634104159417,
+    "counts_as_a_pattern": true,
+    "survivors": 200000,
+    "share_prime": 0.411465
+   },
+   "lifts": [
+    1.3327049952874648,
+    1.5749044014692095,
+    1.301810066604471,
+    1.1141895422453914
+   ],
+   "51D": false
+  },
+  "51D_prime": {
+   "rows": [
+    {
+     "range": [
+      1000,
+      10000
+     ],
+     "separation": 1.0,
+     "share_prime": 0.7503536067892503,
+     "waves": 10142
+    },
+    {
+     "range": [
+      10000,
+      100000
+     ],
+     "separation": 0.7940969782150387,
+     "share_prime": 0.5876607406366383,
+     "waves": 10142
+    },
+    {
+     "range": [
+      100000,
+      1000000
+     ],
+     "separation": 0.2981073664954619,
+     "share_prime": 0.4847960375420378,
+     "waves": 10142
+    },
+    {
+     "range": [
+      1000000,
+      10000000
+     ],
+     "separation": 0.07655,
+     "share_prime": 0.413805,
+     "waves": 10142
+    },
+    {
+     "range": [
+      10000000,
+      100000000
+     ],
+     "separation": 0.01899999999999996,
+     "share_prime": 0.35868,
+     "waves": 10142
+    },
+    {
+     "range": [
+      100000000,
+      1000000000
+     ],
+     "separation": 0.005700000000000038,
+     "share_prime": 0.31733,
+     "waves": 10142
+    }
+   ],
+   "51D'": true
+  },
+  "51E": {
+   "rows": [
+    {
+     "range": [
+      1000,
+      10000
+     ],
+     "height": 100,
+     "waves": 29,
+     "separation": 0.11347517730496459
+    },
+    {
+     "range": [
+      10000,
+      100000
+     ],
+     "height": 1000,
+     "waves": 649,
+     "separation": 0.25931131412508784
+    },
+    {
+     "range": [
+      100000,
+      1000000
+     ],
+     "height": 10000,
+     "waves": 10142,
+     "separation": 0.2981073664954619
+    }
+   ],
+   "51E": false
+  }
+ },
+ "wave_cost": {
+  "zeros": 10142,
+  "seconds_to_find_them": 3.251875200003269,
+  "zeros_per_second": 3118.815875833674,
+  "52A": {
+   "100000-1000000": {
+    "round 41's (high waves count less)": 0.5728355506415902,
+    "all waves equal": 0.5839187741254148,
+    "bell-shaped taper": 0.5678961280616258,
+    "high waves count more": 0.5737555156002064,
+    "fitted by the computer in 20 bands": 0.5838689156329251,
+    "best": "all waves equal",
+    "gain": 0.011083223483824622
+   },
+   "1000000-10000000": {
+    "round 41's (high waves count less)": 0.5196521692572289,
+    "all waves equal": 0.5225370808642285,
+    "bell-shaped taper": 0.5182901359632623,
+    "high waves count more": 0.519766557230164,
+    "fitted by the computer in 20 bands": 0.5223621475821958,
+    "best": "all waves equal",
+    "gain": 0.0028849116069995517
+   },
+   "52A": false
+  },
+  "52B": {
+   "bits_per_wave": [
+    0.264643568006959,
+    0.288197582979194,
+    0.24289022383398398,
+    0.1594818714739313
+   ],
+   "52B": false
+  },
+  "52C": {
+   "bits_per_wave_with_half": [
+    0.2962534247775751,
+    0.29926336409669224,
+    0.2559571510168967,
+    0.18724268562405752
+   ],
+   "52C": true
+  },
+  "table": {
+   "all": {
+    "waves": 10142,
+    "rows": [
+     {
+      "range": [
+       10000,
+       100000
+      ],
+      "survivors": 14231,
+      "sampled": 14231,
+      "auc": 0.7821103089769337,
+      "bits_per_survivor": 0.18860340571474796,
+      "bits_in_range": 2684.015066726578,
+      "bits_per_wave": 0.264643568006959
+     },
+     {
+      "range": [
+       100000,
+       1000000
+      ],
+      "survivors": 142134,
+      "sampled": 142134,
+      "auc": 0.5952068821578634,
+      "bits_per_survivor": 0.020564396179485453,
+      "bits_in_range": 2922.8998865749854,
+      "bits_per_wave": 0.288197582979194
+     },
+     {
+      "range": [
+       1000000,
+       10000000
+      ],
+      "survivors": 1421532,
+      "sampled": 1421532,
+      "auc": 0.5282207151592502,
+      "bits_per_survivor": 0.0017329139619257712,
+      "bits_in_range": 2463.3926501242654,
+      "bits_per_wave": 0.24289022383398398
+     },
+     {
+      "range": [
+       10000000,
+       100000000
+      ],
+      "survivors": 14215248,
+      "sampled": 2000000,
+      "auc": 0.5075184443922666,
+      "bits_per_survivor": 0.0001137838144286059,
+      "bits_in_range": 1617.4651404886113,
+      "bits_per_wave": 0.1594818714739313
+     }
+    ]
+   },
+   "half": {
+    "waves": 4520,
+    "rows": [
+     {
+      "range": [
+       10000,
+       100000
+      ],
+      "survivors": 14231,
+      "sampled": 14231,
+      "auc": 0.704304597921787,
+      "bits_per_survivor": 0.0940949673244775,
+      "bits_in_range": 1339.0654799946394,
+      "bits_per_wave": 0.2962534247775751
+     },
+     {
+      "range": [
+       100000,
+       1000000
+      ],
+      "survivors": 142134,
+      "sampled": 142134,
+      "auc": 0.564630112181361,
+      "bits_per_survivor": 0.009516867221896583,
+      "bits_in_range": 1352.6704057170489,
+      "bits_per_wave": 0.29926336409669224
+     },
+     {
+      "range": [
+       1000000,
+       10000000
+      ],
+      "survivors": 1421532,
+      "sampled": 1421532,
+      "auc": 0.5193873257744644,
+      "bits_per_survivor": 0.0008138587964227137,
+      "bits_in_range": 1156.926322596373,
+      "bits_per_wave": 0.2559571510168967
+     },
+     {
+      "range": [
+       10000000,
+       100000000
+      ],
+      "survivors": 14215248,
+      "sampled": 2000000,
+      "auc": 0.5054380214629519,
+      "bits_per_survivor": 5.953726160955757e-05,
+      "bits_in_range": 846.33693902074,
+      "bits_per_wave": 0.18724268562405752
+     }
+    ]
+   }
+  }
+ },
  "titanic": {
   "22A": {
    "digits": 1002,

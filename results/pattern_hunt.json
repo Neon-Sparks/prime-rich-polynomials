@@ -1,0 +1,252 @@
+{
+  "survivors": {
+    "count": 1618996,
+    "primes": 723063,
+    "share_prime": 0.4466119743347111
+  },
+  "51A": {
+    "random numbers": {
+      "top_lift": 1.0046168206481951,
+      "top_z": 1.179702774120141,
+      "bottom_lift": 1.0011858278708354,
+      "bottom_z": 0.303006015492591,
+      "counts_as_a_pattern": false
+    },
+    "cheat: looks at factors from 1,009 to 5,000": {
+      "top_lift": 1.2293468475652558,
+      "top_z": 58.60334046422547,
+      "bottom_lift": 0.0,
+      "bottom_z": -255.52276426015018,
+      "counts_as_a_pattern": true
+    },
+    "51A": true
+  },
+  "51B": {
+    "fractional part of n x pi": {
+      "top_lift": 1.0009368042015108,
+      "top_z": 0.23937479914057064,
+      "bottom_lift": 1.0023756076242747,
+      "bottom_z": 0.6070218269521485,
+      "counts_as_a_pattern": false
+    },
+    "fractional part of n / pi": {
+      "top_lift": 1.0032886944117978,
+      "top_z": 0.840336286909461,
+      "bottom_lift": 1.0024309462174579,
+      "bottom_z": 0.6211620972525974,
+      "counts_as_a_pattern": false
+    },
+    "fractional part of n x golden ratio": {
+      "top_lift": 0.9970354333820938,
+      "top_z": -0.7575142570407637,
+      "bottom_lift": 1.0013241743537933,
+      "bottom_z": 0.3383566912436816,
+      "counts_as_a_pattern": false
+    },
+    "first Riemann wave, cos(14.1347 ln n)": {
+      "top_lift": 0.9989999534400981,
+      "top_z": -0.2555346613749843,
+      "bottom_lift": 1.0032610251152063,
+      "bottom_z": 0.8332661517592683,
+      "counts_as_a_pattern": false
+    },
+    "number of 1s in binary": {
+      "top_lift": 0.9994149928889723,
+      "top_z": -0.14948263412164883,
+      "bottom_lift": 0.9932724090456349,
+      "bottom_z": -1.7190526374709756,
+      "counts_as_a_pattern": false
+    },
+    "last six decimal digits": {
+      "top_lift": 1.0035377180811222,
+      "top_z": 0.9039675032614813,
+      "bottom_lift": 0.9994426621855639,
+      "bottom_z": -0.14241249897142436,
+      "counts_as_a_pattern": false
+    },
+    "rule fitted by the computer on the first half": {
+      "top_lift": 1.007245403824398,
+      "top_z": 1.8513656133912761,
+      "bottom_lift": 0.9950709133240895,
+      "bottom_z": -1.2594938527065431,
+      "counts_as_a_pattern": false
+    },
+    "51B_none_counts": true
+  },
+  "51C": {
+    "survivors within 30 either side": {
+      "top_lift": 1.002264930437908,
+      "top_z": 0.5787412863512504,
+      "bottom_lift": 0.9984188982116744,
+      "bottom_z": -0.4040074995296349,
+      "counts_as_a_pattern": false
+    },
+    "n - 2 or n + 2 is prime": {
+      "top_lift": 1.0077711204596387,
+      "top_z": 1.9856981812454777,
+      "bottom_lift": 0.9956519685525133,
+      "bottom_z": -1.1110210145518609,
+      "counts_as_a_pattern": false
+    },
+    "distance back to the previous prime": {
+      "top_lift": 0.9902287864205576,
+      "top_z": -2.4967675039954464,
+      "bottom_lift": 1.0033163637083893,
+      "bottom_z": 0.8474064220596855,
+      "counts_as_a_pattern": false
+    },
+    "size of the gap before that": {
+      "top_lift": 1.004838175020928,
+      "top_z": 1.2362638553219367,
+      "bottom_lift": 1.0031780172254314,
+      "bottom_z": 0.8120557463085949,
+      "counts_as_a_pattern": false
+    },
+    "51C_none_counts": true
+  },
+  "51D": {
+    "zeros": {
+      "count": 10142,
+      "expected_about": 10142.965347526813,
+      "first_three": [
+        14.137196101019596,
+        21.024376714325232,
+        25.0184014006472
+      ]
+    },
+    "waves, 1,000 to 10,000": {
+      "top_lift": 1.3327049952874648,
+      "top_z": 6.849190049599479,
+      "bottom_lift": 0.0,
+      "bottom_z": -20.58637575814461,
+      "counts_as_a_pattern": true,
+      "survivors": 1414,
+      "share_prime": 0.7503536067892503
+    },
+    "waves, 10,000 to 100,000": {
+      "top_lift": 1.5749044014692095,
+      "top_z": 25.890120958858517,
+      "bottom_lift": 0.22361968342805028,
+      "bottom_z": -34.96334391379883,
+      "counts_as_a_pattern": true,
+      "survivors": 14231,
+      "share_prime": 0.5876607406366383
+    },
+    "waves, 100,000 to 1,000,000": {
+      "top_lift": 1.301810066604471,
+      "top_z": 34.90330342064837,
+      "bottom_lift": 0.6868971064926379,
+      "bottom_z": -36.20928028319292,
+      "counts_as_a_pattern": true,
+      "survivors": 142134,
+      "share_prime": 0.4847960375420378
+    },
+    "waves, 1,000,000 to 10,000,000": {
+      "top_lift": 1.1141895422453914,
+      "top_z": 13.502731497254434,
+      "bottom_lift": 0.8994689706293365,
+      "bottom_z": -11.887634104159417,
+      "counts_as_a_pattern": true,
+      "survivors": 200000,
+      "share_prime": 0.411465
+    },
+    "lifts": [
+      1.3327049952874648,
+      1.5749044014692095,
+      1.301810066604471,
+      1.1141895422453914
+    ],
+    "51D": false
+  },
+  "51D_prime": {
+    "rows": [
+      {
+        "range": [
+          1000,
+          10000
+        ],
+        "separation": 1.0,
+        "share_prime": 0.7503536067892503,
+        "waves": 10142
+      },
+      {
+        "range": [
+          10000,
+          100000
+        ],
+        "separation": 0.7940969782150387,
+        "share_prime": 0.5876607406366383,
+        "waves": 10142
+      },
+      {
+        "range": [
+          100000,
+          1000000
+        ],
+        "separation": 0.2981073664954619,
+        "share_prime": 0.4847960375420378,
+        "waves": 10142
+      },
+      {
+        "range": [
+          1000000,
+          10000000
+        ],
+        "separation": 0.07655,
+        "share_prime": 0.413805,
+        "waves": 10142
+      },
+      {
+        "range": [
+          10000000,
+          100000000
+        ],
+        "separation": 0.01899999999999996,
+        "share_prime": 0.35868,
+        "waves": 10142
+      },
+      {
+        "range": [
+          100000000,
+          1000000000
+        ],
+        "separation": 0.005700000000000038,
+        "share_prime": 0.31733,
+        "waves": 10142
+      }
+    ],
+    "51D'": true
+  },
+  "51E": {
+    "rows": [
+      {
+        "range": [
+          1000,
+          10000
+        ],
+        "height": 100,
+        "waves": 29,
+        "separation": 0.11347517730496459
+      },
+      {
+        "range": [
+          10000,
+          100000
+        ],
+        "height": 1000,
+        "waves": 649,
+        "separation": 0.25931131412508784
+      },
+      {
+        "range": [
+          100000,
+          1000000
+        ],
+        "height": 10000,
+        "waves": 10142,
+        "separation": 0.2981073664954619
+      }
+    ],
+    "51E": false
+  }
+}

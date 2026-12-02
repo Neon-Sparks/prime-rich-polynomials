@@ -335,7 +335,7 @@ function renderMethods() {
 }
 
 function currentMethod() { return S.methods.find(m => m.id === S.method); }
-const PREFER = { two_d: "100", roof: "184", proven: "309", spiral: "24000", wheel: "1e10" };
+const PREFER = { two_d: "100", roof: "184", proven: "309", spiral: "24000", wheel: "1e10", step: "3000" };
 const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 function hintLabel(m, v) {
   if (m.id === "wheel") { const e = String(v).length - 1; return "10" + String(e).split("").map(c => SUP[+c]).join(""); }
@@ -350,7 +350,7 @@ function renderSizes() {
   const si = m.size_input, wheel = si.kind === "up_to";
   $("sizeLabel").textContent = wheel ? "Every prime up to" : "Size in digits";
   $("sizeIn").value = PREFER[m.id] || "";
-  $("sizeIn").placeholder = wheel ? "for example 1e9" : `${fmt(si.min)} to ${fmt(si.max)}`;
+  $("sizeIn").placeholder = wheel ? "for example 1e9" : si.max ? `${fmt(si.min)} to ${fmt(si.max)}` : `${fmt(si.min)} or more`;
   $("sizeHint").textContent = si.text;
   const chips = $("sizeChips");
   chips.innerHTML = "";
@@ -454,6 +454,12 @@ async function estimate() {
   if (seq !== S.estSeq) return;
   if (!r.ok) {
     note.className = "size-note err"; note.textContent = r.error;
+    if (r.switch) {                                    // the 2D program's own limit: offer the roof formula at the same size
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn small"; b.style.marginTop = "8px"; b.textContent = r.switch.label;
+      b.onclick = () => { S.method = r.switch.method; renderMethods(); renderSizes(); $("sizeIn").value = String(r.switch.digits); estimateSoon(); };
+      note.appendChild(document.createElement("br")); note.appendChild(b);
+    }
     box.className = "estimate"; box.innerHTML = '<span class="hint">No estimate until the size and amount above are possible.</span>';
     $("longBox").hidden = true; $("bigBox").hidden = true; return;
   }
@@ -471,19 +477,21 @@ async function estimate() {
   if (e.left !== null && e.left !== undefined) notes.push(`${fmt(e.left)} prepared candidates are left at this size.`);
   if (e.resume) notes.unshift("A stopped batch at this size was saved; it will be carried on first, so this run may be shorter.");
   if (e.last_time) notes.push(`The same run took ${dur(e.last_time.seconds)} last time (${e.last_time.when}).`);
-  box.innerHTML = `<div class="hint">Estimate, from measured speeds</div>
+  box.innerHTML = `<div class="hint">${e.seconds == null ? "Untested size" : e.untested ? "Estimate, from a speed measured on this computer" : "Estimate, from measured speeds"}</div>
     <div class="big">${esc(e.time_text)}</div>
     <div>${esc(e.size_label.charAt(0).toUpperCase() + e.size_label.slice(1))}. Expect ${esc(e.primes_text)}, ${e.method === "wheel" ? "every one certain" : e.label === "proven" ? "each one proven" : "each one probable"}.</div>
     <ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`;
-  $("longBox").hidden = !e.long;
-  $("longText").textContent = `I know this will take about ${e.hours} hours. The graphics card will be busy all that time.`;
-  if (!e.long) $("longOk").checked = false;
+  $("longBox").hidden = !(e.long || e.untested);
+  $("longText").textContent = e.untested ? "This size is untested and may take very long; I can stop it at any time."
+    : `I know this will take about ${e.hours} hours. The graphics card will be busy all that time.`;
+  const kind = e.untested ? "untested" : e.long ? "long" : "";
+  if (S.tickKind !== kind) { $("longOk").checked = false; S.tickKind = kind; }
   updateStart();
 }
 
 function updateStart() {
   const running = S.lastStatus && (S.lastStatus.running || S.lastStatus.orphan);
-  const ok = S.est && !running && (!S.est.long || $("longOk").checked) && (!(S.est.output || {}).needs_tick || $("bigOk").checked);
+  const ok = S.est && !running && (!(S.est.long || S.est.untested) || $("longOk").checked) && (!(S.est.output || {}).needs_tick || $("bigOk").checked);
   $("startBtn").disabled = !ok;
   $("startBtn").textContent = running ? "A run is going" : "Start the run";
   const live = S.lastStatus && S.lastStatus.running ? S.lastStatus.run : null;
@@ -497,7 +505,7 @@ async function start() {
   if (!S.est) return;
   $("startBtn").disabled = true;
   const r = await api("/api/start", Object.assign({}, S.estBody, { size: S.est.size, amount: S.est.amount === 0 ? null : S.est.amount,
-    confirm_long: $("longOk").checked, confirm_big: $("bigOk").checked }));
+    confirm_long: $("longOk").checked, confirm_untested: !!S.est.untested && $("longOk").checked, confirm_big: $("bigOk").checked }));
   const msg = $("startMsg");
   if (!r.ok) { msg.className = "msg err"; msg.textContent = r.error; updateStart(); return; }
   msg.className = "msg"; msg.textContent = "Started.";
@@ -556,24 +564,26 @@ function renderRun(run, live) {
     <p><strong>${esc(run.method_name)}</strong>, ${esc(run.size_label)}${run.amount ? ", " + esc(fmt(run.amount)) + " " + esc(amountWord(run)) : ""}.
        <span class="status-pill ${esc(run.status)}">${esc(statusWord)}.</span></p>
     <p class="phase">${esc(run.phase || "")}</p>
+    ${run.untested ? `<p class="hint"><strong>Untested size.</strong> Every listed prime is re-checked on the processor with GMP, and so is a sample of the candidates the card called composite.${run.recheck ? " " + esc(run.recheck.text) : ""}</p>` : ""}
+    ${run.speed_saved ? `<p class="hint">Speed saved for the next estimate at this size: ${esc(big(run.speed_saved.tests_per_second).replace(/<[^>]+>/g, ""))} candidates a second (results/panel/speeds.json).</p>` : ""}
     ${run.stop_note ? `<p class="stopnote">${esc(run.stop_note)}</p>` : ""}
-    ${run.error ? `<p class="label-other">${esc(run.error)}</p>` : ""}
+    ${run.error ? `<p class="${run.error.startsWith("STOPPED") ? "notprime" : "label-other"}">${esc(run.error)}</p>` : ""}
     <div class="timeline" aria-hidden="true">
       <div class="track"><div class="fill" style="width:${Math.min(100, 100 * el / span)}%"></div></div>
-      <span class="est" style="left:${estLeft}%" title="the estimate"></span>${marks}
+      ${run.estimate_seconds == null ? "" : `<span class="est" style="left:${estLeft}%" title="the estimate"></span>`}${marks}
     </div>
-    <div class="timeline-legend"><span>start</span><span>dashed line: the estimate (${esc(dur(run.estimate_seconds))}); upright marks: primes</span><span>${esc(dur(span))}</span></div>
+    <div class="timeline-legend"><span>start</span><span>${run.estimate_seconds == null ? "untested size: no estimate" : `dashed line: the estimate (${esc(dur(run.estimate_seconds))})`}; upright marks: primes</span><span>${esc(dur(span))}</span></div>
     ${isProof ? `<p class="hint">PARI gives no progress while it proves, so there is no percentage: the time line shows time passed against the estimate.</p>` : ""}
     <div class="stats">
       <div class="stat"><div class="v">${pct === null ? "–" : pct + "%"}</div><div class="k">done${live && progressWords(run) ? " (" + esc(progressWords(run)) + ")" : ""}</div></div>
       <div class="stat"><div class="v">${esc(dur(el))}</div><div class="k">time so far</div></div>
-      <div class="stat"><div class="v">${live ? esc(dur(left)) : "–"}</div><div class="k">time left, roughly</div></div>
+      <div class="stat"><div class="v">${!live ? "–" : left == null ? "measuring…" : esc(dur(left))}</div><div class="k">time left, roughly${live && run.untested && left != null ? " (from the live speed)" : ""}</div></div>
       ${isProof ? "" : `<div class="stat"><div class="v">${rate === null ? "–" : rate < 10 ? esc(fmt(rate, 2)) : big(rate)}</div><div class="k">numbers tested a second</div></div>
       <div class="stat"><div class="v">${big(run.found_total || 0)}</div><div class="k">primes found${(run.found_total || 0) > (run.primes_listed || 0) ? " (" + esc(fmt(run.primes_listed)) + " listed here)" : ""}</div></div>`}
     </div>
     ${used}${exact}${proofLine}${fileBox}
     ${run.result_text && !live ? `<p class="hint">${esc(run.result_text)}</p>` : ""}
-    <p class="hint">Started ${esc(run.started)}${run.start_text ? ", " + esc(run.start_text) : ""}. Estimate was ${esc(run.estimate_text || dur(run.estimate_seconds))}. Record: results/panel/${esc(run.id)}.json</p>`;
+    <p class="hint">Started ${esc(run.started)}${run.start_text ? ", " + esc(run.start_text) : ""}. Estimate was ${esc(run.estimate_seconds == null ? "none (untested size)" : run.estimate_text || dur(run.estimate_seconds))}. Record: results/panel/${esc(run.id)}.json</p>`;
   renderPrimes(run);
   drawCharts(run.series || []);
   const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
@@ -598,6 +608,7 @@ function renderPrimes(run) {
     let extra = "";
     if (d.n !== undefined && p.formula.startsWith("n²")) extra = `, n = ${esc(fmt(Number(d.n)))}`;
     if (d.curve_proof) extra += `<div class="hint">curve proof: ${esc(d.curve_proof)}</div>`;
+    if (d.recheck) extra += `<div class="hint">${esc(d.recheck)}</div>`;
     if (d.proof) extra += `<div class="hint">${esc(d.proof)}, ${esc(dur(d.proof_seconds))}${d.certificate ? "; certificate " + esc(d.certificate) : ""}</div>`;
     const click = run.engine !== "proof" ? ` class="provable" tabindex="0" data-run="${esc(run.id)}" data-pid="${esc(p.id)}"` : "";
     return `<tr${click}><td class="formula">${formulaHtml(p.formula)}${extra}</td><td class="num">${esc(fmt(p.digits))}</td>

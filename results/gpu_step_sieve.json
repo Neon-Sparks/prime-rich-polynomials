@@ -1,0 +1,22 @@
+{
+  "test": {
+    "m": 600,
+    "candidates": 16000,
+    "primes_used": 332180,
+    "sieve_seconds": 17.129463499994017,
+    "struck": 8683,
+    "strikes_with_a_wrong_factor": 0,
+    "left": 7317,
+    "left_with_a_missed_factor": 0,
+    "known_prime_left_standing": true,
+    "left_by_trial_division_to_20000": 11714,
+    "left_by_both": 7180,
+    "ratio": 0.6129417790677821,
+    "49A": true,
+    "49B": true,
+    "left_after_1e8": 6284,
+    "ratio_1e8": 0.5364521085880143,
+    "sieve_seconds_1e8": 45.56164830000489,
+    "primes_used_1e8": 2880504
+  }
+}
