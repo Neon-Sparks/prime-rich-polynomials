@@ -2,7 +2,7 @@
 
 Made by `report/build_report.js` from the result files, at the same time as the two documents. It lists every test that had a pass mark and was run, with its verdict. The pass marks themselves, written before each run, and the full results are in `TESTS.md` under the same numbers.
 
-**205 tests: 148 passed, 57 failed.**
+**221 tests: 162 passed, 59 failed.**
 
 How to read the count:
 
@@ -217,6 +217,22 @@ How to read the count:
 | 60A | Do PRST and PFGW (established programs) agree that our primes are prime? | Pass | both prove the 10,019- and 30,209-digit primes; both call the 35,061-digit spiral prime a probable prime |
 | 60C | Our proven roof at least level (0.8) with the best established rate on this PC? | Fail | ours ÷ PRST: 0.45, 0.52 and 0.74 at 10,019, 30,209 and 101,108 digits |
 | 60D | The spiral programs at least level (0.8) with it? | Fail | tuned spiral 1.17 at 24,604 digits; two-word spiral 0.78 at 35,072 |
+| 61A | The roof squared like a spiral, with no fold: exact on the processor? | Pass | 0 of 7,200 squarings differ from GMP; 0 of 1,200 verdicts differ; 14 small primes |
+| 61A′ | Its scaled form, which allows about 170 multipliers where the plain form allows 4: exact? | Pass | 0 of 18,000 squarings differ; 0 of 1,200 verdicts differ; 174 multipliers up to 509 |
+| 61B | The card program: every step and every verdict equal to GMP's, and the sieve exact? | Pass | 0 of 1,008 steps differ; 0 of 6,000 verdicts differ, 0 flagged; sieve: 0 cells differ |
+| 61C | At least 1.5 times the present roof program at both sizes? | Pass | 2.10 times at 26,551 digits; 1.82 times at 101,108 digits |
+| 61D | At least level (0.8) with PRST's best on ordinary Proth numbers, timed the same day? | Pass | 0.87 at 26,551 digits (the roof before: 0.41); 1.07 at 101,108 digits (the roof before: 0.59) |
+| 61E | Does it find proven primes above 25,000 digits, each confirmed by PRST? | Pass | 5 primes of 26,411 to 26,645 digits from 8,192 candidates; PRST proves 5 |
+| 61F | Ahead of PRST (1.2) at 197,000 or 394,000 digits, with the program as it stood? | Fail | 1.11 and 1.10: level, not ahead (after 61I and 62D′: 1.43 and 1.38) |
+| 61G | Card and processor at once: at least 1.7 times the better alone? | Pass | 0.401 + 0.365 = 0.766 tests a second at 101,108 digits, 1.91 times |
+| 61H | A sieve past a billion: every strike true, and at least 5% more primes an hour at 26,500 digits? | Pass | 0 wrong divisors; primes an hour ×1.19 at 26,500 digits, ×1.31 at 101,000 |
+| 61I | Seven passes over the card's memory in place of nine: exact, and at least 5% faster at both sizes? | Pass | +5.8% at 26,551 digits, +8.8% at 101,108 |
+| 61J | Does the card multiply modulo a 31-bit prime at least 2.2 times as fast as modulo ours? | Pass | 4.53 times (I predicted a fail) |
+| 61L | Lengths of 5 × a power of two: exact, and at least 1.3 times faster at 60,206 digits? | Pass | 1.40 times |
+| 61M | A whole 32-bit transform in two thirds of the time of ours? | Fail | 1.14 of the time: slower, so no 32-bit rebuild |
+| 62A | The new roof at 10,019 digits: at least 1.5 times the present program's 22.2 tests a second? | Pass | 49.3 tests a second, 2.22 times; 0.90 of PRST |
+| 62E | Lengths 5 × 2^a with the folded passes: exact, and at least 1.15 times the best power-of-two length at 60,206 digits? | Pass | 1.288 against 0.898 tests a second: 1.43 times |
+| 62D′ | Sorting the batch by multiplier: at least 5% faster at both sizes? | Pass | +22% at 101,108 digits, +16% at 26,551; the roof is then 1.43 of PRST at 101,108 digits |
 | 56A | Is there a lock between the two spirals that makes the space spiral's curve count factor? | Fail | 18,432 cases; never more than one small factor, where half the degree was needed |
 | 56B | A general proof (ECPP) of a space-spiral prime of about 2,000 digits within 90 minutes? | Pass | 1,958 digits, 26 minutes, certificate valid |
 
@@ -237,3 +253,5 @@ How to read the count:
 | 34C | not attempted (it would have taken days) |
 | 38D | a measurement with no pass mark |
 | 60B | a measurement with no pass mark (one test on one thread, established programs) |
+| 61K | a measurement with no pass mark (the room the coefficients leave) |
+| 62D | a probe; its pass mark was for a rebuild that the remedy 62D′ made unnecessary |

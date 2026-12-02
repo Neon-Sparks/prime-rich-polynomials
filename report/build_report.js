@@ -847,6 +847,61 @@ if (WAV) {
       REG.push(["60D", "The spiral programs at least level (0.8) with it?", vrd([24604, 35072].every((dg) => by(dg).ratio >= 0.8)),
         `tuned spiral ${by(24604).ratio.toFixed(2)} at 24,604 digits; two-word spiral ${by(35072).ratio.toFixed(2)} at 35,072`]);
     }
+    const rsl = DATA.roof_slot, rg = DATA.roof_gpu;
+    if (rsl && rsl.exact && rsl.scaled) {
+      const e = rsl.exact, sc = rsl.scaled;
+      REG.push(["61A", "The roof squared like a spiral, with no fold: exact on the processor?", vrd(e["61A"] === "PASS"),
+        `${e.wrong_squarings} of 7,200 squarings differ from GMP; ${e.verdicts.differ_from_gmp} of ${fmt(e.verdicts.numbers)} verdicts differ; ${e.verdicts.called_prime} small primes`]);
+      REG.push(["61A′", "Its scaled form, which allows about 170 multipliers where the plain form allows 4: exact?", vrd(sc["61A'"] === "PASS"),
+        `${sc.wrong_squarings} of 18,000 squarings differ; ${sc.verdicts.differ_from_gmp} of ${fmt(sc.verdicts.numbers)} verdicts differ; ${sc.usable_k_up_to_509} multipliers up to 509`]);
+    }
+    if (rg && rg.selftest && rg.verdict) {
+      const t = rg.selftest, v = rg.verdict.rows;
+      const wrong = ["exact_L256", "exact_L4096"].reduce((a, k) => a + t[k].times_1.wrong + t[k].times_3.wrong, 0);
+      REG.push(["61B", "The card program: every step and every verdict equal to GMP's, and the sieve exact?", vrd(t["61B"] === "PASS"),
+        `${wrong} of 1,008 steps differ; ${t.verdicts_L64.differ + t.verdicts_L256.differ} of ${fmt(t.verdicts_L64.candidates + t.verdicts_L256.candidates)} verdicts differ, ${t.verdicts_L64.flagged + t.verdicts_L256.flagged} flagged; sieve: ${t.sieve.cells_that_differ_from_a_processor_sieve} cells differ`]);
+      REG.push(["61C", "At least 1.5 times the present roof program at both sizes?", vrd(rg.verdict["61C"] === "PASS"),
+        v.map((r) => `${r.new_over_present.toFixed(2)} times at ${fmt(r.digits)} digits`).join("; ")]);
+      REG.push(["61D", "At least level (0.8) with PRST's best on ordinary Proth numbers, timed the same day?", vrd(v.every((r) => r.new_over_prst >= 0.8)),
+        v.map((r) => `${r.new_over_prst.toFixed(2)} at ${fmt(r.digits)} digits (the roof before: ${r.present_over_prst.toFixed(2)})`).join("; ")]);
+      const h = rg.hunt_26k;
+      if (h && h["61E"]) REG.push(["61E", "Does it find proven primes above 25,000 digits, each confirmed by PRST?", vrd(h["61E"] === "PASS"),
+        `${h.primes.length} primes of ${fmt(Math.min(...h.primes.map((x) => x.digits)))} to ${fmt(Math.max(...h.primes.map((x) => x.digits)))} digits from ${fmt(h.tested)} candidates; PRST proves ${h.prst.proved_prime}`]);
+      const rt = rg.rate, ps = rg.prst_same_day, mu = DATA.mulrate;
+      const tps = (k) => rt[k].tests_per_second, est = (m) => ps[String(m)].best_tests_per_second;
+      if (rt["32768_654400_8192"] && ps["654400"]) REG.push(["61F", "Ahead of PRST (1.2) at 197,000 or 394,000 digits, with the program as it stood?",
+        vrd(tps("16384_326700_8192") / est(326700) >= 1.2 || tps("32768_654400_8192") / est(654400) >= 1.2),
+        `${(tps("16384_326700_8192") / est(326700)).toFixed(2)} and ${(tps("32768_654400_8192") / est(654400)).toFixed(2)}: level, not ahead (after 61I and 62D′: ${(tps("seven_16384_326700_8192_5_128_sorted") / est(326700)).toFixed(2)} and ${(tps("seven_32768_654400_8192_5_128_sorted") / est(654400)).toFixed(2)})`]);
+      if (rg.together) REG.push(["61G", "Card and processor at once: at least 1.7 times the better alone?", vrd(rg.together["61G"] === "PASS"),
+        `${rg.together.card_tests_per_second.toFixed(3)} + ${rg.together.processor_tests_per_second.toFixed(3)} = ${rg.together.both.toFixed(3)} tests a second at 101,108 digits, ${rg.together.both_over_the_better_alone.toFixed(2)} times`]);
+      if (rg.deep && rg.deep["2048_44100"] && rg.deep["8192_167936"]) {
+        const a = rg.deep["2048_44100"], b = rg.deep["8192_167936"];
+        const bestA = Math.max(...a.rows.map((x) => x.primes_an_hour_against_a_billion)), bestB = Math.max(...b.rows.map((x) => x.primes_an_hour_against_a_billion));
+        REG.push(["61H", "A sieve past a billion: every strike true, and at least 5% more primes an hour at 26,500 digits?", vrd(a.exact && b.exact && bestA >= 1.05),
+          `${a.strikes_with_a_wrong_divisor + b.strikes_with_a_wrong_divisor} wrong divisors; primes an hour ×${bestA.toFixed(2)} at 26,500 digits, ×${bestB.toFixed(2)} at 101,000`]);
+      }
+      if (rt["seven_8192_167936_8192_5_128"] && rg.selftest_seven_passes) {
+        const g1 = tps("seven_2048_44100_8192_5_128") / tps("2048_44100_8192"), g2 = tps("seven_8192_167936_8192_5_128") / tps("8192_167936_8192");
+        REG.push(["61I", "Seven passes over the card's memory in place of nine: exact, and at least 5% faster at both sizes?", vrd(rg.selftest_seven_passes["61B"] === "PASS" && g1 >= 1.05 && g2 >= 1.05),
+          `+${(100 * (g1 - 1)).toFixed(1)}% at 26,551 digits, +${(100 * (g2 - 1)).toFixed(1)}% at 101,108`]);
+      }
+      if (mu && mu["61J"]) REG.push(["61J", "Does the card multiply modulo a 31-bit prime at least 2.2 times as fast as modulo ours?", vrd(mu["61J"] === "PASS"),
+        `${mu.products_31_bit_over_64_bit.toFixed(2)} times (I predicted a fail)`]);
+      if (rg.selftest_five && rt["5120_100000_8192"]) REG.push(["61L", "Lengths of 5 × a power of two: exact, and at least 1.3 times faster at 60,206 digits?",
+        vrd(rg.selftest_five["61B"] === "PASS" && tps("5120_100000_8192") / tps("8192_100000_8192") >= 1.3), `${(tps("5120_100000_8192") / tps("8192_100000_8192")).toFixed(2)} times`]);
+      if (mu && mu.transform) REG.push(["61M", "A whole 32-bit transform in two thirds of the time of ours?", vrd(mu.transform["61M"] === "PASS"),
+        `${mu.transform.time_32_over_64.toFixed(2)} of the time: slower, so no 32-bit rebuild`]);
+      if (rt["seven_1024_16640_16384_5_128_sorted"]) REG.push(["62A", "The new roof at 10,019 digits: at least 1.5 times the present program's 22.2 tests a second?", vrd(tps("seven_1024_16640_16384_5_128_sorted") / 22.2 >= 1.5),
+        `${tps("seven_1024_16640_16384_5_128_sorted").toFixed(1)} tests a second, ${(tps("seven_1024_16640_16384_5_128_sorted") / 22.2).toFixed(2)} times; ${(tps("seven_1024_16640_16384_5_128_sorted") / est(16640)).toFixed(2)} of PRST`]);
+      if (rt["seven_8192_167936_8192_5_128_sorted"]) {
+        const s1 = tps("seven_8192_167936_8192_5_128_sorted") / tps("seven_8192_167936_8192_5_128"), s2 = tps("seven_2048_44100_8192_5_128_sorted") / tps("seven_2048_44100_8192_5_128");
+        if (rt["seven_5120_100000_8192_5_128_sorted"] && rg.selftest_five_folded) REG.push(["62E", "Lengths 5 × 2^a with the folded passes: exact, and at least 1.15 times the best power-of-two length at 60,206 digits?",
+          vrd(rg.selftest_five_folded["61B"] === "PASS" && tps("seven_5120_100000_8192_5_128_sorted") / tps("seven_8192_100000_8192_5_128_sorted") >= 1.15),
+          `${tps("seven_5120_100000_8192_5_128_sorted").toFixed(3)} against ${tps("seven_8192_100000_8192_5_128_sorted").toFixed(3)} tests a second: ${(tps("seven_5120_100000_8192_5_128_sorted") / tps("seven_8192_100000_8192_5_128_sorted")).toFixed(2)} times`]);
+        REG.push(["62D′", "Sorting the batch by multiplier: at least 5% faster at both sizes?", vrd(s1 >= 1.05 && s2 >= 1.05),
+          `+${(100 * (s1 - 1)).toFixed(0)}% at 101,108 digits, +${(100 * (s2 - 1)).toFixed(0)}% at 26,551; the roof is then ${(tps("seven_8192_167936_8192_5_128_sorted") / est(167936)).toFixed(2)} of PRST at 101,108 digits`]);
+      }
+    }
     REG.push(["56A", "Is there a lock between the two spirals that makes the space spiral's curve count factor?", vrd(SPR.locks["56A"]),
       `${fmt(SPR.locks.cases_judged)} cases; never more than one small factor, where half the degree was needed`]);
     if (SPR.ecpp) REG.push(["56B", "A general proof (ECPP) of a space-spiral prime of about 2,000 digits within 90 minutes?", vrd(SPR.ecpp["56B"]),
@@ -967,6 +1022,8 @@ const NOT_COUNTED = [
   ["34C", "not attempted (it would have taken days)"],
   ["38D", "a measurement with no pass mark"],
   ["60B", "a measurement with no pass mark (one test on one thread, established programs)"],
+  ["61K", "a measurement with no pass mark (the room the coefficients leave)"],
+  ["62D", "a probe; its pass mark was for a rebuild that the remedy 62D′ made unnecessary"],
 ];
 const writeTally = () => {
   const lines = ["# Tally of the tests", "",

@@ -1193,7 +1193,8 @@ def main():
                       ("pattern", "pattern_hunt.json"), ("wave_cost", "wave_cost.json"), ("wide", "gpu_spiral_wide.json"),
                       ("tri_transform", "triangle_transform.json"), ("mclaughlin", "mclaughlin.json"), ("gpu_step2", "gpu_step2.json"),
                       ("space_proof", "space_proof.json"), ("duel", "gpu_duel.json"),
-                      ("space_gpu", "gpu_space.json"), ("roof_fold", "roof_fold.json"), ("bench", "bench_established.json")):
+                      ("space_gpu", "gpu_space.json"), ("roof_fold", "roof_fold.json"), ("bench", "bench_established.json"),
+                      ("roof_slot", "roof_slot.json"), ("roof_gpu", "gpu_roof_slot.json"), ("mulrate", "gpu_mulrate.json")):
         if os.path.exists(os.path.join(RES, name)):
             data[key] = load(name)
     if os.path.exists(os.path.join(RES, "gpu_under_titanic.json")):

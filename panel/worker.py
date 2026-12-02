@@ -774,43 +774,53 @@ def run_step2(m, count, start, batch, work, opt, **_):
     return run_step(m, count, start, batch, work, opt, card=step2_card)
 
 
-def run_step(m, count, start, batch, work, opt, card=None, **_):
+def run_step(m, count, start, batch, work, opt, card=None, cpu=False, **_):
     """Sieve a block of columns on the card, test the survivors (on the card from 2,000 digits, else with GMP on the
     processor), then confirm each find with GMP and PARI's BPSW and prove it (step_proof.prove). As gpu_step.hunt does,
-    without its record in results/gpu_step.json. With `card` (run_step2), that function does the test on the card."""
+    without its record in results/gpu_step.json. With `card` (run_step2), that function does the test on the card.
+    With cpu = True ("Run on: processor") nothing touches the card: every candidate of the block is trial-divided and tested
+    with GMP in a pool of processes (step_proof._try, as step_proof.hunt does), then confirmed and proven the same way."""
     from multiprocessing import Pool
     import gmpy2
     import catalog
-    import gpu_step as gs
     import step_proof as stp
     from cypari import pari
-    from gpu_under import cp
+    if not cpu:
+        import gpu_step as gs
+        from gpu_under import cp
     pari.allocatemem(2 * 10 ** 9, silent=True)
     width, rows = catalog.step_width(m), list(range(1, catalog.STEP_ROWS + 1))
-    workers = min(8, os.cpu_count() or 1)
+    workers = cpu_threads(opt) if cpu else min(8, os.cpu_count() or 1)
     a0, pos = divmod(max(0, start), 10 ** 6)
     digits0 = len(str(stp.number((a0, 1), m)))
     limit = catalog.step_limit(digits0)
-    on_card = digits0 >= catalog.STEP_CARD_FROM
-    chk = Checker(opt["check"], digits0)
+    on_card = digits0 >= catalog.STEP_CARD_FROM and not cpu
+    chk = Checker(opt["check"] and not cpu, digits0)
     pf = opt["file"]([f"Step-changing spiral |z(z+1)...(z+{m - 1}) - i|^2, {m} steps; every prime proven by step_proof.prove"
-                      + ("; tested on the card with the faster arithmetic (gpu/gpu_step2.py)" if card else ""),
+                      + ("; tested on the card with the faster arithmetic (gpu/gpu_step2.py)" if card and not cpu else "")
+                      + ("; run on the processor (trial division and GMP, no card)" if cpu else ""),
                       "columns: formula with z and m, digits, kind, proof seconds" + (", the number in full" if opt["full"] else "")])
     out, tested, proven = Primes(), 0, 0
-    p_guess = catalog.step_chance(digits0, limit)
+    p_guess = catalog.STEP_RICH / (digits0 / catalog.LOG10_2 * math.log(2)) if cpu else catalog.step_chance(digits0, limit)
     emit("step_rate", p=p_guess)
     note = ""
     while proven < count:
-        # ---- 1. sieve this block of columns on the card
-        emit("phase", text=f"Sieving columns {a0:,} to {a0 + width - 1:,}, rows 1 to {len(rows)}, on the graphics card "
-                           f"with the primes 1 mod 4 up to {limit:,}")
+        # ---- 1. sieve this block of columns on the card (on the processor: take the whole block; _try trial-divides)
         t1 = time.perf_counter()
-        zs = gs.sieved(m, a0, width, rows, limit)
-        sieve_s = time.perf_counter() - t1
         total_block = width * len(rows)
-        note = used(f"|z(z+1)···(z+m−1) − i|² with m = {m:,} steps; z = a + bi for columns a = {a0:,} to {a0 + width - 1:,} and rows "
-                    f"b = 1 to {len(rows)}; sieved to {limit:,}, which left {len(zs):,} of {total_block:,} candidates "
-                    f"({sieve_s:.0f} s); starting at candidate {pos:,} of them.", m=m)
+        if cpu:
+            zs = [(a, b) for a in range(a0, a0 + width) for b in rows]
+            note = used(f"|z(z+1)···(z+m−1) − i|² with m = {m:,} steps; z = a + bi for columns a = {a0:,} to {a0 + width - 1:,} and rows "
+                        f"b = 1 to {len(rows)} ({total_block:,} candidates, trial-divided by the primes below 20,000 on the processor); "
+                        f"starting at candidate {pos:,} of them.", m=m)
+        else:
+            emit("phase", text=f"Sieving columns {a0:,} to {a0 + width - 1:,}, rows 1 to {len(rows)}, on the graphics card "
+                               f"with the primes 1 mod 4 up to {limit:,}")
+            zs = gs.sieved(m, a0, width, rows, limit)
+            sieve_s = time.perf_counter() - t1
+            note = used(f"|z(z+1)···(z+m−1) − i|² with m = {m:,} steps; z = a + bi for columns a = {a0:,} to {a0 + width - 1:,} and rows "
+                        f"b = 1 to {len(rows)}; sieved to {limit:,}, which left {len(zs):,} of {total_block:,} candidates "
+                        f"({sieve_s:.0f} s); starting at candidate {pos:,} of them.", m=m)
         part_all = zs[pos:]
         i = 0
         while i < len(part_all) and proven < count:
@@ -879,6 +889,714 @@ def run_step(m, count, start, batch, work, opt, card=None, **_):
     return f"{tested:,} candidates tested; {out.n} found, {proven} proven."
 
 
+# ------------------------------------------------------------------ proven shape, squared like a spiral (gpu/gpu_roof_slot.py, round 51)
+def _slot_proth(args):
+    """Proth's test with base 3 on the processor (gpu_roof_slot._proth, copied so that the pool's processes do not load CuPy)."""
+    import gmpy2
+    m, k = args
+    N = gmpy2.mpz((1 << (2 * m)) - (k << m) + 1)
+    return bool(gmpy2.powmod(3, (N - 1) // 2, N) == N - 1)
+
+
+def slot_form(m, k, plain=False):
+    mid = f"{k}*2^{m}" if plain else f"{k}·2^{m}"
+    return (f"2^{2 * m} - {mid} + 1" if plain else f"2^{2 * m} − {mid} + 1") if k > 0 else \
+           (f"2^{2 * m} + {-k}*2^{m} + 1" if plain else f"2^{2 * m} + {-k}·2^{m} + 1")
+
+
+def run_roof_slot(mc, batches, start, batch, work, opt, **_):
+    """As gpu_roof_slot.hunt does, batch after batch: sieve windows of exponents on the card (the primes up to a billion), take
+    the survivors in order of m (and of k within one m), test them on the card (Proth's test with base 3), then confirm every
+    pass with GMP on the processor; a candidate the card flags (a carry that did not die out) is decided by GMP. The start
+    point is m * 1000 + position among that exponent's survivors. Nothing is written to results/gpu_roof_slot.json."""
+    from multiprocessing import Pool
+    import numpy as np
+    import catalog
+    import gpu_deep as gd
+    import gpu_roof_slot as rs
+    L = catalog.roof_slot_L(mc)
+    if L is None:
+        raise SystemExit("This size is beyond the program's exact arithmetic.")
+    m, pos = divmod(start, 1000) if start else (mc, 0)
+    f = rs.RoofSlot(L)
+    pf = opt["file"]([f"Proven shape 2^(2m) - k*2^m + 1, squared like a spiral (gpu/gpu_roof_slot.py, L = {L}); proven by Proth's test, a proof for this shape "
+                      "(card, then GMP on the processor)", "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
+    emit("constants", L=L, first_m=m, largest_m=f.mmax, multipliers=len(f.kvals))
+    emit("phase", text="Loading the primes up to a billion (built once and kept in results/)")
+    primes = gd.primes_upto(10 ** 9)
+    out, tested, proven, first = Primes(), 0, 0, m
+    win = None
+    note = used(f"2^(2m) − k·2^m + 1 with L = {L:,}, m from {first:,} upward and {len(f.kvals)} multipliers k between −509 and 509; "
+                "sieved with the primes up to a billion.", L=L)
+    for j in range(batches):
+        bm, bk = [], []
+        while sum(len(x) for x in bm) < batch:
+            if m > f.mmax:
+                raise SystemExit(f"Reached exponent {f.mmax:,}, the largest that L = {L:,} carries exactly. Choose a larger size (the next L).")
+            if win is None or not win[0] <= m < win[0] + win[1]:
+                W = min(256, f.mmax - m + 1)
+                emit("phase", text=f"Batch {j + 1} of {batches}: sieving exponents {m:,} to {m + W - 1:,} on the graphics card")
+                alive, _, _ = f.sieve(m, W, primes=primes)
+                ms, ks = f.survivors(alive, m)
+                firsts = np.searchsorted(ms, ms, side="left")
+                win = (m, W, ms, ks, np.arange(len(ms)) - firsts)
+            w0, W, ms, ks, rank = win
+            i0 = min(int(np.searchsorted(ms, m, side="left")) + pos, int(np.searchsorted(ms, m, side="right")))
+            take = min(batch - sum(len(x) for x in bm), len(ms) - i0)
+            bm.append(ms[i0:i0 + take])
+            bk.append(ks[i0:i0 + take])
+            i = i0 + take
+            m, pos = (int(ms[i]), int(rank[i])) if i < len(ms) else (w0 + W, 0)
+        bm, bk = np.concatenate(bm), np.concatenate(bk)
+        order = np.lexsort((bm, bk))                            # sorted by multiplier: neighbouring card threads then share a row of the
+        bm, bk = bm[order], bk[order]                           # twist table, which made the test 16 to 22% faster (TESTS.md, 62D')
+        emit("batch", size=int(len(bm)))
+        emit("phase", text=f"Batch {j + 1} of {batches}: testing {len(bm):,} candidates on the graphics card (Proth's test, base 3)")
+        got = f.test(bm, bk, progress=[time.perf_counter(), 15])
+        tested += len(bm)
+        passed = [(int(a), int(b)) for a, b, g in zip(bm, bk, got) if g == 1]
+        flagged = [(int(a), int(b)) for a, b, g in zip(bm, bk, got) if g == 2]
+        ids = [(out.add(slot_form(a, b), len(str((1 << (2 * a)) - (b << a) + 1)), "checking", m=a, k=b), a, b) for a, b in passed]
+        emit("next", start=m * 1000 + pos)
+        note = used(f"2^(2m) − k·2^m + 1 with L = {L:,}, m from {first:,} to {int(bm.max()):,} and {len(f.kvals)} multipliers k between "
+                    f"−509 and 509; sieved with the primes up to a billion; {tested:,} candidates tested.", L=L)
+        if passed or flagged:
+            emit("phase", text=f"Batch {j + 1}: confirming {len(passed)} prime(s) with GMP on the processor"
+                               + (f"; {len(flagged)} flagged on the card decided by GMP" if flagged else ""))
+            with Pool(min(6, len(passed) + len(flagged))) as pool:
+                conf = pool.map(_slot_proth, [(a, b) for _, a, b in ids])
+                redo = pool.map(_slot_proth, flagged)
+            for (i, a, b), ok in zip(ids, conf):
+                label = "proven" if ok else "not confirmed"
+                proven += ok
+                emit("update", id=i, label=label, details={"gmp_proth_base_3": bool(ok)})
+                N = (1 << (2 * a)) - (b << a) + 1
+                pf.write([line(slot_form(a, b, True), len(str(N)), label, N if opt["full"] else None)])
+            for (a, b), ok in zip(flagged, redo):
+                if ok:
+                    N = (1 << (2 * a)) - (b << a) + 1
+                    out.add(slot_form(a, b), len(str(N)), "proven", m=a, k=b, flagged_on_card=True, gmp_proth_base_3=True)
+                    proven += 1
+                    pf.write([line(slot_form(a, b, True), len(str(N)), "proven", N if opt["full"] else None)])
+        emit("progress", unit="batches", done=j + 1, total=batches, tests=tested, found_total=out.n)
+    pf.close(note)
+    return f"{tested:,} candidates tested; {proven} proven primes."
+
+
+# ------------------------------------------------------------------ the processor ("Run on: processor")
+def cpu_threads(opt):
+    return max(1, int(opt.get("threads") or os.cpu_count() or 1))
+
+
+def odd_primes(limit):
+    """The odd primes up to limit (numpy, int64)."""
+    import numpy as np
+    s = np.ones(limit + 1, bool)
+    s[:3] = False
+    s[4::2] = False
+    for p in range(3, math.isqrt(limit) + 1, 2):
+        if s[p]:
+            s[p * p::2 * p] = False
+    return np.nonzero(s)[0].astype(np.int64)
+
+
+def strike(alive, ps, off):
+    """alive[i] = False wherever i = off (mod p), for every prime p with its offset (numpy int64 arrays)."""
+    n = len(alive)
+    small = ps < n
+    for p, o in zip(ps[small].tolist(), off[small].tolist()):
+        alive[o::p] = False
+    o = off[~small]
+    alive[o[o < n]] = False
+
+
+def quad_roots(c_of, ps):
+    """Roots of n^2 + n + c = 0 (mod p), c = c_of(p), for each odd prime p: arrays (p, root), a prime once per root."""
+    import numpy as np
+    import primetool as pt
+    P, R = [], []
+    for p in ps.tolist():
+        r = pt.sqrt_mod((1 - 4 * c_of(p)) % p, p)
+        if r is None:
+            continue
+        half = (p + 1) // 2
+        P += [p, p]
+        R += [(-1 + r) * half % p, (-1 - r) * half % p]
+    return np.array(P, np.int64), np.array(R, np.int64)
+
+
+class Pace:
+    """How many candidates go to the processor at once: doubles while a group takes under 3 seconds (small numbers are not
+    slowed by the pool's overhead) and halves above 12 (big numbers still report back every few seconds)."""
+
+    def __init__(self, threads):
+        self.threads, self.n = threads, 2 * threads
+
+    def took(self, secs, n):
+        if n >= self.n and secs < 3:
+            self.n = min(1 << 16, self.n * 2)
+        elif secs > 12:
+            self.n = max(self.threads, self.n // 2)
+
+
+def pool_map(pool, fn, jobs, threads):
+    return pool.map(fn, jobs, chunksize=max(1, len(jobs) // (4 * threads)))
+
+
+def _fermat(args):
+    import gmpy2
+    N, base = args
+    N = gmpy2.mpz(N)
+    return bool(gmpy2.powmod(base, N - 1, N) == 1)
+
+
+def _roof_fermat3(args):
+    import gmpy2
+    b, c = args
+    N = gmpy2.mpz((1 << b) - c)
+    return bool(gmpy2.powmod(3, N - 1, N) == 1)
+
+
+def _proth3(args):
+    """Proth's test for N = K*2^a + 1, K < 2^a, with the smallest prime base q whose Jacobi symbol (q/N) is -1 (for our proven
+    shape that is always 3, as on the card; for ordinary k*2^n + 1 it depends on k). Passing, q^((N-1)/2) = -1 (mod N), is a proof;
+    for a prime N it always passes with such a base."""
+    import gmpy2
+    K, a = args
+    N = gmpy2.mpz(K) * (gmpy2.mpz(1) << a) + 1
+    for q in (3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97):
+        j = gmpy2.jacobi(q, N)
+        if j == 0:
+            return N == q
+        if j == -1:
+            return bool(gmpy2.powmod(q, (N - 1) // 2, N) == N - 1)
+    return False                                               # no base found below 100 (N a square?): not counted as proven
+
+
+def _bpsw(N):
+    from cypari import pari
+    pari.allocatemem(2 * 10 ** 9, silent=True)
+    return bool(pari(int(N)).ispseudoprime())
+
+
+def prst_run(exprs, copies, work, tag="prst"):
+    """Test the numbers (written as PRST reads them, K*2^n+1) with PRST: `copies` processes with one thread each, the numbers
+    dealt out in turn, each copy in its own folder under the run's work folder. Returns, in order, 'prime' (proven),
+    'probable', 'composite' or None (no answer). PRST's own files are removed afterwards."""
+    import shutil
+    import subprocess
+    import catalog
+    copies = max(1, min(copies, len(exprs)))
+    procs = []
+    for c in range(copies):
+        idx = list(range(c, len(exprs), copies))
+        d = os.path.join(work, f"{tag}_{c}")
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        with open(os.path.join(d, "batch.txt"), "w", encoding="ascii", newline="\n") as fh:
+            fh.write("".join(exprs[i] + "\n" for i in idx))
+        p = subprocess.Popen([catalog.PRST_EXE, "-batch", "batch.txt", "-t", "1"], cwd=d, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({"creationflags": 0x08000000} if os.name == "nt" else {}))
+        procs.append((p, d, idx))
+    out = [None] * len(exprs)
+    for p, d, idx in procs:
+        p.wait()
+        try:
+            with open(os.path.join(d, "result.txt"), encoding="utf-8", errors="replace") as fh:
+                lines = [x for x in fh.read().splitlines() if " is " in x]
+        except OSError:
+            lines = []
+        for i, ln in zip(idx, lines):
+            said = ln.split(" is ", 1)[0].strip()
+            if said.replace(" ", "") != exprs[i]:               # PRST echoes each number; anything else is not trusted
+                continue
+            low = ln.lower()
+            out[i] = "prime" if "is prime!" in ln else "probable" if "probable" in low else "composite" if "not prime" in low else None
+        shutil.rmtree(d, ignore_errors=True)
+    return out
+
+
+def run_proth_cpu(kind, value, count, start, work, opt):
+    """Proth numbers on the processor, `kind`:
+      "proven":   our proven shape 2^b - 3m*2^a + 1 = (2^(b-a) - 3m)*2^a + 1 (value = limbs); m from `start`
+      "standard": ordinary k*2^n + 1 with odd k (value = n); k from `start` (or catalog.STANDARD_K0)
+    Candidates are sieved on the processor with the primes up to a million (the proven shape uses the list sieved to 10 trillion
+    where results/ has one), then tested by PRST (one copy per thread) where it is installed, else by GMP (Proth's test, base 3).
+    Every PRST find is confirmed with GMP. The start point moves on only past candidates whose answer is in."""
+    from multiprocessing import Pool
+    import numpy as np
+    import catalog
+    threads = cpu_threads(opt)
+    use_prst = catalog.prst_ok()
+    if kind == "standard" and not use_prst:
+        raise SystemExit(catalog.STANDARD_MISSING)
+    ps = odd_primes(catalog.CPU_SIEVE)
+    ps = ps[ps > 3] if kind == "proven" else ps
+    if kind == "proven":
+        nl = value
+        b, a = 32 * nl, 32 * ((nl + 1) // 2)
+        top = 1 << (b - a)
+        digits = digits_of(b)
+        K_of = lambda m: top - 3 * m
+        listed = os.path.join(_paths.ROOT, "results", f"sieved_{nl}.npz")
+        deep = np.load(listed)["ms"] if nl in catalog.PROVEN_BIG and os.path.exists(listed) else None
+        roots = np.array([(pow(2, b, p) + 1) * pow(3 * pow(2, a, p), -1, p) % p for p in ps.tolist()], np.int64)
+        pos = max(1, start)
+        form = lambda m: f"2^{b} − {3 * m}·2^{a} + 1"
+        plain = lambda m: f"2^{b} - {3 * m}*2^{a} + 1"
+        head = f"Proven shape 2^{b} - n*2^{a} + 1 with n = 3m, run on the processor"
+        where = (f"m taken from the list sieved to 10 trillion (results/sieved_{nl}.npz)" if deep is not None else
+                 f"m sieved on the processor with the primes up to {catalog.fmt_big(catalog.CPU_SIEVE)}")
+        label_ok = "proven (PRST, Proth's theorem)" if use_prst else "proven"
+    else:
+        n = a = value
+        digits = catalog.standard_digits(n)
+        K_of = lambda k: k
+        deep = None
+        inv = np.array([pow(pow(2, n, p), -1, p) for p in ps.tolist()], np.int64)
+        roots = (-inv) % ps                                    # k*2^n + 1 = 0 (mod p) when k = -1/2^n
+        pos = max(catalog.STANDARD_K0, start) | 1
+        form = lambda k: f"{k}·2^{n} + 1"
+        plain = lambda k: f"{k}*2^{n}+1"
+        head = f"Standard numbers k*2^{n} + 1 (odd k), tested and proven by PRST 14.0 (Proth's theorem)"
+        where = f"odd k sieved on the processor with the primes up to {catalog.fmt_big(catalog.CPU_SIEVE)}"
+        label_ok = "proven (PRST, Proth's theorem)"
+    pf = opt["file"]([head, "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
+    emit("constants", digits=digits, first=pos, threads=threads, prst=use_prst)
+    tester = f"PRST ({threads} copies, one thread each)" if use_prst else f"GMP (Proth's test with base 3, {threads} processes)"
+    first = pos
+    note = used(f"{'2^b − 3m·2^a + 1 with b = ' + str(b) + ' and a = ' + str(a) if kind == 'proven' else 'k·2^n + 1 with n = ' + str(n)}; "
+                f"{where}; from {'m' if kind == 'proven' else 'k'} = {first:,}; tested by {tester}.", **({"b": b, "a": a} if kind == "proven" else {"n": n}))
+    out, tests, proven, pending, pace = Primes(), 0, 0, [], Pace(threads)
+    win_end = pos
+    with Pool(threads) as pool:
+        while proven < count:
+            if not pending:                                    # the next window of candidates, sieved
+                if deep is not None:
+                    i = int(np.searchsorted(deep, np.uint64(win_end)))
+                    if i >= len(deep):
+                        raise SystemExit("The prepared list at this size is used up.")
+                    pending = [int(x) for x in deep[i:i + 65536].tolist()]
+                    win_end = pending[-1] + 1
+                else:
+                    B = 1 << 16
+                    alive = np.ones(B, bool)
+                    if kind == "proven":
+                        strike(alive, ps, (roots - win_end) % ps)
+                        pending = (win_end + np.nonzero(alive)[0]).tolist()
+                        win_end += B
+                        if win_end >= top // 3:
+                            raise SystemExit("Ran out of numbers of this shape at this size; use a larger size.")
+                    else:                                       # index i stands for k = win_end + 2i
+                        strike(alive, ps, ((roots - win_end) % ps) * ((ps + 1) // 2) % ps)
+                        pending = (win_end + 2 * np.nonzero(alive)[0]).tolist()
+                        win_end += 2 * B
+                emit("phase", text=f"Testing {'m' if kind == 'proven' else 'k'} from {pending[0]:,} with {tester}")
+            part, pending = pending[:max(threads, pace.n)], pending[max(threads, pace.n):]
+            t1 = time.perf_counter()
+            if use_prst:
+                said = prst_run([f"{K_of(x)}*2^{a}+1" for x in part], threads, work)
+                if any(v is None for v in said):
+                    raise SystemExit("PRST gave no answer for some numbers (its output could not be read); nothing after them was counted.")
+                hits = [x for x, v in zip(part, said) if v in ("prime", "probable")]
+                how = {x: v for x, v in zip(part, said)}
+            else:
+                flags = pool_map(pool, _proth3, [(K_of(x), a) for x in part], threads)
+                hits = [x for x, fl in zip(part, flags) if fl]
+                how = {x: "prime" for x in hits}
+            pace.took(time.perf_counter() - t1, len(part))
+            tests += len(part)
+            if hits and use_prst:
+                emit("phase", text=f"Confirming {len(hits)} prime(s) with GMP on the processor")
+                conf = pool_map(pool, _proth3, [(K_of(x), a) for x in hits], threads)
+            else:
+                conf = [True] * len(hits)
+            for x, ok in zip(hits, conf):
+                if proven >= count:
+                    break
+                label = label_ok if ok and how[x] == "prime" else ("proven (GMP, Proth's theorem)" if ok else "not confirmed")
+                det = {"tested_by": "PRST 14.0" if use_prst else "GMP", "gmp_proth": bool(ok)}
+                if use_prst:
+                    det["prst"] = how[x]
+                dg = digits if kind == "proven" else int(math.log10(x) + n * math.log10(2)) + 1
+                out.add(form(x), dg, label, **det)
+                proven += label.startswith("proven")
+                pf.write([line(plain(x), dg, label, K_of(x) * (1 << a) + 1 if opt["full"] else None)])
+                if proven >= count:                            # enough: carry on next time right after this one
+                    rest = [y for y in part if y > x]
+                    pending = rest + pending
+                    break
+            nxt = pending[0] if pending else win_end
+            emit("next", start=nxt)
+            emit("progress", unit="primes", done=proven, total=count, tests=tests, found_total=out.n)
+            note = used(f"{'2^b − 3m·2^a + 1 with b = ' + str(b) + ' and a = ' + str(a) if kind == 'proven' else 'k·2^n + 1 with n = ' + str(n)}; "
+                        f"{where}; {'m' if kind == 'proven' else 'k'} from {first:,} to {nxt - 1:,}; tested by {tester}.",
+                        **({"b": b, "a": a} if kind == "proven" else {"n": n}))
+    pf.close(note)
+    return f"{tests:,} candidates tested on the processor; {out.n} found, {proven} proven."
+
+
+def run_factory_cpu(digits, count, start, opt, **_):
+    """The 2D formula on the processor: the same A as the card (primetool.quick_quadratic), n sieved with the primes up to a
+    million, a base-2 Fermat test with GMP in a pool (as the card does), and PARI's BPSW on each listed prime."""
+    from multiprocessing import Pool
+    import numpy as np
+    from cypari import pari
+    import catalog
+    import primetool as pt
+    threads = cpu_threads(opt)
+    a, top = pt.quick_quadratic(digits)
+    ps = odd_primes(catalog.CPU_SIEVE)
+    P, R = quad_roots(lambda p: a, ps)
+    pf = opt["file"](["2D formula n^2 + n + A on the processor, probable primes (base-2 Fermat test with GMP; the listed ones also pass PARI's BPSW)",
+                      f"A = {a}", "columns: formula with n, digits, kind" + (", the number in full" if opt["full"] else "")])
+    n0 = first = max(1, start)
+    emit("constants", A=str(a), A_digits=len(str(a)), dodges_to=top, first_n=n0, threads=threads)
+    note = used(f"n² + n + A, with A = the {len(str(a))}-digit constant A, about to try n from {first:,} on the processor.", A=a)
+    out, tests, pending, pace = Primes(), 0, [], Pace(threads)
+    with Pool(threads) as pool:
+        while out.n < count:
+            if not pending:
+                B = 1 << 16
+                alive = np.ones(B, bool)
+                strike(alive, P, (R - n0) % P)
+                pending = (n0 + np.nonzero(alive)[0]).tolist()
+                n0 += B
+                emit("phase", text=f"Testing n² + n + A from n = {pending[0]:,} with GMP ({threads} processes)")
+            part, pending = pending[:pace.n], pending[pace.n:]
+            t1 = time.perf_counter()
+            flags = pool_map(pool, _fermat, [(x * x + x + a, 2) for x in part], threads)
+            pace.took(time.perf_counter() - t1, len(part))
+            tests += len(part)
+            rows = []
+            for x, fl in zip(part, flags):
+                if not fl:
+                    continue
+                v = x * x + x + a
+                ok = bool(pari(f"ispseudoprime({v})"))
+                out.add("n² + n + A", len(str(v)), "probable" if ok else "failed the check", n=str(x))
+                rows.append(line(f"n^2 + n + A, n = {x}", len(str(v)), "probable" if ok else "failed the check", v if opt["full"] else None))
+                if out.n >= count:
+                    pending = [y for y in part if y > x] + pending
+                    break
+            pf.write(rows)
+            nxt = pending[0] if pending else n0
+            emit("progress", unit="primes", done=out.n, total=count, tests=tests, found_total=out.n)
+            emit("next", start=nxt)
+            note = used(f"n² + n + A, with A = the {len(str(a))}-digit constant A, tried for n from {first:,} to {nxt - 1:,} on the processor.", A=a)
+    pf.close(note)
+    return f"{out.n:,} probable primes among {tests:,} numbers tested on the processor."
+
+
+def roof_pick_a(b, rng):
+    """A below 2^61 such that 2^b - (n^2 + n + A) is never divisible by a small prime (gpu_under.pick_a, copied: no CuPy here)."""
+    import primetool as pt
+    a0, mod = 0, 1
+    for p in pt.PRIMES.tolist():
+        if mod * p >= 1 << 58:
+            break
+        shift = pow(2, b, p)
+        ok = [x for x in range(p) if all((n * n + n + x - shift) % p for n in range(p))]
+        r = rng.choice(ok)
+        a0 += mod * ((r - a0) * pow(mod, -1, p) % p)
+        mod *= p
+    return a0 + mod * rng.randrange(1, 8)
+
+
+def run_roof_cpu(nl, count, start, opt, **_):
+    """The roof formula 2^b - (n^2 + n + A) on the processor: its own A (seed 0), n sieved with the primes up to a million,
+    GMP's Fermat test to base 3 in a pool, PARI's BPSW on each find."""
+    import random
+    from multiprocessing import Pool
+    import numpy as np
+    import catalog
+    threads = cpu_threads(opt)
+    b = 32 * nl
+    A = roof_pick_a(b, random.Random(0))
+    ps = odd_primes(catalog.CPU_SIEVE)
+    P, R = quad_roots(lambda p: (A - pow(2, b, p)) % p, ps)
+    digits = digits_of(b)
+    pf = opt["file"]([f"Roof formula 2^{b} - c with c = n^2 + n + A, on the processor; probable primes (GMP Fermat test to base 3, PARI BPSW)",
+                      f"A = {A}", "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
+    n0 = first = max(1, start)
+    emit("constants", A=str(A), bits=b, first_n=n0, threads=threads)
+    note = used(f"2^b − (n² + n + A), with b = {b} and A = {A} (the processor route's own A), about to try n from {first:,}.", b=b, A=A)
+    out, tests, pending, pace = Primes(), 0, [], Pace(threads)
+    with Pool(threads) as pool:
+        while out.n < count:
+            if not pending:
+                B = 1 << 16
+                alive = np.ones(B, bool)
+                strike(alive, P, (R - n0) % P)
+                pending = (n0 + np.nonzero(alive)[0]).tolist()
+                n0 += B
+                emit("phase", text=f"Testing 2^{b} − (n² + n + A) from n = {pending[0]:,} with GMP ({threads} processes)")
+            part, pending = pending[:pace.n], pending[pace.n:]
+            t1 = time.perf_counter()
+            flags = pool_map(pool, _roof_fermat3, [(b, x * x + x + A) for x in part], threads)
+            pace.took(time.perf_counter() - t1, len(part))
+            tests += len(part)
+            for x, fl in zip(part, flags):
+                if not fl:
+                    continue
+                c = x * x + x + A
+                emit("phase", text=f"Checking 2^{b} − {c} with PARI's BPSW")
+                ok = _bpsw((1 << b) - c)
+                out.add(f"2^{b} − {c}", digits, "probable" if ok else "not confirmed", n=str(x), gmp_fermat_base_3=True, pari_bpsw=ok)
+                pf.write([line(f"2^{b} - {c}", digits, "probable" if ok else "not confirmed", (1 << b) - c if opt["full"] else None)])
+                if out.n >= count:
+                    pending = [y for y in part if y > x] + pending
+                    break
+            nxt = pending[0] if pending else n0
+            emit("progress", unit="primes", done=out.n, total=count, tests=tests, found_total=out.n)
+            emit("next", start=nxt)
+            note = used(f"2^b − (n² + n + A), with b = {b} and A = {A} (the processor route's own A), tried for n from {first:,} to {nxt - 1:,}.", b=b, A=A)
+    pf.close(note)
+    return f"{tests:,} candidates of {digits:,} digits tested on the processor; {out.n} probable primes."
+
+
+def _spiral_fermat(args):
+    import gmpy2
+    import spiral_lab as sl
+    a, b, L = args
+    N = gmpy2.mpz(sl.spiral(a, b, L))
+    return bool(gmpy2.powmod(3, N - 1, N) == 1)
+
+
+def _spiral_prove(args):
+    import spiral_proof as sp
+    a, b, L = args
+    v, t, secs = sp.prove_fixed(a, b, L)
+    return v, secs
+
+
+def _spiral_bpsw(args):
+    import spiral_lab as sl
+    a, b, L = args
+    return _bpsw(sl.spiral(a, b, L))
+
+
+_PRIMORIAL = []
+
+
+def _grid_try(args):
+    """One point of the wide or space spiral on the processor: trial division (a gcd with the primes below 100,000), then
+    GMP's Fermat test to base 3."""
+    import gmpy2
+    method, x, y, L = args
+    if not _PRIMORIAL:
+        _PRIMORIAL.append(gmpy2.primorial(10 ** 5))
+    N = gmpy2.mpz(grid_number(method, x, y, L))
+    if gmpy2.gcd(N, _PRIMORIAL[0]) != 1:
+        return False
+    return bool(gmpy2.powmod(3, N - 1, N) == 1)
+
+
+def grid_number(method, x, y, L):
+    if method == "wide":
+        import spiral_lab as sl
+        return sl.spiral(x, y, L)
+    import space_spiral as ss
+    from gmpy2 import mpz
+    return ss.number((3 * mpz(x) + 1, 3 * mpz(y)), (mpz(x), mpz(y)), L)          # gpu_space.number: z = 3w + 1, w = x + yi
+
+
+def _grid_bpsw(args):
+    method, x, y, L = args
+    return _bpsw(grid_number(method, x, y, L))
+
+
+def run_spiral_cpu(L, count, start, opt, **_):
+    """The spiral formula on the processor: candidates from the prepared list (as on the card), GMP's Fermat test to base 3 in a
+    pool, then the same checks and curve proof as after a card run."""
+    from multiprocessing import Pool
+    import numpy as np
+    import catalog
+    import spiral_lab as sl
+    threads = cpu_threads(opt)
+    path = catalog.spiral_list(L)
+    if not os.path.exists(path):
+        raise SystemExit(f"No candidate list exists for L = {L:,}; building it needs the graphics card.")
+    skip = max(0, start)
+    z = np.load(path)
+    za, zb = [int(x) for x in z["a"][skip:skip + count]], [int(x) for x in z["b"][skip:skip + count]]
+    if len(za) < count:
+        raise SystemExit(f"Only {len(za):,} prepared candidates are left at L = {L}.")
+    pf = opt["file"]([f"Spiral formula |(a + bi)^{L} - i|^2 on the processor; proven by the curve proof",
+                      "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
+    emit("constants", L=L, first_in_list=skip, list_length=int(len(z["a"])), threads=threads)
+    note = used(f"|z^L − i|², with L = {L} and z = a + bi taken from positions {skip:,} to {skip + len(za) - 1:,} of the prepared list of "
+                f"{len(z['a']):,} candidates ({os.path.relpath(path, _paths.ROOT)}); tested on the processor.", L=L)
+    emit("phase", text=f"Testing {len(za):,} candidates with GMP on the processor ({threads} processes; Fermat test to base 3)")
+    found, last = [], time.perf_counter()
+    with Pool(threads) as pool:
+        for j, ok in enumerate(pool.imap(_spiral_fermat, [(a, b, L) for a, b in zip(za, zb)], chunksize=1)):
+            if ok:
+                found.append((za[j], zb[j]))
+            if time.perf_counter() - last > 1 or j + 1 == len(za):
+                last = time.perf_counter()
+                emit("progress", unit="candidates", done=j + 1, total=len(za), tests=j + 1, found_total=len(found))
+        out = Primes()
+        ids = [out.add(f"|({a} + {b}i)^{L} − i|²", len(str(sl.spiral(a, b, L))), "checking", a=a, b=b) for a, b in found]
+        emit("next", start=skip + len(za), left=int(len(z["a"])) - skip - len(za))
+        if found:
+            emit("phase", text=f"Proving {len(found)} prime(s) on the processor (PARI's BPSW, then the curve proof; several at once)")
+            bpsw = pool.map(_spiral_bpsw, [(a, b, L) for a, b in found])
+            proofs = pool.map(_spiral_prove, [(a, b, L) for a, b in found])
+            for i, (a, b), p, (v, ps) in zip(ids, found, bpsw, proofs):
+                label = "proven" if p and v == "PROVEN" else ("probable" if p else "not confirmed")
+                emit("update", id=i, label=label, details={"gmp_fermat_base_3": True, "pari_bpsw": bool(p), "curve_proof": v, "proof_seconds": round(ps)})
+                N = sl.spiral(a, b, L)
+                pf.write([line(f"|({a} + {b}i)^{L} - i|^2", len(str(N)), label, N if opt["full"] else None)])
+    pf.close(note)
+    return f"{len(za):,} candidates tested on the processor; {len(found)} passed GMP's test."
+
+
+def run_grid_cpu(method, digits, count, start, opt, **_):
+    """The wide or space spiral on the processor: the same patches of the grid as the card's run (same L, same first column,
+    400 columns by 120 rows a patch), every point trial-divided and tested with GMP in a pool, then checked (and, for the wide
+    spiral, proven) as after a card run. The start point is patch * 10^6 + position among the patch's points."""
+    from multiprocessing import Pool
+    import catalog
+    wide = method == "wide"
+    threads = cpu_threads(opt)
+    L = catalog.grid_L(method, digits)
+    if L is None:
+        raise SystemExit("This size is beyond the program's arithmetic.")
+    W, H = catalog.GRID_COLS, catalog.GRID_ROWS
+    A0 = math.isqrt(int(10 ** (digits / L)) + 1) if wide else int(10 ** (digits / (2 * L)) / 3) + 1    # the programs' window_for
+    if wide:
+        form = lambda x, y: f"|({x} + {y}i)^{L} − i|²"
+        plain = lambda x, y: f"|({x} + {y}i)^{L} - i|^2"
+        coords = "z = a + bi, columns a"
+    else:
+        form = lambda x, y: f"|z^{L} − i·w^{L}|² with w = {x} + {y}i, z = 3w + 1"
+        plain = lambda x, y: f"|z^{L} - i*w^{L}|^2 with w = {x} + {y}i, z = 3w + 1"
+        coords = "w = c + di, columns c"
+
+    def points(k):
+        cols = range(A0 + k * W, A0 + (k + 1) * W)
+        return [(x, y) for y in range(1, H + 1) for x in cols if not wide or (x - y) % 2 == 0]   # rows are y, as the card's sieve
+
+    pf = opt["file"]([(f"Spiral formula, any size |z^{L} - i|^2, on the processor; proven by the curve proof" if wide else
+                       f"Space spiral |z^{L} - i*w^{L}|^2 with z = 3w + 1, on the processor; probable primes; no proof is known for this shape"),
+                      "columns: formula, digits, kind" + (", the number in full" if opt["full"] else "")])
+    k, pos = divmod(max(0, start), 10 ** 6)
+    first_k = k
+    emit("constants", L=L, first_column=A0, columns=W, rows=H, trial_division_to=catalog.GRID_CPU_TRIAL, threads=threads)
+    note = used(f"{'|z^L − i|²' if wide else '|z^L − i·w^L|² with z = 3w + 1'}, with L = {L:,}; {coords} from {A0 + k * W:,}, rows 1 to {H}; "
+                f"trial division by the primes below 100,000 and GMP on the processor.", L=L)
+    found, tested, last = [], 0, time.perf_counter()
+    out = Primes()
+    with Pool(threads) as pool:
+        while tested < count:
+            pts = points(k)[pos:]
+            if not pts:
+                k, pos = k + 1, 0
+                continue
+            pts = pts[:count - tested]
+            emit("phase", text=f"Testing patch {k + 1:,} of the grid ({coords} {A0 + k * W:,} to {A0 + (k + 1) * W - 1:,}) with GMP on the processor")
+            for j, ok in enumerate(pool.imap(_grid_try, [(method, x, y, L) for x, y in pts], chunksize=2)):
+                tested += 1
+                pos += 1
+                if ok:
+                    x, y = pts[j]
+                    found.append((out.add(form(x, y), len(str(grid_number(method, x, y, L))), "checking",
+                                          **({"a": x, "b": y} if wide else {"c": x, "d": y})), x, y))
+                if time.perf_counter() - last > 1 or tested == count:
+                    last = time.perf_counter()
+                    emit("progress", unit="candidates", done=tested, total=count, tests=tested, found_total=out.n)
+                    emit("next", start=k * 10 ** 6 + pos)
+            if pos >= len(points(k)):
+                k, pos = k + 1, 0
+        emit("next", start=k * 10 ** 6 + pos)
+        note = used(f"{'|z^L − i|²' if wide else '|z^L − i·w^L|² with z = 3w + 1'}, with L = {L:,}; {coords} from {A0 + first_k * W:,} to "
+                    f"{A0 + (k + 1) * W - 1:,}, rows 1 to {H} (patches {first_k + 1:,} to {k + 1:,}); trial division by the primes below "
+                    f"100,000 and GMP on the processor; {tested:,} candidates tested.", L=L)
+        proven = confirmed = 0
+        if found:
+            emit("phase", text=(f"Checking {len(found)} prime(s) with PARI's BPSW, then proving them on the processor (several at once)" if wide else
+                                f"Checking {len(found)} probable prime(s) with PARI's BPSW on the processor"))
+            jobs = [(method, x, y, L) for _, x, y in found]
+            bpsw = pool.map(_grid_bpsw, jobs)
+            proofs = pool.map(_spiral_prove, [(x, y, L) for _, x, y in found]) if wide else [None] * len(jobs)
+            for (i, x, y), p, pr in zip(found, bpsw, proofs):
+                details = {"gmp_fermat_base_3": True, "pari_bpsw": bool(p)}
+                if wide:
+                    v, secs = pr
+                    label = "proven" if p and v == "PROVEN" else ("probable" if p else "not confirmed")
+                    details.update(curve_proof=v, proof_seconds=round(secs))
+                    proven += label == "proven"
+                else:
+                    label = "probable" if p else "not confirmed"
+                    details["note"] = "probable prime; no proof is known for this shape"
+                confirmed += bool(p)
+                emit("update", id=i, label=label, details=details)
+                N = grid_number(method, x, y, L)
+                pf.write([line(plain(x, y), len(str(N)), label, N if opt["full"] else None)])
+    pf.close(note)
+    if wide:
+        return f"{tested:,} candidates tested on the processor; {len(found)} passed GMP's test; {proven} proven."
+    return (f"{tested:,} candidates tested on the processor; {len(found)} passed GMP's test; {confirmed} probable primes "
+            "(probable primes; no proof is known for this shape).")
+
+
+def run_wheel_cpu(x, opt, **_):
+    """The prime maker on the processor: a sieve of Eratosthenes in slices (numpy, odd numbers only). Keeps, as the card's
+    route does: only the count; the largest N primes; or every prime from a start."""
+    import numpy as np
+    import catalog
+    keep, N, frm = opt["keep"], opt["n"], opt["from"]
+    pf = opt["file"](()) if keep in ("largest", "range") else None
+    used(f"Every prime up to {x:,} is counted on the processor. Kept in the file: " +
+         {"count": "nothing (only the count).", "largest": f"the largest {N:,} primes up to {x:,}.",
+          "range": f"every prime from {frm:,} up to {x:,}."}[keep], limit=x)
+    emit("phase", text="Listing the primes up to the square root of the limit")
+    base = odd_primes(max(3, math.isqrt(x)))
+    total, last = (1 if x >= 2 else 0), ([2] if x >= 2 else [])
+    tail = np.array([2], np.int64) if x >= 2 else np.zeros(0, np.int64)
+    if keep == "range" and frm <= 2 <= x:
+        pf.write(["2"])
+    S = 10 ** 8
+    lo = 3
+    emit("phase", text=f"Sieving up to {catalog.fmt_big(x)} on the processor, in slices of 100 million")
+    while lo <= x:
+        hi = min(x + 1, lo + S)                                # odd numbers lo, lo + 2, ... below hi
+        arr = np.ones((hi - lo + 1) // 2, bool)
+        for p in base.tolist():
+            if p * p >= hi:
+                break
+            s0 = max(p * p, (lo + p - 1) // p * p)
+            if s0 % 2 == 0:
+                s0 += p
+            arr[(s0 - lo) // 2::p] = False
+        got = lo + 2 * np.nonzero(arr)[0].astype(np.int64)
+        total += len(got)
+        if len(got):
+            last = (last + got[-5:].tolist())[-5:]
+            if keep == "largest":
+                tail = np.concatenate([tail, got])[-N:]
+            elif keep == "range":
+                sel = got[got >= frm]
+                for i in range(0, len(sel), 1 << 20):
+                    pf.write([str(v) for v in sel[i:i + (1 << 20)].tolist()])
+        lo = hi if hi % 2 else hi + 1
+        emit("progress", unit="numbers", done=min(x, hi), total=x, tests=min(x, hi), found_total=total)
+        if pf:
+            pf.tick()
+    if keep == "largest":
+        for i in range(0, len(tail), 1 << 20):
+            pf.write([str(v) for v in tail[i:i + (1 << 20)].tolist()])
+    if pf:
+        pf.close()
+    known = catalog.PI.get(x)
+    out = Primes()
+    for p in reversed(last[-5:]):
+        out.add(str(p), len(str(p)), "proven", note="from the sieve")
+    emit("summary", count=total, known_count=known, matches=(known == total) if known else None)
+    return f"{total:,} primes up to {x:,}" + (f"; the known count is {known:,}: {'the same' if known == total else 'DIFFERENT'}" if known else "")
+
+
 def digits_of(bits):
     return int(bits * math.log10(2)) + 1
 
@@ -886,7 +1604,15 @@ def digits_of(bits):
 ENGINES = {"factory": run_factory, "deep": run_deep, "kara": run_kara, "roof_ntt": run_roof_ntt,
            "proven_small": run_proven_small, "proven_big": run_proven_big, "spiral": run_spiral, "wheel": run_wheel,
            "step": run_step, "step2": run_step2,
-           "wide": lambda *a, **k: run_grid("wide", *a, **k), "space": lambda *a, **k: run_grid("space", *a, **k)}
+           "wide": lambda *a, **k: run_grid("wide", *a, **k), "space": lambda *a, **k: run_grid("space", *a, **k),
+           "roof_slot": run_roof_slot,
+           # the processor ("Run on: processor"); none of these imports CuPy
+           "factory_cpu": run_factory_cpu, "roof_cpu": run_roof_cpu, "spiral_cpu": run_spiral_cpu,
+           "proven_cpu": lambda size, amount, start, work, opt, **_: run_proth_cpu("proven", size, amount, start, work, opt),
+           "standard": lambda size, amount, start, work, opt, **_: run_proth_cpu("standard", size, amount, start, work, opt),
+           "step_cpu": lambda m, count, start, batch, work, opt, **_: run_step(m, count, start, batch, work, opt, cpu=True),
+           "wide_cpu": lambda *a, **k: run_grid_cpu("wide", *a, **k), "space_cpu": lambda *a, **k: run_grid_cpu("space", *a, **k),
+           "wheel_cpu": run_wheel_cpu}
 
 
 def info():
@@ -914,7 +1640,12 @@ def options(extra, s):
             raise SystemExit("The primes file must be named primes_<run>.txt.")
     n = int(o.get("n", 1000))
     frm = int(o.get("from", 2))
+    device = o.get("device", "gpu")
+    if device not in ("gpu", "cpu"):
+        raise SystemExit("Run on must be gpu or cpu.")
+    threads = int(o.get("threads", 0)) or (os.cpu_count() or 1)
     return {"keep": keep, "check": o.get("check", "0") == "1", "full": o.get("full", "0") == "1", "n": max(1, n), "from": max(2, frm),
+            "device": device, "threads": max(1, min(threads, os.cpu_count() or 1)),
             "file": lambda header: PrimeFile(out, header)}
 
 
@@ -924,19 +1655,25 @@ def main():
     if args[:1] == ["info"]:
         return info()
     method, size, amount, start, batch, work = args[1], int(args[2]), int(args[3]), int(args[4]), int(args[5]), args[6]
-    s, amount, err = catalog.validate(method, size, amount)
+    device = dict(a.split("=", 1) for a in args[7:] if "=" in a).get("device", "gpu")
+    s, amount, err = catalog.validate(method, size, amount, device if device in ("gpu", "cpu") else "gpu")
     if err:
         emit("error", text=err)
         sys.exit(2)
     opt = options(args[7:], s)
     os.makedirs(work, exist_ok=True)
-    emit("phase", text="Starting: loading the graphics-card library and building its routines")
     eng = s["engine"]
+    if s.get("device") == "cpu":
+        emit("phase", text=f"Starting on the processor ({opt['threads']} threads); the graphics card is not used")
+    else:
+        emit("phase", text="Starting: loading the graphics-card library and building its routines")
     kw = {"start": start, "batch": batch, "work": work, "opt": opt}
     if eng == "spiral":
         text = run_spiral(size, amount, **kw)
     elif eng == "wheel":
         text = run_wheel(size, **kw)
+    elif eng == "wheel_cpu":
+        text = run_wheel_cpu(size, **kw)
     else:
         text = ENGINES[eng](size, amount, **kw)
     emit("end", text=text)

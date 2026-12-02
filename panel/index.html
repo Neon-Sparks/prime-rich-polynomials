@@ -61,6 +61,14 @@ section + section { margin-top: 28px; }
 .kind.other { color: var(--muted); border: 1px solid var(--line); }
 
 label.field { display: block; margin: 12px 0 4px; font-weight: 600; }
+.runon { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.runon legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.runon .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.runon label.seg { flex: 1 1 140px; display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--line);
+  border-radius: 4px; background: var(--paper); cursor: pointer; font-family: var(--head); font-weight: 600; }
+.runon label.seg input { margin: 0; accent-color: var(--accent); }
+.runon label.seg.on { border-color: var(--accent); background: var(--surface); box-shadow: inset 4px 0 0 var(--accent); }
+#threadsBox input { width: 8em; }
 .size-note { margin-top: 6px; font-weight: 600; min-height: 1.5em; }
 .size-note.err { color: var(--danger); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -169,6 +177,19 @@ dl.words dd { margin: 0; color: var(--muted); }
   <div class="grid">
     <section class="panel" aria-labelledby="chooseTitle">
       <h2 id="chooseTitle">Choose a run</h2>
+      <fieldset class="runon" id="runOn">
+        <legend>Run on</legend>
+        <div class="opts">
+          <label class="seg" id="segGpu"><input type="radio" name="device" value="gpu" checked><span>Graphics card</span></label>
+          <label class="seg" id="segCpu"><input type="radio" name="device" value="cpu"><span>Processor</span></label>
+        </div>
+        <div class="hint" id="deviceHint"></div>
+        <div id="threadsBox" hidden>
+          <label class="field" for="threads">Processor threads to use</label>
+          <input type="number" id="threads" min="1" step="1">
+          <div class="hint" id="threadsHint"></div>
+        </div>
+      </fieldset>
       <div class="methods" id="methods" role="radiogroup" aria-label="Method"></div>
       <label class="field" for="sizeIn" id="sizeLabel">Size in digits</label>
       <input type="text" id="sizeIn" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="sizeNote sizeHint">
@@ -261,7 +282,7 @@ dl.words dd { margin: 0; color: var(--muted); }
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const S = { methods: [], system: null, method: null, est: null, estSeq: 0, viewing: null, live: null, lastStatus: null };
+const S = { methods: [], system: null, method: null, est: null, estSeq: 0, viewing: null, live: null, lastStatus: null, device: null };
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function fmt(n, d = 0) { if (n === null || n === undefined || !isFinite(n)) return "–"; return Number(n).toLocaleString("en-GB", { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
@@ -304,7 +325,7 @@ function formulaHtml(f) {
   // exponents to superscript; the formula strings never hold a number longer than about 20 digits
   return esc(f).replace(/\^(\d+|L)/g, "<sup>$1</sup>");
 }
-function labelClass(l) { return l === "proven" ? "label-proven" : l === "probable" ? "label-probable" : "label-other"; }
+function labelClass(l) { l = String(l); return l.startsWith("proven") ? "label-proven" : l === "probable" ? "label-probable" : "label-other"; }
 
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -321,21 +342,49 @@ function renderMethods() {
   const box = $("methods");
   box.innerHTML = "";
   for (const m of S.methods) {
-    const usable = m.sizes.some(s => s.available);
+    const dev = usableOn(m);
+    const usable = dev.ok;
     const el = document.createElement("label");
     el.className = "method" + (S.method === m.id ? " on" : "") + (usable ? "" : " off");
     const kind = m.id === "wheel" ? "other" : m.label;
     const kindText = m.id === "wheel" ? "lists primes" : m.label;
+    const where = dev.always_cpu ? " Always runs on the processor." : "";
     el.innerHTML = `<input type="radio" name="method" value="${esc(m.id)}" ${S.method === m.id ? "checked" : ""} ${usable ? "" : "disabled"}>
       <span class="name">${esc(m.name)}<span class="kind ${kind}">${esc(kindText)}</span></span>
-      <span class="text">${esc(m.text)}${usable ? "" : " (Not available here: " + esc(m.sizes[0] ? m.sizes[0].why_not || "no graphics card" : "") + ")"}</span>`;
+      <span class="text">${esc(m.text)}${esc(where)}${usable ? "" : " (Not available " + (S.device === "cpu" ? "on the processor" : "here") + ": " + esc(dev.why || "no graphics card") + ")"}</span>`;
     el.querySelector("input").addEventListener("change", () => { S.method = m.id; renderMethods(); renderSizes(); });
     box.appendChild(el);
   }
 }
 
+// Where a method can run under the current "Run on" choice (the server says; older servers send no "devices": the card only).
+function usableOn(m) {
+  const d = m.devices;
+  if (!d) return S.device === "cpu" ? { ok: false, why: "graphics card only" } : { ok: m.sizes.some(s => s.available), why: (m.sizes[0] || {}).why_not };
+  return d[S.device] || { ok: false, why: "" };
+}
+function renderDevice() {
+  const cpu = S.device === "cpu";
+  document.querySelectorAll('input[name=device]').forEach(r => { r.checked = r.value === S.device; });
+  $("segGpu").classList.toggle("on", !cpu); $("segCpu").classList.toggle("on", cpu);
+  const n = (S.system && S.system.cpu_threads) || 1;
+  $("deviceHint").textContent = cpu
+    ? `Our methods run on the processor instead of the graphics card, so they also work on a computer without an NVIDIA card. Expect them to be much slower. Methods that need the card are switched off.`
+    : "Our methods run on the NVIDIA graphics card, the fastest way. The standard numbers always run on the processor.";
+  $("threadsBox").hidden = !cpu;
+  if (cpu && !$("threads").value) $("threads").value = n;
+  $("threads").max = n;
+  $("threadsHint").textContent = `From 1 to ${n} (this computer has ${n}). Fewer threads leave the computer free for other work but take longer.`;
+}
+function setDevice(dev) {
+  S.device = dev; renderDevice();
+  const m = currentMethod();
+  if (!m || !usableOn(m).ok) { const f = S.methods.find(x => usableOn(x).ok); if (f) { S.method = f.id; renderMethods(); renderSizes(); return; } }
+  renderMethods(); estimateSoon();
+}
 function currentMethod() { return S.methods.find(m => m.id === S.method); }
-const PREFER = { two_d: "100", roof: "184", proven: "309", spiral: "24000", wheel: "1e10", step: "3000", wide: "3000", space: "3000", step2: "3000" };
+const PREFER = { two_d: "100", roof: "184", proven: "309", spiral: "24000", wheel: "1e10", step: "3000", wide: "3000", space: "3000", step2: "3000",
+                 roof_slot: "26551", standard: "3000" };
 const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 function hintLabel(m, v) {
   if (m.id === "wheel") { const e = String(v).length - 1; return "10" + String(e).split("").map(c => SUP[+c]).join(""); }
@@ -449,6 +498,11 @@ async function estimate() {
   }
   const seq = ++S.estSeq;
   const body = Object.assign({ method: S.method, amount: amountValue() }, sizeBody(), keepBody());
+  if (S.device === "cpu") {                            // only sent for the processor, so card requests stay exactly as before
+    body.device = "cpu";
+    const t = $("threads").value.trim();
+    if (t) body.threads = /^\d+$/.test(t) ? Number(t) : t;
+  }
   if (S.amountSpec) { body.amount_kind = S.amountSpec.kind; body.amount_for = S.amountFor; }
   const r = await api("/api/estimate", body);
   if (seq !== S.estSeq) return;
@@ -482,8 +536,9 @@ async function estimate() {
     <div>${esc(e.size_label.charAt(0).toUpperCase() + e.size_label.slice(1))}. Expect ${esc(e.primes_text)}, ${e.method === "wheel" ? "every one certain" : e.label === "proven" ? "each one proven" : "each one probable"}.</div>
     <ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`;
   $("longBox").hidden = !(e.long || e.untested);
-  $("longText").textContent = e.untested ? "This size is untested and may take very long; I can stop it at any time."
-    : `I know this will take about ${e.hours} hours. The graphics card will be busy all that time.`;
+  $("longText").textContent = e.untested ? (e.device === "cpu" ? "This is untested on the processor and may take very long; I can stop it at any time."
+      : "This size is untested and may take very long; I can stop it at any time.")
+    : `I know this will take about ${e.hours} hours. The ${e.device === "cpu" ? "processor" : "graphics card"} will be busy all that time.`;
   const kind = e.untested ? "untested" : e.long ? "long" : "";
   if (S.tickKind !== kind) { $("longOk").checked = false; S.tickKind = kind; }
   updateStart();
@@ -536,7 +591,7 @@ function renderRun(run, live) {
   const left = live ? run.left : 0;
   const span = Math.max(el + left, run.estimate_seconds || 0, 1);
   const marks = (run.primes || []).filter(p => p.found_at !== undefined).slice(-400).map(p => {
-    const k = p.label === "proven" ? "" : p.label === "probable" ? " probable" : " other";
+    const k = String(p.label).startsWith("proven") ? "" : p.label === "probable" ? " probable" : " other";
     return `<span class="mark${k}" style="left:${Math.min(99.7, 100 * p.found_at / span)}%"></span>`;
   }).join("");
   const estLeft = Math.min(100, 100 * (run.estimate_seconds || 0) / span);
@@ -561,10 +616,11 @@ function renderRun(run, live) {
   const c = run.constants || {};
   const constLine = c.A && run.method !== "roof" ? `A = ${esc(shortNumber(c.A))}` : (c.A ? `A = ${esc(shortNumber(c.A))}` : "");
   body.innerHTML = `
-    <p><strong>${esc(run.method_name)}</strong>, ${esc(run.size_label)}${run.amount ? ", " + esc(fmt(run.amount)) + " " + esc(amountWord(run)) : ""}.
+    <p><strong>${esc(run.method_name)}</strong>, ${esc(run.size_label)}${run.amount ? ", " + esc(fmt(run.amount)) + " " + esc(amountWord(run)) : ""}${run.device === "cpu" ? ", on the processor (" + esc(fmt(run.threads)) + " threads)" : ""}.
        <span class="status-pill ${esc(run.status)}">${esc(statusWord)}.</span></p>
     <p class="phase">${esc(run.phase || "")}</p>
-    ${run.untested ? `<p class="hint"><strong>Untested size.</strong> Every listed prime is re-checked on the processor with GMP, and so is a sample of the candidates the card called composite.${run.recheck ? " " + esc(run.recheck.text) : ""}</p>` : ""}
+    ${run.untested && run.device === "cpu" ? `<p class="hint"><strong>Untested on the processor.</strong> The speed is measured during this run and kept for the next estimate.</p>`
+      : run.untested ? `<p class="hint"><strong>Untested size.</strong> Every listed prime is re-checked on the processor with GMP, and so is a sample of the candidates the card called composite.${run.recheck ? " " + esc(run.recheck.text) : ""}</p>` : ""}
     ${run.speed_saved ? `<p class="hint">Speed saved for the next estimate at this size: ${esc(big(run.speed_saved.tests_per_second).replace(/<[^>]+>/g, ""))} candidates a second (results/panel/speeds.json).</p>` : ""}
     ${run.stop_note ? `<p class="stopnote">${esc(run.stop_note)}</p>` : ""}
     ${run.error ? `<p class="${run.error.startsWith("STOPPED") ? "notprime" : "label-other"}">${esc(run.error)}</p>` : ""}
@@ -676,7 +732,7 @@ async function loadRuns() {
   const box = $("pastBody");
   if (!r.ok || !r.runs.length) { box.innerHTML = '<p class="empty">No runs yet.</p>'; return; }
   box.innerHTML = `<table><thead><tr><th>Started</th><th>Method and size</th><th>Result</th><th class="num">Primes</th><th class="num">Took</th><th class="num">Estimate</th><th>Primes file</th></tr></thead><tbody>${
-    r.runs.map(x => `<tr class="click" tabindex="0" data-id="${esc(x.id)}"><td>${esc(x.started || "")}</td><td>${esc(x.method_name)}, ${esc(x.size_label)}</td>
+    r.runs.map(x => `<tr class="click" tabindex="0" data-id="${esc(x.id)}"><td>${esc(x.started || "")}</td><td>${esc(x.method_name)}, ${esc(x.size_label)}${x.device === "cpu" ? " (processor)" : ""}</td>
       <td><span class="status-pill ${esc(x.status)}">${esc(x.status)}</span></td><td class="num">${big(x.found_total || 0)}</td>
       <td class="num">${esc(dur(x.seconds))}</td><td class="num">${esc(dur(x.estimate_seconds))}</td>
       <td>${x.file ? `<a href="${esc(x.file.url)}" target="_blank" rel="noopener">${big(x.file.lines || 0)} lines, ${esc(bytesText(x.file.bytes || 0))}</a>` : "–"}</td></tr>`).join("")}</tbody></table>`;
@@ -719,12 +775,16 @@ async function loadMethods(first) {
   const r = await api("/api/methods");
   if (!r.ok) return;
   S.methods = r.methods;
-  if (first || !S.method) { const m = S.methods.find(m => m.sizes.some(s => s.available)); S.method = m ? m.id : (S.methods[0] || {}).id; }
+  if (!S.device) S.device = S.system && S.system.gpu && !S.system.gpu.found ? "cpu" : "gpu";
+  renderDevice();
+  if (first || !S.method) { const m = S.methods.find(m => usableOn(m).ok); S.method = m ? m.id : (S.methods[0] || {}).id; }
   renderMethods();
   if (first) renderSizes(); else estimateSoon();      // keep what was typed; just ask again where the next run starts
 }
 
 $("sizeIn").addEventListener("input", estimateSoon);
+document.querySelectorAll('input[name=device]').forEach(r => r.addEventListener("change", () => { if (r.checked) setDevice(r.value); }));
+$("threads").addEventListener("input", estimateSoon);
 ["keepN", "keepFrom"].forEach(id => $(id).addEventListener("input", estimateSoon));
 document.querySelectorAll('input[name=wkeep], input[name=fkeep]').forEach(r => r.addEventListener("change", estimateSoon));
 $("keepFull").addEventListener("change", () => { S.fullSet = true; estimateSoon(); });

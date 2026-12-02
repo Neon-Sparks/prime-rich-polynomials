@@ -44,6 +44,7 @@ Everything else stays where it was: results in `results/`, the paper in `report/
 | `wave_cost.py` | Round 42: what one of Riemann's waves is worth (tests 52A to 52C; the sums run on the graphics card); draws `fig_wave_cost.png`. |
 | `triangle_transform.py` | Round 44: a transform for lengths 3 x 2^k on the triangular grid, through the field with P^3 elements; processor only (tests 54A to 54C). |
 | `mclaughlin.py` | Round 45: Montgomery's method with B^n - 1 and B^n + 1 (McLaughlin's form) in ordinary Python; the reference for `gpu/gpu_step2.py` (test 55A). |
+| `roof_slot.py` | Round 51: the proven roof squared like a spiral, in plain Python: the plain form and the scaled form (tests 61A and 61A′). The reference for `gpu/gpu_roof_slot.py`. |
 | `space_proof.py` | Round 46: can the space spiral's primes be proven? A search over locks (56A) and a general proof of a small one (56B). |
 
 ## gpu/
@@ -75,6 +76,8 @@ Everything else stays where it was: results in `results/`, the paper in `report/
 | `gpu_step2.py` | Round 45: the step-changing spiral's test with McLaughlin's arithmetic, seven short transforms a step (tests 55B to 55D). |
 | `gpu_space.py` | Round 46: the space spiral on the graphics card in its locked form z = 3w + 1; probable primes only (tests 56C to 56G). |
 | `gpu_duel.py` | Round 48: the proven roof with a plain counter against a quadratic multiplier (random and CRT-built constants), at nine sieve depths with all time counted (tests 58A to 58F); draws `fig_duel*.png`. |
+| `gpu_roof_slot.py` | Rounds 51 and 52: the proven roof N = 2^(2m) − k·2^m + 1 squared like a spiral (weighted transform over the field of P² elements, no fold), lengths 2^a and 5 × 2^a, seven-pass build, sieve over exponents to 10^12, hunts, timings and pictures (tests 61B to 61L, 62A, 62D). |
+| `gpu_mulrate.py` | Round 51: would 32-bit arithmetic pay? The multiplication alone and a whole transform, 31-bit prime against our 64-bit prime (tests 61J and 61M). |
 
 ## checks/
 

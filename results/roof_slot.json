@@ -1,0 +1,753 @@
+{
+  "exact": {
+    "k": [
+      12,
+      15,
+      21,
+      30
+    ],
+    "squarings": [
+      {
+        "L": 8,
+        "m": 67,
+        "k": 12,
+        "digits_of_N": 41,
+        "digit_bits": 9,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 25,
+        "bound_bits": 28,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 67,
+        "k": 15,
+        "digits_of_N": 41,
+        "digit_bits": 9,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 26,
+        "bound_bits": 28,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 67,
+        "k": 21,
+        "digits_of_N": 41,
+        "digit_bits": 9,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 27,
+        "bound_bits": 29,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 67,
+        "k": 30,
+        "digits_of_N": 41,
+        "digit_bits": 9,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 28,
+        "bound_bits": 30,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 101,
+        "k": 12,
+        "digits_of_N": 61,
+        "digit_bits": 13,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 34,
+        "bound_bits": 36,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 101,
+        "k": 15,
+        "digits_of_N": 61,
+        "digit_bits": 13,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 35,
+        "bound_bits": 36,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 101,
+        "k": 21,
+        "digits_of_N": 61,
+        "digit_bits": 13,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 35,
+        "bound_bits": 37,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 101,
+        "k": 30,
+        "digits_of_N": 61,
+        "digit_bits": 13,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 36,
+        "bound_bits": 38,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 131,
+        "k": 12,
+        "digits_of_N": 79,
+        "digit_bits": 17,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 41,
+        "bound_bits": 44,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 131,
+        "k": 15,
+        "digits_of_N": 79,
+        "digit_bits": 17,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 42,
+        "bound_bits": 44,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 131,
+        "k": 21,
+        "digits_of_N": 79,
+        "digit_bits": 17,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 43,
+        "bound_bits": 45,
+        "over_bound": false
+      },
+      {
+        "L": 8,
+        "m": 131,
+        "k": 30,
+        "digits_of_N": 79,
+        "digit_bits": 17,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 44,
+        "bound_bits": 46,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 331,
+        "k": 12,
+        "digits_of_N": 200,
+        "digit_bits": 11,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 31,
+        "bound_bits": 34,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 331,
+        "k": 15,
+        "digits_of_N": 200,
+        "digit_bits": 11,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 31,
+        "bound_bits": 34,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 331,
+        "k": 21,
+        "digits_of_N": 200,
+        "digit_bits": 11,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 32,
+        "bound_bits": 35,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 331,
+        "k": 30,
+        "digits_of_N": 200,
+        "digit_bits": 11,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 33,
+        "bound_bits": 36,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 500,
+        "k": 12,
+        "digits_of_N": 302,
+        "digit_bits": 16,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 41,
+        "bound_bits": 44,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 500,
+        "k": 15,
+        "digits_of_N": 302,
+        "digit_bits": 16,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 41,
+        "bound_bits": 44,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 500,
+        "k": 21,
+        "digits_of_N": 302,
+        "digit_bits": 16,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 42,
+        "bound_bits": 45,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 500,
+        "k": 30,
+        "digits_of_N": 302,
+        "digit_bits": 16,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 43,
+        "bound_bits": 46,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 707,
+        "k": 12,
+        "digits_of_N": 426,
+        "digit_bits": 23,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 54,
+        "bound_bits": 58,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 707,
+        "k": 15,
+        "digits_of_N": 426,
+        "digit_bits": 23,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 55,
+        "bound_bits": 58,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 707,
+        "k": 21,
+        "digits_of_N": 426,
+        "digit_bits": 23,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 55,
+        "bound_bits": 59,
+        "over_bound": false
+      },
+      {
+        "L": 32,
+        "m": 707,
+        "k": 30,
+        "digits_of_N": 426,
+        "digit_bits": 23,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 56,
+        "bound_bits": 60,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 1301,
+        "k": 12,
+        "digits_of_N": 784,
+        "digit_bits": 11,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 31,
+        "bound_bits": 36,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 1301,
+        "k": 15,
+        "digits_of_N": 784,
+        "digit_bits": 11,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 32,
+        "bound_bits": 36,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 1301,
+        "k": 21,
+        "digits_of_N": 784,
+        "digit_bits": 11,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 33,
+        "bound_bits": 37,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 1301,
+        "k": 30,
+        "digits_of_N": 784,
+        "digit_bits": 11,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 34,
+        "bound_bits": 38,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 2000,
+        "k": 12,
+        "digits_of_N": 1205,
+        "digit_bits": 16,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 42,
+        "bound_bits": 46,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 2000,
+        "k": 15,
+        "digits_of_N": 1205,
+        "digit_bits": 16,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 43,
+        "bound_bits": 46,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 2000,
+        "k": 21,
+        "digits_of_N": 1205,
+        "digit_bits": 16,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 44,
+        "bound_bits": 47,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 2000,
+        "k": 30,
+        "digits_of_N": 1205,
+        "digit_bits": 16,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 45,
+        "bound_bits": 48,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 2931,
+        "k": 12,
+        "digits_of_N": 1765,
+        "digit_bits": 23,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 57,
+        "bound_bits": 60,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 2931,
+        "k": 15,
+        "digits_of_N": 1765,
+        "digit_bits": 23,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 58,
+        "bound_bits": 60,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 2931,
+        "k": 21,
+        "digits_of_N": 1765,
+        "digit_bits": 23,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 58,
+        "bound_bits": 61,
+        "over_bound": false
+      },
+      {
+        "L": 128,
+        "m": 2931,
+        "k": 30,
+        "digits_of_N": 1765,
+        "digit_bits": 23,
+        "squarings": 200,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "largest_coefficient_bits": 59,
+        "bound_bits": 62,
+        "over_bound": false
+      }
+    ],
+    "wrong_squarings": 0,
+    "wrong_coefficients": 0,
+    "over_bound": 0,
+    "verdicts": {
+      "numbers": 1200,
+      "differ_from_gmp": 0,
+      "called_prime": 14,
+      "of_those_not_prime": 0,
+      "primes_m_k": [
+        [
+          100,
+          21
+        ],
+        [
+          101,
+          21
+        ],
+        [
+          106,
+          12
+        ],
+        [
+          111,
+          12
+        ],
+        [
+          114,
+          12
+        ],
+        [
+          122,
+          30
+        ],
+        [
+          166,
+          12
+        ],
+        [
+          175,
+          21
+        ],
+        [
+          188,
+          21
+        ],
+        [
+          221,
+          12
+        ],
+        [
+          230,
+          12
+        ],
+        [
+          238,
+          15
+        ],
+        [
+          258,
+          15
+        ],
+        [
+          275,
+          12
+        ]
+      ]
+    },
+    "61A": "PASS"
+  },
+  "scaled": {
+    "usable_k_up_to_509": 174,
+    "k": [
+      12,
+      15,
+      255,
+      501,
+      504,
+      -12,
+      -15,
+      -255,
+      -501,
+      -504
+    ],
+    "squarings": [
+      {
+        "L": 8,
+        "m": 67,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      },
+      {
+        "L": 8,
+        "m": 101,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      },
+      {
+        "L": 8,
+        "m": 131,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      },
+      {
+        "L": 32,
+        "m": 331,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      },
+      {
+        "L": 32,
+        "m": 500,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      },
+      {
+        "L": 32,
+        "m": 707,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": true,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      },
+      {
+        "L": 128,
+        "m": 1301,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      },
+      {
+        "L": 128,
+        "m": 2000,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      },
+      {
+        "L": 128,
+        "m": 2931,
+        "k_values": 10,
+        "squarings": 2000,
+        "wrong": 0,
+        "coefficients_compared": false,
+        "wrong_coefficients": 0,
+        "over_bound": 0
+      }
+    ],
+    "wrong_squarings": 0,
+    "wrong_coefficients": 0,
+    "over_bound": 0,
+    "verdicts": {
+      "k": [
+        12,
+        504,
+        -12,
+        -504
+      ],
+      "numbers": 1200,
+      "differ_from_gmp": 0,
+      "called_prime": 11,
+      "of_those_not_prime": 0,
+      "primes_m_k": [
+        [
+          106,
+          12
+        ],
+        [
+          111,
+          12
+        ],
+        [
+          114,
+          12
+        ],
+        [
+          115,
+          -12
+        ],
+        [
+          166,
+          12
+        ],
+        [
+          221,
+          12
+        ],
+        [
+          230,
+          12
+        ],
+        [
+          275,
+          12
+        ],
+        [
+          282,
+          -504
+        ],
+        [
+          308,
+          504
+        ],
+        [
+          332,
+          -504
+        ]
+      ]
+    },
+    "61A'": "PASS"
+  }
+}

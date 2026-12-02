@@ -1,0 +1,36 @@
+{
+  "threads": 1048576,
+  "steps": 20000,
+  "prime_31_bits": 2013265921,
+  "chain64": {
+    "wrong_of_20_against_python": 0,
+    "seconds": 0.1060744000133127,
+    "products_a_second": 197705761214.46835
+  },
+  "chain32": {
+    "wrong_of_20_against_python": 0,
+    "seconds": 0.02340470001217909,
+    "products_a_second": 896038829341.417
+  },
+  "chain32x2": {
+    "wrong_of_20_against_python": 0,
+    "seconds": 0.04407499998342246,
+    "products_a_second": 951628814878.6311
+  },
+  "products_31_bit_over_64_bit": 4.532183704901786,
+  "products_31_bit_in_pairs_over_64_bit": 4.813359049493342,
+  "61J": "PASS",
+  "transform": {
+    "L": 8192,
+    "count": 8192,
+    "stages_per_pass": 5,
+    "exact": {
+      "there_and_back_wrong_of_64": 0,
+      "squares_wrong_of_20": 0
+    },
+    "two_64_bit_arrays": 0.02970040001673624,
+    "four_32_bit_arrays": 0.03383080000639893,
+    "time_32_over_64": 1.139068833663358,
+    "61M": "FAIL"
+  }
+}

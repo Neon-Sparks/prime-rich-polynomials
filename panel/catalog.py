@@ -18,7 +18,9 @@ CHANCE_K = 1.781                       # the programs' own rule: chance = 1.781 
 # the very first run on a computer compiles them and takes longer).
 STARTUP = {"factory": 2, "deep": 2, "kara": 3, "roof_ntt": 10, "proven_small": 2, "proven_big": 10,
            "spiral": 10, "wheel": 1, "step": 10,
-           "wide": 15, "space": 15, "step2": 10}     # the three newer ones: not timed by the panel (start, list of sieve primes)
+           "wide": 15, "space": 15, "step2": 10,     # the three newer ones: not timed by the panel (start, list of sieve primes)
+           "roof_slot": 15,                          # not timed by the panel (start, list of sieve primes, the tables)
+           "standard": 2, "proven_cpu": 2}           # processor: start the pool and sieve the first block (not timed)
 
 
 def load(name):
@@ -198,7 +200,16 @@ METHOD_TEXT = {
     "step2": ("Step-changing spiral, faster arithmetic", "proven",
               "The same numbers as the step-changing spiral, tested on the card with faster general arithmetic (about 1.5 times "
               "as fast). Every prime it finds is proven the same way."),
+    "standard": ("Standard numbers (established program)", "proven",
+                 "Ordinary numbers k·2^n + 1 with a small odd k, the kind the established program PRST is built for. Sieved on "
+                 "the processor, then tested and proven by PRST (Proth's theorem). The yardstick our own methods are compared with."),
 }
+# The new card method sits beside the proven shape on the page (the dict's order is the page's order).
+METHOD_TEXT = dict(list(METHOD_TEXT.items())[:3] + [
+    ("roof_slot", ("Proven shape, squared like a spiral", "proven",
+                   "Numbers 2^(2m) − k·2^m + 1 with a small k. The card squares them the way it squares the spiral formula, "
+                   "about twice as fast as the proven shape above. Every prime it finds is proven: Proth's test is a proof for this shape. "
+                   "About 6,000 to 394,000 digits; graphics card only."))] + list(METHOD_TEXT.items())[3:])
 
 
 LIMIT_2D = 327                      # gpu_factory.py: `assert self.nl <= 34`, numbers up to 1,088 bits
@@ -237,6 +248,11 @@ def gpu_bytes(eng, v, batch):
     the library) and the part per candidate in a batch."""
     if eng in ("wide", "space", "step2"):
         return new_gpu_bytes(eng, v)
+    if eng == "roof_slot":                                     # 2L digits (32-bit) and two transforms of L (64-bit) per candidate
+        L = roof_slot_L(v)
+        if L is None:
+            return 0.4e9, None
+        return 0.4e9 + 6 * roof_slot_kcount() * L * 8, float(2 * L * 4 + 2 * L * 8 + 16)
     base = 1.0e9
     if eng in ("roof_ntt", "proven_big", "step"):
         nl0 = v if eng != "step" else int(step_digits(v, step_width(v) - 1, STEP_ROWS) / LOG10_2) // 32 + 2
@@ -281,9 +297,15 @@ def nl_for(d):
     return max(8, round(d * math.log2(10) / 32))
 
 
-def make_size(method, v, gpu_ok=True, r=None):
-    """One size of one method, for any value the program can take; None if the program cannot take it."""
+def make_size(method, v, gpu_ok=True, r=None, device="gpu"):
+    """One size of one method, for any value the program can take; None if the program cannot take it.
+    device = "cpu": the same size, run on the processor (cpu_size); None if the method has no processor route."""
     r = r if r is not None else rates()
+    if device == "cpu" and method != "standard":
+        if method not in CPU_ENGINE:
+            return None
+        base = make_size(method, v, True, r)
+        return cpu_size(method, base) if base else None
     primes_amount = {"kind": "primes", "min": 1, "max": 10 ** 9, "default": 10, "text": "How many primes to find"}
     batches = lambda b: {"kind": "batches", "min": 1, "max": 100000, "default": 1, "batch": b,
                          "text": f"How many batches (each batch tests up to {fmt_int(b)} candidates)"}
@@ -380,6 +402,33 @@ def make_size(method, v, gpu_ok=True, r=None):
                                                                    "not worth starting, so this is the same as the step-changing spiral)"
                                                                    if lo < STEP_CARD_FROM else "tested on the card with the faster arithmetic (gpu/gpu_step2.py)")
                           + ", and every find confirmed (GMP, PARI BPSW) and proven on the processor.")
+    elif method == "roof_slot":
+        if not isinstance(v, int):
+            return None
+        L = roof_slot_L(v)
+        if L is None:
+            return None
+        dg = digits_pow2(2 * v)
+        row = roof_slot_tested(L, dg)
+        s.update(label=f"about {fmt_int(dg)} digits (m = {fmt_int(v)}, L = {fmt_int(L)})", digits=dg, L=L, engine="roof_slot",
+                 tested=row is not None, rate_row=row,
+                 amount={"kind": "batches", "min": 1, "max": 100000, "default": 1, "batch": 8192,
+                         "text": "How many batches (each batch tests up to 8,192 candidates)"})
+        s["notes"].append(f"Numbers 2^(2m) − k·2^m + 1, m from {fmt_int(v)} upward, every usable k between −509 and 509 (a multiple of 3); "
+                          f"sieved on the card with the primes up to a billion, then tested on the card (gpu/gpu_roof_slot.py, L = {fmt_int(L)}, "
+                          f"exponents up to {fmt_int(roof_slot_mmax(L))}).")
+        s["notes"].append("Every number that passes Proth's test (base 3) is proven prime, because the test is a proof for this shape; each one is confirmed again with GMP on the processor.")
+    elif method == "standard":
+        if not (isinstance(v, int) and v >= standard_n(STANDARD_MIN_DIGITS)):
+            return None
+        dg = standard_digits(v)
+        ok = prst_ok()
+        s.update(label=f"{fmt_int(dg)} digits (k·2^{v} + 1)", digits=dg, engine="standard", device="cpu", available=ok,
+                 why_not="" if ok else STANDARD_MISSING, tested=ok and prst_rate(dg, CPU_THREADS) is not None,
+                 amount={"kind": "primes", "min": 1, "max": 10 ** 6, "default": 1, "text": "How many proven primes to find"})
+        s["notes"].append(f"Numbers k·2^{v} + 1 with odd k from {fmt_int(STANDARD_K0)} upward, sieved on the processor with the primes up to "
+                          f"{fmt_big(CPU_SIEVE)}, then given to PRST 14.0 (one copy per processor thread), which proves each prime by Proth's theorem.")
+        s["notes"].append("Always runs on the processor, whichever 'Run on' choice is made.")
     else:
         return None
     return s
@@ -392,7 +441,9 @@ def method_sizes(method, gpu_ok=True, info=None):
             "proven": [8, 32] + list(PROVEN_BIG), "spiral": [2048, 4096, 8192, 16384], "wheel": WHEEL_SIZES,
             "step": [100, 600, 1500, 3300],
             "wide": [3000] + [x["digits"] for x in grid_rows("wide")], "space": [3000] + [x["digits"] for x in grid_rows("space")],
-            "step2": [600, 1500, 3300]}[method]
+            "step2": [600, 1500, 3300],
+            "roof_slot": [roof_slot_m(d) for d in (10019, 26551, 101108, 196693)],
+            "standard": [standard_n(d) for d in (10019, 30209, 101108)]}[method]
     return [s for s in (make_size(method, v, gpu_ok, r) for v in vals) if s]
 
 
@@ -425,6 +476,12 @@ SIZE_INPUT = {
     "step2": {"kind": "digits", "text": "Any size from about 300 digits up; the number of steps m is chosen from the digits. "
                                         "Timed: 1,500 steps (about 8,200 digits) and 3,300 steps (about 20,300 digits).",
               "hints": [600, 3000, 8224, 20354]},
+    "roof_slot": {"kind": "digits", "text": "Any whole number of digits from 6,000 to about 394,000; the exponent m and the length L are "
+                                            "chosen from it. Timed: 10,019, 26,551, 101,108, 196,693 and 393,989 digits.",
+                  "hints": [10019, 26551, 101108, 196693]},
+    "standard": {"kind": "digits", "text": "Any whole number of digits from 100 up; the exponent n is chosen from it. PRST was timed at "
+                                           "10,019 to 101,108 digits on this computer.",
+                 "hints": [3000, 10019, 30209, 101108]},
 }
 
 
@@ -462,9 +519,25 @@ TWO_D_TOO_BIG = ("The 2D formula's program was written for numbers up to about {
 
 def resolve(method, body):
     """From what the page sends to one size the program can take. Returns (size dict, note, None) or (None, None, error).
-    The typed number is never trusted: it is checked here and moved to the nearest size the method can really do."""
+    The typed number is never trusted: it is checked here and moved to the nearest size the method can really do.
+    body["device"] ("gpu", the default, or "cpu") says where it runs; the sizes are the same on both."""
     if not isinstance(method, str) or method not in METHOD_TEXT:
         return None, None, "There is no method of that name. Choose one of: " + ", ".join(v[0] for v in METHOD_TEXT.values()) + "."
+    device = body.get("device", "gpu")
+    if device not in ("gpu", "cpu"):
+        return None, None, "Run on must be 'gpu' (the graphics card) or 'cpu' (the processor)."
+    if method == "standard":
+        device = "cpu"                                         # PRST: always the processor
+    if device == "cpu" and method not in CPU_ENGINE:
+        return None, None, GPU_ONLY.get(method, "This method runs on the graphics card only.")
+    s, note, err = _resolve(method, body)
+    if err or device == "gpu" or method == "standard":
+        return s, note, err
+    c = cpu_size(method, s)
+    return (c, note, None) if c else (None, None, f"{METHOD_TEXT[method][0]} cannot take that size on the processor.")
+
+
+def _resolve(method, body):
     if method == "wheel":
         raw = body.get("up_to", body.get("size"))
         x = parse_up_to(raw)
@@ -521,6 +594,20 @@ def resolve(method, body):
                 return None, None, (f"The spiral formula's sizes run from about {fmt_int(spiral_band(16)[0])} to "
                                     f"{fmt_big(spiral_band(SPIRAL_LS[-1])[1])} digits.")
             return make_size("spiral", L), f"L works in powers of two: the nearest is L = {fmt_int(L)}, primes of {fmt_int(lo)} to {fmt_int(hi)} digits.", None
+        if method == "roof_slot":
+            top = digits_pow2(2 * (roof_slot_mmax(ROOF_SLOT_LS[-1]) - ROOF_SLOT_ROOM))
+            if not ROOF_SLOT_MIN_DIGITS <= d <= top:
+                return None, None, (f"This method takes {fmt_int(ROOF_SLOT_MIN_DIGITS)} to {fmt_int(top)} digits (the largest exponent its "
+                                    f"exact arithmetic carries at L = {fmt_int(ROOF_SLOT_LS[-1])} is {fmt_int(roof_slot_mmax(ROOF_SLOT_LS[-1]))}).")
+            m = roof_slot_m(d)
+            s = make_size("roof_slot", m)
+            return s, f"m = {fmt_int(m)}: the first candidates have {fmt_int(s['digits'])} digits (L = {fmt_int(s['L'])}).", None
+        if method == "standard":
+            if d < STANDARD_MIN_DIGITS:
+                return None, None, f"Standard numbers start at {STANDARD_MIN_DIGITS} digits here."
+            n = standard_n(d)
+            s = make_size("standard", n)
+            return s, f"n = {fmt_int(n)}: k·2^{n} + 1 with k from {fmt_int(STANDARD_K0)} has {fmt_int(s['digits'])} digits.", None
     size, err = check_int(body.get("size"), "size")
     if err:
         return None, None, err
@@ -538,9 +625,9 @@ def check_int(x, name):
     return x, None
 
 
-def validate(method, size, amount):
+def validate(method, size, amount, device="gpu"):
     """Returns (size dict, amount, None) or (None, None, polite error text). `size` is an exact size value."""
-    s, _, err = resolve(method, {"size": size})
+    s, _, err = resolve(method, {"size": size, "device": device})
     if err:
         return None, None, err
     return check_amount(s, amount)
@@ -587,13 +674,17 @@ def expected_primes(s, amount, batch):
         return amount
     if eng in ("wide", "space"):
         return amount * s["hit"] if s.get("hit") else None
+    if eng == "roof_slot":                                     # the program's own prediction (gpu_roof_slot.hunt)
+        return amount * batch * chance(10 ** 9, 2 * v)
     return None
 
 
-def estimate(method, s, amount, start=None, left=None, scale=1.0, batch=None, measured=None):
+def estimate(method, s, amount, start=None, left=None, scale=1.0, batch=None, measured=None, threads=None):
     """Time and expected primes. Tested sizes: from the project's measured speeds. Other sizes: from a speed the panel
     measured on this computer at or near the size, if any; else no time estimate (seconds = None)."""
     eng, v, digits = s["engine"], s["value"], s["digits"]
+    if s.get("device") == "cpu":
+        return cpu_estimate(s, amount, threads or CPU_THREADS, measured)
     batch = batch or (s["amount"].get("batch") if s["amount"]["kind"] == "batches" else (amount if eng == "spiral" else None))
     primes = expected_primes(s, amount, batch)
     notes = list(s.get("notes", []))
@@ -700,6 +791,16 @@ def estimate(method, s, amount, start=None, left=None, scale=1.0, batch=None, me
             notes.append(f"Expected primes are based on {row['hit_text']}, so they are rough.")
         else:
             notes.append("No primes have been counted at this size, so there is no expected number.")
+    elif eng == "roof_slot":
+        row = s["rate_row"]
+        full = s["amount"]["batch"]
+        tps = row["tps"] * (batch / full if batch < full else 1.0)    # a smaller batch is assumed to take as long (as roof_ntt above)
+        per_batch = batch / tps
+        sec += amount * per_batch
+        notes.append(f"One batch of {fmt_int(batch)} candidates takes {hours_text(per_batch)} on the card (measured in rounds 51 and 52: "
+                     f"{row['tps']:.2f} tests a second at {fmt_int(row['digits'])} digits, 8,192 at once); about one candidate in "
+                     f"{round(1 / chance(10 ** 9, 2 * v)):,} is prime, so the number found is partly luck.")
+        notes.append("Not included: the sieve before each batch and the GMP confirmation of each find on the processor (neither timed yet).")
     elif eng == "wheel":
         above = max(0, v - 10 ** 9)
         sec += above * r["wheel"] * (1 + 0.15 * max(0, math.log10(max(v, 1e11)) - 11))
@@ -767,7 +868,7 @@ def output_plan(method, s, amount, body, free_bytes=None):
     """What the run keeps in results/panel/primes_<run id>.txt, and roughly how big that file gets.
     Returns (plan, None) or (None, polite error). Every value is checked here, never taken on trust."""
     eng = s["engine"]
-    if eng == "wheel":
+    if eng in ("wheel", "wheel_cpu"):
         x = s["value"]
         keep = body.get("keep", "largest")
         if keep not in ("count", "largest", "range"):
@@ -1011,3 +1112,269 @@ def new_gpu_bytes(eng, v):
     if L is None:
         return 0.4e9, None
     return 0.4e9, float(24 * L + v / LOG10_2 / 8 + 64)                 # two digit strings (32-bit), two transforms (64-bit), the exponent
+
+
+# ---------------------------------------------------------------- proven shape, squared like a spiral (gpu/gpu_roof_slot.py, round 51)
+ROOF_SLOT_LS = (1024, 1280, 2048, 2560, 4096, 5120, 8192, 10240, 16384, 20480, 32768)    # 2^a and 5 x 2^a (TESTS.md, 61L and 62E)
+ROOF_SLOT_MIN_DIGITS = 6000
+ROOF_SLOT_ROOM = 400                     # exponents kept free above the start for the windows a run moves through
+ROOF_SLOT_KMAX = 509                     # gpu_roof_slot.KMAX
+_KCOUNT = []
+
+
+def roof_slot_mmax(L):
+    """RoofSlot.mmax: the largest exponent the length L carries exactly (copied here: the server has no CuPy)."""
+    return max(w for w in range(4, 31) if (L * (ROOF_SLOT_KMAX + 2) << (2 * w - 1)) < _P // 2) * L
+
+
+def roof_slot_L(m):
+    """The smallest of the program's lengths that carries exponent m (with room above it); None beyond the largest."""
+    for L in ROOF_SLOT_LS:
+        if 4 * L < m and m + ROOF_SLOT_ROOM <= roof_slot_mmax(L):
+            return L
+    return None
+
+
+def roof_slot_m(digits):
+    """The smallest exponent m whose numbers 2^(2m) - k*2^m + 1 have at least `digits` digits."""
+    return max(1, math.ceil((digits - 1) / (2 * LOG10_2)))
+
+
+def roof_slot_kcount():
+    """How many multipliers k the program uses (gpu_roof_slot.usable)."""
+    if not _KCOUNT:
+        _KCOUNT.append(sum(1 for k in range(-ROOF_SLOT_KMAX, ROOF_SLOT_KMAX + 1)
+                           if k % 3 == 0 and abs(k) > 2 and pow(k * k - 4, (_P - 1) // 2, _P) == _P - 1))
+    return _KCOUNT[0]
+
+
+def roof_slot_tested(L, digits):
+    """A measured speed (results/gpu_roof_slot.json, key "rate", 8,192 at once) at the same L within 1% of the digits, else None."""
+    d = load("gpu_roof_slot.json") or {}
+    best = None
+    for k, x in (d.get("rate") or {}).items():                 # the panel runs the seven-pass build on batches sorted by multiplier (62D')
+        if not (k.startswith("seven_") and k.endswith("_sorted")) or x.get("batch") != 8192 or x.get("L") != L:
+            continue
+        if abs(x["digits"] - digits) <= 0.01 * x["digits"] and (best is None or x["tests_per_second"] > best["tps"]):
+            best = {"L": L, "digits": x["digits"], "m": x["m"], "tps": x["tests_per_second"], "batch": 8192}
+    return best
+
+
+# ---------------------------------------------------------------- standard numbers k*2^n + 1 with PRST (checks/bench_established.py)
+PRST_EXE = os.path.join(ROOT, "downloads", "prst", "PRST.exe")
+STANDARD_K0 = 9001                       # the first multiplier, as checks/bench_established.proth
+STANDARD_MIN_DIGITS = 100
+STANDARD_MISSING = "PRST is not on this computer (downloads/prst/PRST.exe is missing); it is not part of the public release."
+
+
+def prst_ok():
+    return os.path.isfile(PRST_EXE)
+
+
+def standard_digits(n):
+    return int(math.log10(STANDARD_K0) + n * LOG10_2) + 1
+
+
+def standard_n(d):
+    """The smallest n for which k*2^n + 1 with k = STANDARD_K0 has at least d digits."""
+    n = max(1, math.ceil((d - 1 - math.log10(STANDARD_K0)) / LOG10_2) - 1)
+    while standard_digits(n) < d:
+        n += 1
+    return n
+
+
+def prst_table():
+    """PRST's measured speeds on ordinary Proth numbers on this computer, {digits: {copies: tests a second}}, one thread each:
+    round 50 (results/bench_established.json: 'whole' and 'single') and round 51 (results/gpu_roof_slot.json, 'prst_same_day',
+    the best of 6 and 12 copies, taken as 12)."""
+    t = {}
+    d = load("bench_established.json") or {}
+    for r in (d.get("whole") or {}).get("rows", []):
+        if r.get("program") == "prst" and r.get("threads_each") == 1:
+            t.setdefault(r["digits"], {})[r["copies"]] = r["tests_per_second"]
+    for r in (d.get("single") or {}).get("rows", []):
+        if r.get("program") == "prst" and str(r.get("shape", "")).startswith("ordinary"):
+            t.setdefault(r["digits"], {}).setdefault(1, r["tests_per_second_one_thread"])
+    for x in ((load("gpu_roof_slot.json") or {}).get("prst_same_day") or {}).values():
+        t.setdefault(x["digits"], {}).setdefault(12, x["best_tests_per_second"])
+    return t
+
+
+def _copies_rate(row, copies):
+    """Tests a second with this many copies: measured, or on the straight line between two measured arrangements; else None."""
+    if copies in row:
+        return row[copies]
+    pts = sorted(row.items())
+    for (c0, r0), (c1, r1) in zip(pts, pts[1:]):
+        if c0 < copies < c1:
+            return r0 + (r1 - r0) * (copies - c0) / (c1 - c0)
+    return None
+
+
+def prst_rate(digits, threads):
+    """(tests a second, where it comes from) for ordinary Proth numbers, or None outside the measured sizes and arrangements."""
+    t = prst_table()
+    pts = sorted((d, _copies_rate(row, threads)) for d, row in t.items())
+    pts = [(d, r) for d, r in pts if r]
+    if not pts or not pts[0][0] <= digits <= pts[-1][0]:
+        return None
+    if any(d == digits for d, _ in pts):
+        return dict(pts)[digits], "measured at this size"
+    lo = max(d for d, _ in pts if d < digits)
+    hi = min(d for d, _ in pts if d > digits)
+    return interp(pts, digits), f"read between the sizes measured ({fmt_int(lo)} and {fmt_int(hi)} digits)"
+
+
+def prst_ours_rate(digits, threads):
+    """PRST on our proven shape: its one-thread speed measured at this size (round 50, 'single'), times the gain the ordinary
+    numbers of the same size showed from one copy to `threads` copies. Only at the measured sizes; else None."""
+    d = load("bench_established.json") or {}
+    one = {r["digits"]: r["tests_per_second_one_thread"] for r in (d.get("single") or {}).get("rows", [])
+           if r.get("program") == "prst" and str(r.get("shape", "")).startswith("our shape")}
+    row = prst_table().get(digits, {})
+    if digits not in one or 1 not in row or _copies_rate(row, threads) is None:
+        return None
+    return one[digits] * _copies_rate(row, threads) / row[1], "measured on this shape with one thread, scaled by the gain measured for ordinary numbers"
+
+
+# ---------------------------------------------------------------- the processor ("Run on: processor")
+CPU_THREADS = os.cpu_count() or 1
+CPU_SIEVE = 10 ** 6                      # the processor routes sieve (or trial-divide) with the primes up to this
+GRID_CPU_TRIAL = 10 ** 5                 # wide and space spirals on the processor: trial division by the primes below this
+CPU_ENGINE = {"two_d": "factory_cpu", "roof": "roof_cpu", "proven": "proven_cpu", "spiral": "spiral_cpu", "step": "step_cpu",
+              "step2": "step_cpu", "wheel": "wheel_cpu", "wide": "wide_cpu", "space": "space_cpu", "standard": "standard"}
+CPU_ENGINES = set(CPU_ENGINE.values())
+GPU_ONLY = {"roof_slot": ("This method runs on the graphics card only: its whole point is the card's way of squaring. On the processor, "
+                          "use the proven shape, which proves numbers of the same kind (with PRST where it is installed).")}
+
+
+def devices(method, gpu_found):
+    """Where a method can run here: {"gpu": {"ok", "why"}, "cpu": {"ok", "why"}} for the page's 'Run on' choice."""
+    gpu = {"ok": bool(gpu_found), "why": "" if gpu_found else "No NVIDIA graphics card"}
+    if method == "standard":                                   # PRST on the processor, whichever is chosen
+        ok = prst_ok()
+        same = {"ok": ok, "why": "" if ok else STANDARD_MISSING, "always_cpu": True}
+        return {"gpu": dict(same), "cpu": dict(same)}
+    if method not in CPU_ENGINE:
+        return {"gpu": gpu, "cpu": {"ok": False, "why": GPU_ONLY.get(method, "Graphics card only")}}
+    return {"gpu": gpu, "cpu": {"ok": True, "why": ""}}
+
+
+def cpu_depth(s):
+    eng = s["engine"]
+    if eng == "proven_cpu" and s.get("cpu_list"):
+        return 10 ** 13
+    if eng == "step_cpu":
+        return 20000                                           # step_proof.SMALL_PRIMES
+    if eng in ("wide_cpu", "space_cpu"):
+        return GRID_CPU_TRIAL
+    return CPU_SIEVE
+
+
+def cpu_size(method, s):
+    """The same size, run on the processor: its engine, amount and plain notes. None if there is no processor route."""
+    if s is None or method not in CPU_ENGINE:
+        return None
+    if method == "standard":
+        return s
+    eng = CPU_ENGINE[method]
+    v = s["value"]
+    c = {k: x for k, x in s.items() if k not in ("rate_row", "hit", "sieved_list", "tested")}
+    c.update(engine=eng, device="cpu", available=True, why_not="", tested=False, notes=[])
+    primes = lambda d, text="How many primes to find": {"kind": "primes", "min": 1, "max": 10 ** 6, "default": d, "text": text}
+    notes = c["notes"]
+    if method == "two_d":
+        c["amount"] = primes(10)
+        notes.append("The same numbers n² + n + A as on the card (the same A). Sieved on the processor with the primes up to a million, "
+                     "tested with GMP (Fermat test to base 2); each listed prime is checked again with PARI's BPSW.")
+    elif method == "roof":
+        c["amount"] = primes(3)
+        notes.append(f"Numbers 2^{32 * v} − (n² + n + A). On the processor the constant A is picked by the processor route itself (the card's "
+                     "programs pick their own), so the numbers differ from a card run of the same size, but not their size. Sieved with the "
+                     "primes up to a million, tested with GMP (Fermat test to base 3); each find is checked with PARI's BPSW.")
+    elif method == "proven":
+        c["amount"] = primes(1, "How many proven primes to find")
+        spec = PROVEN_BIG.get(v)
+        has_list = bool(spec) and os.path.exists(os.path.join(RESULTS, spec["list"]))
+        c["cpu_list"] = has_list
+        notes.append(("Candidates from the list sieved to 10 trillion (results/" + spec["list"] + ")") if has_list else
+                     "Candidates sieved on the processor with the primes up to a million")
+        notes[-1] += ("; each is tested by PRST (Proth's theorem, one copy per processor thread), and each prime it finds is checked "
+                      "again with GMP. Every prime is proven." if prst_ok() else
+                      "; PRST is not installed, so GMP does Proth's test with base 3, which is itself a proof for this shape.")
+    elif method == "spiral":
+        path = spiral_list(v)
+        if not os.path.exists(path):
+            c.update(available=False, why_not=(f"On the processor the spiral formula needs a prepared candidate list, and none exists for "
+                                               f"L = {fmt_int(v)}; building one needs the graphics card. Lists exist for L = 4,096 and 8,192."))
+        c["amount"] = dict(s["amount"])
+        notes.append("Candidates from the prepared list, tested with GMP on the processor (Fermat test to base 3); then each find is "
+                     "checked with PARI's BPSW and proven by the curve proof, as after a card run.")
+    elif method in ("step", "step2"):
+        c["amount"] = dict(s["amount"])
+        notes.append("No sieve on the card: every candidate of the block of columns is trial-divided by the primes below 20,000 and tested "
+                     "with GMP on the processor; then each find is confirmed (GMP, PARI BPSW) and proven, as on the card."
+                     + (" The faster card arithmetic does not apply on the processor, so this is the same as the step-changing spiral."
+                        if method == "step2" else ""))
+    elif method in ("wide", "space"):
+        c["amount"] = dict(s["amount"], default=256)
+        notes.append(f"The same patches of the grid as on the card (L = {fmt_int(s['L'])}), but no card sieve: each point is trial-divided by "
+                     f"the primes below {fmt_big(GRID_CPU_TRIAL)} and tested with GMP (Fermat test to base 3)"
+                     + ("; each find is then checked with PARI's BPSW and proven by the curve proof." if method == "wide" else
+                        "; each find is checked with PARI's BPSW. Probable primes; no proof is known for this shape."))
+    elif method == "wheel":
+        notes.append("Counted with a sieve on the processor (numpy), in slices of 100 million, on one thread (the thread choice does not "
+                     "change it); the primes are kept as asked.")
+    return c
+
+
+def cpu_expected_primes(s, amount):
+    eng, v, kind = s["engine"], s["value"], s["amount"]["kind"]
+    if kind == "primes":
+        return amount
+    if eng == "spiral_cpu":
+        return amount * SPIRAL_HIT[v] if v in SPIRAL_HIT else None
+    if eng == "wheel_cpu":
+        return PI.get(v) or v / (math.log(v) - 1.08)
+    return None
+
+
+def cpu_estimate(s, amount, threads, measured):
+    """Time on the processor. Only from speeds measured on this computer: PRST's (rounds 50 and 51) for the standard numbers and
+    the proven shape at the measured sizes, else a speed the panel measured in an earlier processor run; otherwise no estimate."""
+    eng, v, digits, kind = s["engine"], s["value"], s["digits"], s["amount"]["kind"]
+    primes = cpu_expected_primes(s, amount)
+    first = (f"Runs on the processor: {threads} cop{'ies' if threads != 1 else 'y'} of PRST, one thread each." if eng == "standard" else
+             f"Runs on the processor with {threads} thread{'s' if threads != 1 else ''}. Expect it to be much slower than the graphics card; "
+             "it is there for computers without an NVIDIA card.")
+    notes = [first] + list(s.get("notes", []))
+    res = lambda sec, untested, **kw: dict({"seconds": sec, "primes": primes, "notes": notes, "batch": None, "long": bool(sec and sec > 3600),
+                                            "time_text": hours_text(sec) if sec is not None else "No time estimate (untested on the processor)",
+                                            "untested": untested, "device": "cpu", "threads": threads}, **kw)
+    if eng in ("standard", "proven_cpu") and prst_ok():
+        got = prst_rate(digits, threads) if eng == "standard" else prst_ours_rate(digits, threads)
+        if got:
+            rate, basis = got
+            p = chance(cpu_depth(s), digits / LOG10_2)
+            sec = STARTUP[eng] + amount / p / rate
+            notes.append(f"PRST's speed, {basis}, on this computer: about {fmt_big(rate) if rate >= 10 else f'{rate:.2g}'} tests a second "
+                         f"with {threads} copies. About one candidate in {round(1 / p):,} is prime, so the time is partly luck: "
+                         "it can be half or twice this.")
+            return res(sec, False)
+    if measured:
+        spt = measured["sec_per_test"] * (digits / measured["digits"]) ** 2.5
+        if kind == "none":
+            tests = v
+        elif kind == "candidates":
+            tests = amount
+        else:
+            tests = amount / (measured.get("primes_per_test") or chance(cpu_depth(s), digits / LOG10_2))
+        sec = STARTUP.get(eng, 2) + tests * spt
+        mt = measured.get("threads")
+        notes.insert(0, f"Untested size. Speed measured on the processor of this computer on {measured['date']}"
+                        + ("" if measured["digits"] == digits else f" at {fmt_int(measured['digits'])} digits")
+                        + (f", with {mt} threads; you chose {threads}, so the time will differ" if mt and mt != threads else "") + ".")
+        return res(sec, True, measured=measured)
+    notes.insert(0, "Untested on the processor: no time estimate. The panel measures the speed as it runs and shows the time left; "
+                    "the next estimate at this size uses that speed.")
+    return res(None, True)

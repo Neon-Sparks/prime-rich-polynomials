@@ -32,7 +32,7 @@ WORKER = os.path.join(HERE, "worker.py")
 PAGE = os.path.join(HERE, "index.html")
 PORTS = range(8765, 8776)
 APP = "prime-control-panel"
-PCT = re.compile(r"(\d+(?:\.\d+)?)% of the squarings done")
+PCT = re.compile(r"(\d+(?:\.\d+)?)% of the (?:squarings|steps) done")   # "steps": gpu/gpu_roof_slot.py
 RUN_ID = re.compile(r"^run_\d{8}_\d{6}(_\d+)?$")
 WIN = os.name == "nt"
 NOTICE = "Tested only on an RTX 4070 (12 GB). Other NVIDIA cards should work but are untested."
@@ -126,16 +126,25 @@ def load_list_info():
         list_info = {}
 
 
-def continue_key(method, size):
-    return f"{method}:{size}"
+def continue_key(method, size, device="gpu"):
+    """Runs on the processor carry on from their own start points (they number their candidates their own way)."""
+    return f"{method}:{size}" if device != "cpu" or method == "standard" else f"{method}@cpu:{size}"
 
 
 def start_point(method, s):
     """Where this run starts: the program's own start the first time, then where the last panel run stopped."""
-    saved = read_json(CONTINUE, {}).get(continue_key(method, s["value"]))
+    saved = read_json(CONTINUE, {}).get(continue_key(method, s["value"], s.get("device", "gpu")))
     eng = s["engine"]
     if saved:
         return saved.get("start", 0), saved.get("left")
+    if eng == "spiral_cpu":                                    # the same list as the card: the same first position
+        own = catalog.spiral_list(s["value"]).startswith(catalog.RESULTS + os.sep + "spiral_sieved")
+        n = list_info.get(f"spiral_sieved_{s['value']}")
+        return (8192, n - 8192) if own and n else (0, None)
+    if eng == "standard":
+        return catalog.STANDARD_K0, None
+    if eng in ("step_cpu", "wide_cpu", "space_cpu", "roof_slot", "wheel_cpu"):
+        return 0, None                                         # roof_slot: 0 = the program's own start (m from the size)
     if eng == "spiral":
         own = catalog.spiral_list(s["value"]).startswith(catalog.RESULTS + os.sep + "spiral_sieved")
         n = list_info.get(f"spiral_sieved_{s['value']}")
@@ -155,6 +164,8 @@ def start_point(method, s):
 
 def start_text(method, s, start):
     eng = s["engine"]
+    if eng in CPU_START:
+        return CPU_START[eng](s, start)
     if eng == "factory":
         return "from n = 1 (the program's own start)" if start <= 1 else f"from n = {start:,}, where the last panel run stopped"
     if eng == "deep":
@@ -172,6 +183,35 @@ def start_text(method, s, start):
     if eng == "wheel":
         return ""
     return "at the program's own start" if start <= 1 else f"from {start:,}, where the last panel run stopped"
+
+
+def _grid_start(s, start):
+    k, pos = divmod(start, 10 ** 6)
+    return ("at the first patch of the grid (the program's own start)" if start == 0 else
+            f"at patch {k + 1:,} of the grid, candidate {pos:,} of it, where the last panel run stopped")
+
+
+def _step_start(s, start):
+    a0, pos = divmod(start, 10 ** 6)
+    return f"from column {a0:,}" + (f", candidate {pos:,} of that block, where the last panel run stopped" if pos else "")
+
+
+def _slot_start(s, start):
+    if start == 0:
+        return f"at exponent m = {s['value']:,} (the size asked for)"
+    m, pos = divmod(start, 1000)
+    return f"at exponent m = {m:,}" + (f", candidate {pos:,} of it" if pos else "") + ", where the last panel run stopped"
+
+
+CPU_START = {      # where a run on the processor (and the two new methods) starts, in words
+    "factory_cpu": lambda s, st: "from n = 1 (the program's own start)" if st <= 1 else f"from n = {st:,}, where the last processor run stopped",
+    "roof_cpu": lambda s, st: "from n = 1" if st <= 1 else f"from n = {st:,}, where the last processor run stopped",
+    "proven_cpu": lambda s, st: "from m = 1" if st <= 1 else f"from m = {st:,}, where the last processor run stopped",
+    "standard": lambda s, st: (f"from k = {catalog.STANDARD_K0:,}" if st <= catalog.STANDARD_K0 else f"from k = {st:,}, where the last run stopped"),
+    "spiral_cpu": lambda s, st: f"at position {st:,} of the candidate list",
+    "step_cpu": _step_start, "wide_cpu": _grid_start, "space_cpu": _grid_start, "wheel_cpu": lambda s, st: "",
+    "roof_slot": _slot_start,
+}
 
 
 def measured_speed(s):
@@ -197,7 +237,8 @@ def save_speed(run):
     d[f"{run['engine']}:{run['size']}"] = {
         "engine": run["engine"], "size": run["size"], "digits": run["digits"], "sec_per_test": secs / tests,
         "tests_per_second": tests / secs, "primes_per_test": (run.get("found_total") or 0) / tests if run.get("found_total") else None,
-        "batch": run.get("batch"), "date": time.strftime("%Y-%m-%d"), "run": run["id"]}
+        "batch": run.get("batch"), "date": time.strftime("%Y-%m-%d"), "run": run["id"],
+        **({"threads": run["threads"]} if run.get("threads") else {})}
     write_json(path, d)
     run["speed_saved"] = d[f"{run['engine']}:{run['size']}"]
 
@@ -226,9 +267,24 @@ def build_estimate(body):
     s, amount, err = catalog.check_amount(s, amount)
     if err:
         return None, err
-    g = gpu()
-    if not g.get("found"):
-        return None, "No NVIDIA graphics card was found, so the methods that use it cannot run."
+    cpu = s.get("device") == "cpu"
+    threads = None
+    if cpu:
+        if not s.get("available", True):
+            return None, s.get("why_not") or "This size cannot run on the processor here."
+        threads = body.get("threads")
+        if threads is None:
+            threads = catalog.CPU_THREADS
+        threads, err = catalog.check_int(threads, "number of processor threads")
+        if err:
+            return None, err
+        if not 1 <= threads <= catalog.CPU_THREADS:
+            return None, f"Choose between 1 and {catalog.CPU_THREADS} processor threads (this computer has {catalog.CPU_THREADS})."
+    else:
+        g = gpu()
+        if not g.get("found"):
+            return None, ("No NVIDIA graphics card was found, so the methods that use it cannot run. Choose 'Run on: processor' "
+                          "for the methods that can run without it.")
     eng = s["engine"]
     start, left = start_point(method, s)
     # memory: shrink the batch (halving) until it fits the card's free memory; refuse only if even a small one does not
@@ -267,6 +323,14 @@ def build_estimate(body):
         if batch < start_b:
             mem_note = (f"Batch made smaller to fit the card's free memory ({catalog.fmt_bytes(free_gpu)}): {batch:,} candidates "
                         f"at a time instead of {start_b:,}.")
+    elif eng == "roof_slot":
+        full = s["amount"]["batch"]
+        batch, need, why = catalog.fit_batch(eng, s["value"], full, free_gpu, smallest=256)
+        if why:
+            return None, why
+        if batch < full:
+            mem_note = (f"Batch made smaller to fit the card's free memory ({catalog.fmt_bytes(free_gpu)}): {batch:,} candidates "
+                        f"at a time instead of {full:,}. Each batch is then less efficient.")
     elif eng == "spiral":
         b, need, why = catalog.fit_batch(eng, s["value"], amount, free_gpu, smallest=1)
         if why or b < amount:
@@ -279,7 +343,10 @@ def build_estimate(body):
         return None, f"Only {left:,} candidates are left in the list at this size."
     if eng == "proven_big" and left is not None and left < batch * amount:
         return None, f"Only {left:,} prepared candidates are left at this size; that is not enough for {amount} batch(es)."
-    e = catalog.estimate(method, s, amount, start, left, scale(), batch=batch, measured=None if s["tested"] else measured_speed(s))
+    if eng == "spiral_cpu" and left is not None and left < amount:
+        return None, f"Only {left:,} candidates are left in the list at this size."
+    e = catalog.estimate(method, s, amount, start, left, 1.0 if cpu else scale(), batch=batch,
+                         measured=None if s["tested"] else measured_speed(s), threads=threads)
     if mem_note:
         e["notes"].append(mem_note)
     last = None
@@ -297,19 +364,20 @@ def build_estimate(body):
     if err:
         return None, err
     sec = e["seconds"]
-    return {"output": plan, "file_options": file_options(s), "method": method, "method_name": catalog.METHOD_TEXT[method][0],
+    extra = {"device": "cpu", "threads": threads} if cpu else {}     # keys added only for the processor: card estimates are as before
+    return dict(extra, **{"output": plan, "file_options": file_options(s), "method": method, "method_name": catalog.METHOD_TEXT[method][0],
             "size": s["value"], "size_label": s["label"], "digits": s["digits"], "amount": amount,
             "amount_kind": s["amount"]["kind"], "engine": eng, "label": catalog.METHOD_TEXT[method][1],
             "seconds": None if sec is None else round(sec, 1), "time_text": e["time_text"], "untested": e["untested"],
             "primes": e["primes"], "primes_text": catalog.primes_text(e["primes"], s["amount"]["kind"]),
             "notes": e["notes"], "long": e["long"], "hours": None if sec is None else round(sec / 3600, 1), "batch": batch,
             "start": start, "left": left, "start_text": start_text(method, s, start), "last_time": last,
-            "resume": resume, "size_note": size_note, "amount_spec": s["amount"], "amount_reset": reset}, None
+            "resume": resume, "size_note": size_note, "amount_spec": s["amount"], "amount_reset": reset}), None
 
 
 def file_options(s):
     """Which choices about the primes file the page should offer for this size."""
-    if s["engine"] == "wheel":
+    if s["engine"] in ("wheel", "wheel_cpu"):
         return {"kind": "wheel"}
     return {"kind": "formula", "keep_all": s["engine"] in catalog.FIND_ENGINES, "full_default": s["digits"] <= 1000,
             "digits": s["digits"]}
@@ -322,7 +390,7 @@ def primes_path(rid):
 # ------------------------------------------------------------------ runs
 def summary(run):
     keys = ("id", "method", "method_name", "size", "size_label", "digits", "amount", "amount_kind", "label", "status",
-            "started", "ended", "seconds", "estimate_seconds", "primes_listed", "found_total", "tests", "result_text", "file")
+            "started", "ended", "seconds", "estimate_seconds", "primes_listed", "found_total", "tests", "result_text", "file", "device")
     return {k: run.get(k) for k in keys}
 
 
@@ -391,7 +459,7 @@ def handle_event(run, ev):
         run["constants"] = {k: v for k, v in ev.items() if k not in ("ev", "t")}
     elif kind == "next":
         cont = read_json(CONTINUE, {})
-        cont[continue_key(run["method"], run["size"])] = {"start": ev["start"], "left": ev.get("left"),
+        cont[run.get("cont_key") or continue_key(run["method"], run["size"])] = {"start": ev["start"], "left": ev.get("left"),
                                                          "saved": time.strftime("%Y-%m-%d %H:%M")}
         write_json(CONTINUE, cont)
     elif kind == "file":
@@ -434,7 +502,7 @@ def live_tests(run):
 def fraction(run):
     p = run.get("progress")
     pct = run.get("batch_pct") or 0.0
-    if run.get("engine") in ("roof_ntt", "proven_big", "spiral"):
+    if run.get("engine") in ("roof_ntt", "proven_big", "spiral", "roof_slot"):
         done = p["done"] if p else 0
         total = p["total"] if p else (1 if run.get("engine") == "spiral" else max(1, run.get("amount") or 1))
         return min(1.0, (done + (pct / 100.0 if done < total else 0)) / max(total, 1))
@@ -442,7 +510,7 @@ def fraction(run):
         done = p["done"] if p else 0
         total = p["total"] if p else max(1, -(-(run.get("amount") or 1) // max(1, run.get("batch") or 1)))
         return min(1.0, (done + (pct / 100.0 if done < total else 0)) / max(total, 1))
-    if run.get("engine") in ("step", "step2") and run.get("step_p"):  # proven primes come by luck: count tests by the expected rate
+    if run.get("engine") in ("step", "step2", "step_cpu") and run.get("step_p"):  # proven primes come by luck: count tests by the expected rate
         exp_tests = (run.get("amount") or 1) / run["step_p"]
         return min(0.99, max(live_tests(run) / exp_tests, p["done"] / p["total"] if p else 0.0))
     if run.get("engine") == "kara":                            # primes come a batch at a time: count batches by the expected rate
@@ -564,9 +632,18 @@ def stop_note(run, unchecked):
             f"Stopped by you. The {n:,} prime{'s' if n != 1 else ''} found before the stop {'are' if n != 1 else 'is'} kept in this record")
     if unchecked:
         kept += f" ({unchecked} not yet checked on the processor, marked so)"
-    if eng in ("step", "step2"):
+    if eng in ("step", "step2", "step_cpu"):
         return kept + ("; the primes listed as proven are proven. The next run at this size goes on after the last candidate tested "
                        "(its block of columns is sieved again first); a find whose proof was cut off is listed as not checked.")
+    if eng in ("factory_cpu", "roof_cpu", "proven_cpu", "standard"):
+        return kept + "; the next run at this size carries on after the last group of candidates whose answers were in."
+    if eng in ("wide_cpu", "space_cpu", "spiral_cpu"):
+        return kept + ("; the next run at this size carries on about where this one stopped (the last second or so is tested again)"
+                       if eng != "spiral_cpu" else "; if the stop came while candidates were being tested, they are tested again next time")
+    if eng == "roof_slot":
+        return kept + "; the batch the graphics card was testing is tested again next time (finished batches are not)."
+    if eng == "wheel_cpu":
+        return kept + "; a count is not saved part-way, so a new run starts from the beginning."
     if eng == "proof":
         return "Proof stopped by you. The prime stays marked probable; PARI keeps nothing part-way, so a new proof starts from the beginning."
     if eng in ("factory", "proven_small"):
@@ -623,6 +700,9 @@ def start_run(body):
             args.append(f"out={path}")
         if est.get("untested"):
             args.append("check=1")                         # re-check every prime (and a sample of 'no's) on the processor
+        cpu = est.get("device") == "cpu"
+        if cpu:
+            args += ["device=cpu", f"threads={int(est['threads'])}"]
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         kw = {"start_new_session": True} if not WIN else {}
         p = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -639,7 +719,9 @@ def start_run(body):
                "output": out, "file": ({"path": path, "name": os.path.basename(path), "url": f"/api/file/{rid}",
                                         "lines": 0, "bytes": 0} if path else None),
                "gpu": {k: g.get(k) for k in ("name", "memory_mb")}, "primes": [], "primes_listed": 0, "found_total": 0,
-               "tests": 0, "series": [], "log": collections.deque(maxlen=2000), "phase": "Starting", "progress": None}
+               "tests": 0, "series": [], "log": collections.deque(maxlen=2000), "phase": "Starting", "progress": None,
+               "device": "cpu" if cpu else "gpu", "threads": est.get("threads"),
+               "cont_key": continue_key(est["method"], est["size"], "cpu" if cpu else "gpu")}
         current, proc = run, p
         write_json(os.path.join(RUNS, "active.json"), {"id": rid, "pid": p.pid})
         save_snapshot(run)
@@ -675,9 +757,12 @@ def proof_target(body):
         info["text"] = ("This prime of the spiral formula (any size) has not been proven by its own curve proof in the run; "
                         "run the spiral proof (formulas/spiral_proof.py, prove_fixed).")
         return info, None
-    if p["label"] == "proven" or run.get("method") in ("proven", "spiral", "wheel"):
+    if str(p["label"]).startswith("proven") or run.get("method") in ("proven", "spiral", "wheel", "standard", "roof_slot"):
         info["already"] = True
         info["text"] = {"proven": "Already proven by Proth's theorem as it was found (the proven shape is built for that).",
+                        "standard": "Already proven by PRST (Proth's theorem) as it was found, and checked again with GMP.",
+                        "roof_slot": "Already proven by Proth's test as it was found (on the card, then again with GMP on the processor)."
+                        if p["label"] == "proven" else "This number did not pass the check on the processor, so it is not counted as prime.",
                         "spiral": "The spiral formula proves its primes on the processor as part of the run (the curve proof)."
                         if p["label"] == "proven" else "This spiral prime has not been proven yet by its own curve proof; run the spiral proof (formulas/spiral_proof.py).",
                         "wheel": "Certain already: a sieve only keeps true primes."}.get(run.get("method"), "Already proven.")
@@ -850,10 +935,16 @@ def methods_payload():
             si.update(min=catalog.STEP_MIN_DIGITS, max=None)
         elif m in ("wide", "space"):
             si.update(min=catalog.GRID_MIN_DIGITS, max=catalog.grid_max_digits(m))
+        elif m == "roof_slot":
+            si.update(min=catalog.ROOF_SLOT_MIN_DIGITS,
+                      max=catalog.digits_pow2(2 * (catalog.roof_slot_mmax(catalog.ROOF_SLOT_LS[-1]) - catalog.ROOF_SLOT_ROOM)))
+        elif m == "standard":
+            si.update(min=catalog.STANDARD_MIN_DIGITS, max=None)
         else:
             si.update(min=78, max=None)                        # no upper limit but the card's memory
         out.append({"id": m, "name": name, "label": label, "text": text, "sizes": sizes, "size_input": si,
-                    "continue": {k.split(":")[1]: v for k, v in cont.items() if k.startswith(m + ":")}})
+                    "continue": {k.split(":")[1]: v for k, v in cont.items() if k.startswith(m + ":")},
+                    "devices": catalog.devices(m, g.get("found", False))})
     return out
 
 
@@ -862,15 +953,16 @@ def system_payload():
     sc = scale()
     notes = []
     if not g.get("found"):
-        notes.append("No NVIDIA graphics card was found (nvidia-smi did not answer). Every method here uses the "
-                     "graphics card, so they are all switched off.")
+        notes.append("No NVIDIA graphics card was found (nvidia-smi did not answer). Choose 'Run on: processor': most methods "
+                     "can run there, more slowly. The ones that need the card are switched off.")
     elif sc < 0.95:
         notes.append(f"This card has {g['memory_mb'] / 1024:.1f} GB of memory. The large batches were tuned for 12 GB, "
                      f"so they are made smaller in proportion ({sc:.0%} of the usual size). Runs will be slower than the estimates.")
     if g.get("found") and g.get("load", 0) > 30 and current is None:
         notes.append(f"The graphics card is already {g['load']}% busy with something else. A run now would be slower "
                      "than the estimate.")
-    return {"gpu": g, "notice": NOTICE, "notes": notes, "scale": round(sc, 3), "app": APP}
+    return {"gpu": g, "notice": NOTICE, "notes": notes, "scale": round(sc, 3), "app": APP,
+            "cpu_threads": catalog.CPU_THREADS, "prst": catalog.prst_ok()}
 
 
 # ------------------------------------------------------------------ HTTP

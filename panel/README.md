@@ -14,11 +14,13 @@ From a terminal: `python panel/server.py` (add `--no-browser` to start it withou
 
 ## The page, from top to bottom
 
-**The graphics card line** shows the card's name, memory and how busy it is. Under it, always: *Tested only on an RTX 4070 (12 GB). Other NVIDIA cards should work but are untested.* If the card has less than 12 GB the page says so: the large batches are made smaller in proportion (for example 8,192 candidates become 4,096 on a 6 GB card), and runs will be slower than the estimates. With no NVIDIA card every method is switched off, because they all use the card.
+**The graphics card line** shows the card's name, memory and how busy it is. Under it, always: *Tested only on an RTX 4070 (12 GB). Other NVIDIA cards should work but are untested.* If the card has less than 12 GB the page says so: the large batches are made smaller in proportion (for example 8,192 candidates become 4,096 on a 6 GB card), and runs will be slower than the estimates. With no NVIDIA card the page starts on "Run on: processor" (see below); the methods that need the card are switched off.
+
+**Run on** (graphics card or processor) is the first choice under "Choose a run". See "Run on: graphics card or processor" below.
 
 **Choose a run**
 
-- *Method.* Nine are offered: the ones below, the step-changing spiral, and three newer ones (spiral formula, any size; space spiral; step-changing spiral, faster arithmetic), each described in its own section further down:
+- *Method.* Eleven are offered: the ones below, the step-changing spiral, three newer ones (spiral formula, any size; space spiral; step-changing spiral, faster arithmetic), and two added on 2 December 2026 (proven shape, squared like a spiral; standard numbers with the established program PRST), each described in its own section further down:
   - **2D formula**: n² + n + A, probable primes of exactly the number of digits you ask for, any number of digits from 20 to 327 (the program's own limit).
   - **Roof formula**: 2^b minus a small amount; probable primes. Any size from 78 digits up, in steps of about 9.6 digits. Timed sizes: 78 to 1,002 digits, 2,004, 5,010, 10,019, then 24,044 and 30,209 digits (these two in batches of 8,192 candidates, about 45 minutes each).
   - **Proven shape**: 2^b − n·2^a + 1; every prime it finds is proven. Any size from 78 digits up. Timed sizes: 78 to 309 digits, 10,019 digits (batches of 4,096, a few minutes), 30,209 digits (batches of 8,192, about 50 minutes) and 101,108 digits (batches of 8,192, **about 10 hours each**).
@@ -100,6 +102,45 @@ The same numbers, the same sieve, the same checks and the same proof as the step
 - Below 2,000 digits the candidates are tested on the processor with GMP, exactly as in the step-changing spiral.
 - Timed sizes: 1,500 steps and 3,300 steps. At 600 steps (about 2,800 to 3,400 digits) the panel's test run found and proved one prime in about half a minute.
 
+## Proven shape, squared like a spiral
+
+Numbers N = 2^(2m) − k·2^m + 1 with k a multiple of 3 between −509 and 509 (174 values of k), from `gpu/gpu_roof_slot.py` (round 51). The card squares them the way it squares the spiral formula, about twice as fast as the proven shape's own program at the same size. It sits beside the proven shape; the proven shape is still offered as it was. **Graphics card only.**
+
+- *Size*: 6,000 to about 394,000 digits. The panel picks the exponent m from the digits, and the shortest length L that carries it exactly, among the powers of two from 1,024 to 32,768 and five times a power of two from 1,280 to 20,480 (for example 5,120 for about 60,000 digits); the largest size is about 394,000 digits (the largest exponent each L carries exactly is `RoofSlot.mmax`: 45,056, 86,016 and 172,032).
+- *How many*: batches of 8,192 candidates. Each batch: exponents from m upward are sieved on the card with the primes up to a billion (256 exponents at a time), the survivors are taken in order of m, tested on the card (Proth's test with base 3), and every pass is confirmed with GMP on the processor. A candidate the card flags (a carry that did not die out) is decided by GMP. The next run carries on after the last batch finished.
+- Every prime is proven: N − 1 = 2^m (2^m − k), and 3 is not a square modulo N because 3 divides k.
+- Timed sizes (round 51, 8,192 at once): 26,551 digits (L = 2,048, 7.0 tests a second, about 20 minutes a batch) and 101,108 digits (L = 8,192, 0.40 a second, about 5.7 hours a batch). Other sizes are untested. The sieve before each batch is not timed yet and is not in the estimate.
+- Not yet run from the panel (the card was busy when it was added).
+
+## Standard numbers (established program)
+
+Ordinary Proth numbers k·2^n + 1 with odd k from 9,001 upward, the kind established software is built for; n is chosen from the digits asked for. The panel sieves k on the processor with the primes up to a million and gives the survivors to **PRST 14.0** (`downloads/prst/PRST.exe`), one copy per processor thread with one thread each (its fastest arrangement at these sizes), in batch mode (`PRST.exe -batch batch.txt -t 1`, each copy in its own folder under `results/panel/work/`). Each prime PRST reports is proven by Proth's theorem; the panel checks it again with GMP (Proth's test with a base whose Jacobi symbol is −1). Finds are labelled "proven (PRST, Proth's theorem)". This is the yardstick our own methods are compared with.
+
+- Always runs on the processor, whichever "Run on" is chosen.
+- PRST is not part of the public release. Where `downloads/prst/PRST.exe` is missing, the method is shown as not available, with the reason.
+- Estimates come only from PRST's speeds measured on this computer (rounds 50 and 51: about 50 tests a second at 10,019 digits, 8 at 26,551, 5.5 at 30,209, 0.37 at 101,108 with twelve copies; 6-copy and one-thread timings too). Between measured sizes the speed is read off the line between them; outside 10,019 to 101,108 digits there is no estimate until the panel has measured one.
+- Test run (2 December 2026, 3,000 digits, 6 copies): 3 proven primes in about 6 and 10 seconds.
+
+## Run on: graphics card or processor
+
+The first choice under "Choose a run". **Graphics card** is how the panel always worked. **Processor** runs our methods without the card, so the panel can find primes on a computer with no NVIDIA card. It is much slower, and the estimate and its notes say so. A box sets how many processor threads to use (1 to all of them; default all).
+
+| Method | On the processor |
+|---|---|
+| 2D formula | Same A as the card; n sieved with the primes up to a million; GMP Fermat test to base 2; PARI BPSW on each listed prime. |
+| Roof formula | Its own constant A (the numbers differ from a card run, their size does not); sieved to a million; GMP Fermat to base 3; PARI BPSW on each find. |
+| Proven shape | m sieved to a million (or the list sieved to 10 trillion where it exists); tested by PRST where installed, each find confirmed with GMP; without PRST, GMP's Proth test with base 3 (a proof for this shape). |
+| Proven shape, squared like a spiral | No: graphics card only (its point is the card's squaring). Use the proven shape. |
+| Spiral formula | Only where the prepared candidate list exists (L = 4,096 and 8,192, or lists the panel built); GMP Fermat to base 3, then PARI BPSW and the curve proof as after a card run. Building a new list needs the card. |
+| Step-changing spiral (both) | No card sieve: every candidate of the block is trial-divided (primes below 20,000) and tested with GMP; confirmed and proven as on the card. The faster card arithmetic does not apply, so both entries do the same here. |
+| Spiral formula, any size; space spiral | The same patches of the grid; each point trial-divided (primes below 100,000) and tested with GMP; then PARI BPSW, and for the wide spiral the curve proof. Space spiral primes stay probable. |
+| Prime maker | A numpy sieve in slices of 100 million, one thread. |
+| Standard numbers | Always the processor (PRST). |
+
+- Estimates on the processor come only from speeds measured on this computer: PRST's for the standard numbers and for the proven shape at 10,019, 30,209 and 101,108 digits (PRST's one-thread speed on our shape, scaled by the gain measured for ordinary numbers). Everything else starts as "untested on the processor: no time estimate"; the panel measures the speed during the run and uses it next time (`speeds.json`, with the number of threads).
+- Runs on the processor keep their own start points (`method@cpu:size` in `continue.json`), so they never mix with the card's.
+- Test runs on 2 December 2026 (6 threads; card not used): proven shape, 2,996 digits: 2 proven primes in 11 s (PRST); spiral formula, any size, about 2,000 digits: 600 candidates, 4 proven primes in 10 s; step-changing spiral, about 1,500 digits: stopped after 15 s with 1 proven prime; 2D formula, 100 digits: 20 primes in 1 s; roof formula, 1,002 digits: 2 in 3 s; space spiral, 1,500 digits: 2 probable in 3 s; prime maker to 10⁹: 50,847,534 primes in 5 s (the known count); spiral formula, L = 4,096: 6 candidates in 50 s, none prime.
+
 ## No fixed limits
 
 The panel lets you try any size the programs can run, so you can see how high this computer can reach. It refuses a size only for one of two real reasons, and then says exactly why:
@@ -137,4 +178,4 @@ The panel never changes any other file in `results/`. It calls the programs' own
 
 ## For programmers
 
-`server.py` (standard library only) serves `index.html` and a small JSON interface: `GET /api/system`, `/api/methods`, `/api/status`, `/api/runs`, `/api/runs/ID`, `/api/file/ID` (the primes file); `POST /api/estimate`, `/api/start` (`{"method", "digits" or "up_to", "amount", "keep", "keep_n", "keep_from", "full", "confirm_long", "confirm_big"}`), `/api/stop`, `/api/proof-info` and `/api/prove` (`{"run", "id"}`), `/api/open-folder`. `prover.py` is the proof job. For testing beside a panel that is already running: `python panel/server.py --no-browser --port 8790 --runs SOME_FOLDER` keeps that server's runs in another folder. It answers on 127.0.0.1 only, refuses requests from other web pages, checks every value against the fixed list in `catalog.py`, and starts `worker.py` with a fixed argument list (no shell). Stop uses `taskkill /PID <run> /T /F` on the run's own process only.
+`server.py` (standard library only) serves `index.html` and a small JSON interface: `GET /api/system`, `/api/methods`, `/api/status`, `/api/runs`, `/api/runs/ID`, `/api/file/ID` (the primes file); `POST /api/estimate`, `/api/start` (`{"method", "digits" or "up_to", "amount", "keep", "keep_n", "keep_from", "full", "confirm_long", "confirm_big"}`, plus `"device": "cpu"` and `"threads"` for the processor; leaving `device` out means the graphics card, exactly as before), `/api/stop`, `/api/proof-info` and `/api/prove` (`{"run", "id"}`), `/api/open-folder`. `prover.py` is the proof job. For testing beside a panel that is already running: `python panel/server.py --no-browser --port 8790 --runs SOME_FOLDER` keeps that server's runs in another folder. It answers on 127.0.0.1 only, refuses requests from other web pages, checks every value against the fixed list in `catalog.py`, and starts `worker.py` with a fixed argument list (no shell). Stop uses `taskkill /PID <run> /T /F` on the run's own process only.
