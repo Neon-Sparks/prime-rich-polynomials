@@ -80,8 +80,8 @@
       "norm": 350000000,
       "batch": 8192,
       "digits": 35072,
-      "seconds_per_squaring_step": 0.021902461204177198,
-      "tests_per_second": 3.210323013036541
+      "seconds_per_squaring_step": 0.02188447765647427,
+      "tests_per_second": 3.212961092772918
     },
     "tuned_4096_same_day": {
       "L": 4096,

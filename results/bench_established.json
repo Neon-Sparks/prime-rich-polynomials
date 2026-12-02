@@ -1,0 +1,379 @@
+{
+  "agree": {
+    "prst: 2^33280 - 11169*2^16640 + 1": {
+      "says_prime": true,
+      "seconds": 0.46120089999749325,
+      "last_line": "Batch of 1, primes: 1, time: 0.4 s."
+    },
+    "pfgw: 2^33280 - 11169*2^16640 + 1": {
+      "says_prime": true,
+      "seconds": 0.6382353999943007,
+      "last_line": "0403843550899352789374990496713257195018501830049164385213594710912253752325952607*2^16640+1 is prime! (0.5897s+0.0010s)"
+    },
+    "prst: 2^100352 - 126231*2^50176 + 1": {
+      "says_prime": true,
+      "seconds": 3.1569730000046548,
+      "last_line": "Batch of 1, primes: 1, time: 3.1 s."
+    },
+    "pfgw: 2^100352 - 126231*2^50176 + 1": {
+      "says_prime": true,
+      "seconds": 5.21778040000936,
+      "last_line": "6436670654447039599446527095388335654251787267656265150967343881913812945664348905*2^50176+1 is prime! (5.1730s+0.0025s)"
+    },
+    "prst: the 35,061-digit spiral prime": {
+      "says_probable_prime": true,
+      "seconds": 4.546905199997127,
+      "last_line": "Batch of 1, primes: 1, time: 4.5 s."
+    },
+    "pfgw: the 35,061-digit spiral prime": {
+      "says_probable_prime": true,
+      "seconds": 4.143216000025859,
+      "last_line": "43241073610496828317428101337423696817320326490214500404755686620198740865543088641574699009 is 3-PRP! (4.0904s+0.0058s)"
+    },
+    "60A": true
+  },
+  "single": {
+    "startup_seconds": {
+      "prst": 0.013326400017831475,
+      "pfgw": 0.041044400015380234
+    },
+    "rows": [
+      {
+        "digits": 10019,
+        "shape": "ordinary Proth, small multiplier",
+        "program": "prst",
+        "tests": 40,
+        "seconds_each": 0.07329197749932063,
+        "tests_per_second_one_thread": 13.644058110033521
+      },
+      {
+        "digits": 10019,
+        "shape": "ordinary Proth, small multiplier",
+        "program": "pfgw",
+        "tests": 40,
+        "seconds_each": 0.11378251999922213,
+        "tests_per_second_one_thread": 8.788696189949356
+      },
+      {
+        "digits": 10019,
+        "shape": "our shape, small k",
+        "program": "prst",
+        "tests": 40,
+        "seconds_each": 0.43810134749946883,
+        "tests_per_second_one_thread": 2.282576864252198
+      },
+      {
+        "digits": 10019,
+        "shape": "our shape, small k",
+        "program": "pfgw",
+        "tests": 40,
+        "seconds_each": 0.5990182299996377,
+        "tests_per_second_one_thread": 1.6693982752421488
+      },
+      {
+        "digits": 30209,
+        "shape": "ordinary Proth, small multiplier",
+        "program": "prst",
+        "tests": 8,
+        "seconds_each": 0.6887771124966093,
+        "tests_per_second_one_thread": 1.4518484744292701
+      },
+      {
+        "digits": 30209,
+        "shape": "ordinary Proth, small multiplier",
+        "program": "pfgw",
+        "tests": 8,
+        "seconds_each": 1.1168749249955,
+        "tests_per_second_one_thread": 0.8953554042804114
+      },
+      {
+        "digits": 30209,
+        "shape": "our shape, small k",
+        "program": "prst",
+        "tests": 8,
+        "seconds_each": 3.139098624997132,
+        "tests_per_second_one_thread": 0.31856278488252776
+      },
+      {
+        "digits": 30209,
+        "shape": "our shape, small k",
+        "program": "pfgw",
+        "tests": 8,
+        "seconds_each": 5.200074174998008,
+        "tests_per_second_one_thread": 0.19230494918861096
+      },
+      {
+        "digits": 101108,
+        "shape": "ordinary Proth, small multiplier",
+        "program": "prst",
+        "tests": 2,
+        "seconds_each": 13.13001374999294,
+        "tests_per_second_one_thread": 0.07616138254238597
+      },
+      {
+        "digits": 101108,
+        "shape": "ordinary Proth, small multiplier",
+        "program": "pfgw",
+        "tests": 2,
+        "seconds_each": 13.747865799989086,
+        "tests_per_second_one_thread": 0.07273856281029409
+      },
+      {
+        "digits": 101108,
+        "shape": "our shape, small k",
+        "program": "prst",
+        "tests": 2,
+        "seconds_each": 36.238584749997244,
+        "tests_per_second_one_thread": 0.02759489662465574
+      },
+      {
+        "digits": 101108,
+        "shape": "our shape, small k",
+        "program": "pfgw",
+        "tests": 2,
+        "seconds_each": 60.662991049990524,
+        "tests_per_second_one_thread": 0.016484515232292624
+      }
+    ]
+  },
+  "whole": {
+    "startup_seconds": {
+      "prst": 0.012255999987246469,
+      "pfgw": 0.03171710000606254
+    },
+    "rows": [
+      {
+        "digits": 10019,
+        "program": "prst",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 360,
+        "wall_seconds": 8.20645319999312,
+        "tests_per_second": 43.93352896117047
+      },
+      {
+        "digits": 10019,
+        "program": "prst",
+        "copies": 12,
+        "threads_each": 1,
+        "tests": 720,
+        "wall_seconds": 14.438423999992665,
+        "tests_per_second": 49.90930370419432
+      },
+      {
+        "digits": 10019,
+        "program": "prst",
+        "copies": 1,
+        "threads_each": 6,
+        "tests": 60,
+        "wall_seconds": 4.157526099996176,
+        "tests_per_second": 14.474328222875213
+      },
+      {
+        "digits": 10019,
+        "program": "pfgw",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 360,
+        "wall_seconds": 39.458572799980175,
+        "tests_per_second": 9.130832109450624
+      },
+      {
+        "digits": 24604,
+        "program": "prst",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 96,
+        "wall_seconds": 13.504230799997458,
+        "tests_per_second": 7.115340891381397
+      },
+      {
+        "digits": 24604,
+        "program": "prst",
+        "copies": 12,
+        "threads_each": 1,
+        "tests": 192,
+        "wall_seconds": 23.03364650000003,
+        "tests_per_second": 8.340069640880005
+      },
+      {
+        "digits": 24604,
+        "program": "prst",
+        "copies": 1,
+        "threads_each": 6,
+        "tests": 16,
+        "wall_seconds": 6.702536600001622,
+        "tests_per_second": 2.39152898907792
+      },
+      {
+        "digits": 24604,
+        "program": "pfgw",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 96,
+        "wall_seconds": 66.0901073999994,
+        "tests_per_second": 1.4532597534398244
+      },
+      {
+        "digits": 30209,
+        "program": "prst",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 60,
+        "wall_seconds": 12.075290799984941,
+        "tests_per_second": 4.973872743864709
+      },
+      {
+        "digits": 30209,
+        "program": "prst",
+        "copies": 12,
+        "threads_each": 1,
+        "tests": 120,
+        "wall_seconds": 21.942090600001393,
+        "tests_per_second": 5.471997495134897
+      },
+      {
+        "digits": 30209,
+        "program": "prst",
+        "copies": 1,
+        "threads_each": 6,
+        "tests": 10,
+        "wall_seconds": 6.663632700016024,
+        "tests_per_second": 1.5034481508101525
+      },
+      {
+        "digits": 30209,
+        "program": "pfgw",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 60,
+        "wall_seconds": 60.87555430000066,
+        "tests_per_second": 0.9861310982537
+      },
+      {
+        "digits": 35072,
+        "program": "prst",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 48,
+        "wall_seconds": 13.679411000019172,
+        "tests_per_second": 3.5120696296989298
+      },
+      {
+        "digits": 35072,
+        "program": "prst",
+        "copies": 12,
+        "threads_each": 1,
+        "tests": 96,
+        "wall_seconds": 23.415597999992315,
+        "tests_per_second": 4.1019782559251246
+      },
+      {
+        "digits": 35072,
+        "program": "prst",
+        "copies": 1,
+        "threads_each": 6,
+        "tests": 8,
+        "wall_seconds": 8.323949699988589,
+        "tests_per_second": 0.9624993760295459
+      },
+      {
+        "digits": 35072,
+        "program": "pfgw",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 48,
+        "wall_seconds": 59.81701150001027,
+        "tests_per_second": 0.8028730222326483
+      },
+      {
+        "digits": 101108,
+        "program": "prst",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 12,
+        "wall_seconds": 40.01070240000263,
+        "tests_per_second": 0.30001165245246586
+      },
+      {
+        "digits": 101108,
+        "program": "prst",
+        "copies": 1,
+        "threads_each": 6,
+        "tests": 2,
+        "wall_seconds": 26.790644499997143,
+        "tests_per_second": 0.07468709328790495
+      },
+      {
+        "digits": 101108,
+        "program": "prst",
+        "copies": 1,
+        "threads_each": 12,
+        "tests": 2,
+        "wall_seconds": 26.716814300016267,
+        "tests_per_second": 0.07489358099578927
+      },
+      {
+        "digits": 101108,
+        "program": "pfgw",
+        "copies": 6,
+        "threads_each": 1,
+        "tests": 12,
+        "wall_seconds": 127.71860009999364,
+        "tests_per_second": 0.09397989611823454
+      }
+    ]
+  },
+  "verdict": [
+    {
+      "digits": 10019,
+      "ours": "proven roof",
+      "our_tests_per_second": 22.243778545958257,
+      "established_best": 49.90930370419432,
+      "established_program": "prst",
+      "arrangement": "12 at once, 1 thread(s) each",
+      "ratio": 0.4456840086929306,
+      "verdict": "BEHIND"
+    },
+    {
+      "digits": 24604,
+      "ours": "tuned spiral",
+      "our_tests_per_second": 9.756668925043845,
+      "established_best": 8.340069640880005,
+      "established_program": "prst",
+      "arrangement": "12 at once, 1 thread(s) each",
+      "ratio": 1.1698546109519499,
+      "verdict": "LEVEL"
+    },
+    {
+      "digits": 30209,
+      "ours": "proven roof",
+      "our_tests_per_second": 2.8296080838501796,
+      "established_best": 5.471997495134897,
+      "established_program": "prst",
+      "arrangement": "12 at once, 1 thread(s) each",
+      "ratio": 0.5171069771808117,
+      "verdict": "BEHIND"
+    },
+    {
+      "digits": 35072,
+      "ours": "two-word spiral",
+      "our_tests_per_second": 3.212961092772918,
+      "established_best": 4.1019782559251246,
+      "established_program": "prst",
+      "arrangement": "12 at once, 1 thread(s) each",
+      "ratio": 0.7832711175716105,
+      "verdict": "BEHIND"
+    },
+    {
+      "digits": 101108,
+      "ours": "proven roof",
+      "our_tests_per_second": 0.2207069857355618,
+      "established_best": 0.30001165245246586,
+      "established_program": "prst",
+      "arrangement": "6 at once, 1 thread(s) each",
+      "ratio": 0.7356613782544024,
+      "verdict": "BEHIND"
+    }
+  ]
+}

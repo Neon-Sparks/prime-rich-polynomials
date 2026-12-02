@@ -71,5 +71,14 @@
     "share_left": 0.43555,
     "predicted_share_left": 0.4334196939117199,
     "56E": true
+  },
+  "rate": {
+    "4096_35000": {
+      "L": 4096,
+      "batch": 8192,
+      "digits": 35222,
+      "seconds_per_squaring_step": 0.02210208960019548,
+      "tests_per_second": 3.167840617365509
+    }
   }
 }
