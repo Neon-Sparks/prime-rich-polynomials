@@ -114,8 +114,12 @@ const ORDER = ["progress", "sievedemo", "ulam", "ladder", "gaps", "woven", "size
   ...(ECPP ? ["ecpp"] : []), ...(DATA.spiral && DATA.spiral["36A"] && DATA.spiral_map ? ["spiral"] : []),
   ...(DATA.wheel && DATA.wheel.count && DATA.wheel_figure ? ["wheel"] : []), ...(DATA.neighbour && DATA.neighbour["38D"] && DATA.neighbours ? ["neighbours", "grids"] : []),
   ...(DATA.family_compare ? ["family_compare"] : []), ...(DATA.spiral_hunt ? ["spiral_hunt"] : []), ...(DATA.spiral_tuned_fig ? ["spiral_tuned"] : []),
+  ...(DATA.wide && DATA.wide.selftest && DATA.wide.sievetest && DATA.wide["53D"] && DATA.wide_fig ? ["wide_spiral"] : []),
   ...(DATA.space1 && DATA.space2 ? ["space_spiral", "space_variations"] : []), ...(DATA.space1 && DATA.space2 && DATA.space3 ? ["space_bending"] : []),
-  ...(DATA.step ? ["step_how", "step_results", "neighbour_map"] : []), ...(DATA.pi_primes ? ["pi_primes"] : []), ...(DATA.pattern ? ["pattern_hunt"] : []), ...(DATA.wave_cost ? ["wave_cost"] : []), "walk"];
+  ...(DATA.step ? ["step_how", "step_results", "neighbour_map"] : []),
+  ...(DATA.gpu_step2 && DATA.gpu_step2.exact && DATA.gpu_step2.verdicts && DATA.gpu_step2["55D"] && DATA.step_speed_fig ? ["step_speed"] : []),
+  ...(DATA.space_proof && DATA.space_proof.locks && DATA.space_proof.picture ? ["proof_neighbours"] : []),
+  ...(DATA.duel && DATA.duel.check && DATA.duel.verdict && DATA.duel.verdict["32"] && DATA.duel.verdict.rerun_104 && DATA.duel.verdict.big2 && DATA.duel.verdict3 && DATA.duel.verdict4 && DATA.duel.exact_32 && DATA.duel.exact_104 ? ["duel_exact"] : []), ...(DATA.pi_primes ? ["pi_primes"] : []), ...(DATA.pattern ? ["pattern_hunt"] : []), ...(DATA.wave_cost ? ["wave_cost"] : []), "walk"];
 const EXP = DATA.examples;
 const fn = (key) => { const i = ORDER.indexOf(key); if (i < 0) throw new Error("no figure " + key); return i + 1; };
 let figN = 0;
@@ -623,6 +627,17 @@ const round32Plain = () => {
   out.push(p("Before any timing, the tuned program had to give the same answers as before: every step exact, the same verdicts as an independent program on 22,000 candidates, and the seven proven primes of rounds 30 and 31 found again. It did. We had predicted a gain of 1.2 to 1.35 times, so the prediction was too cautious, and we have not measured why the gain is larger. As always, this compares our own programs with each other, not with specialist software."));
   return out;
 };
+const widePlain = () => {
+  if (!WSP) return [];
+  const d = WSP["53D"], r = WSP.rate, mid = r["4096_350000000"], out = [h3("Round 43: the spiral formula at any size")];
+  out.push(p("Until now the spiral formula could only make numbers in three narrow bands of size, near 13,000, 25,000 and 47,000 digits, with a limited list of candidates in each. The cause was one detail of the program: every piece of the number had to fit a single slot of the graphics card's working space. Round 43 carries each piece in two slots. The formula can then make numbers of **any size from about 15,000 digits up**, with as many candidates as wanted, and its proof is untouched (Figure " + fn("wide_spiral") + ")."));
+  out.push(...figure("wide_spiral", fig("fig_wide_spiral.png"), 560, "Left: the sizes the spiral formula can reach with one slot for each piece (three bands) and with two (everything above about 15,000 digits; the striped part has not been run). Right: the speed of the two programs."));
+  out.push(p("It is not free. Where both programs can run, at about 25,000 digits, the two-slot program tests **" + d.wide_tests_per_second.toFixed(2) + " numbers a second** against " + d.tuned_tests_per_second.toFixed(2) + " for the tuned one-slot program: " + d.ratio.toFixed(2) + " of its speed. We had asked for at least 0.8 and predicted 0.8 to 1.2, so it passed at the bottom of the range." + (mid ? " At " + fmt(mid.digits) + " digits, a size the old program could not reach at all, it tests " + mid.tests_per_second.toFixed(2) + " a second. Sizes in between the old bands cost more than sizes near them, because the slots are then only partly filled." : "")));
+  out.push(p("Before any timing the new program had to be right: " + (WSP.selftest["53A"] && WSP.selftest["53B"] ? "800 steps compared with ordinary arithmetic, none different, and the same verdicts as an independent program on " + fmt(WSP.selftest.verdicts_L16.candidates + WSP.selftest.verdicts_L256.candidates) + " candidates." : "it was not.")));
+  if (W53E) out.push(p(W53EP.length ? "A first hunt at the new size tested " + fmt(W53E.tested) + " candidates in " + fmt(W53E.seconds / 60) + " minutes; " + W53E.found_by_gpu + " passed and **" + W53EP.length + " " + (W53EP.length === 1 ? "is a proven prime" : "are proven primes") + " of about " + fmt(Math.max(...W53EP.map((x) => x.digits))) + " digits**, a size between the old bands." : "A first hunt at the new size tested " + fmt(W53E.tested) + " candidates and proved none."));
+  else out.push(p("A first hunt for a proven prime of about 35,000 digits had not finished when this draft was built."));
+  return out;
+};
 const round31Plain = () => {
   if (!SG || !SG.sieve_8192) return [];
   const v = SG.sieve_8192, out = [h3("Round 31: about 46,000 digits")];
@@ -637,6 +652,21 @@ const round31Plain = () => {
 const SS1 = DATA.space1 || null, SS2 = DATA.space2 || null, SS3 = DATA.space3 || null, TRI = DATA.tri_between || null;
 const STEP = DATA.step || null, STP = DATA.step_proof || null, STS = DATA.step_sieve && DATA.step_sieve.test ? DATA.step_sieve.test : null, GST = DATA.gpu_step || null;
 const PIP = DATA.pi_primes || null, PAT = DATA.pattern || null, WAV = DATA.wave_cost || null;
+// Round 43: the spiral formula with two transform words for each digit. Used once its speed test (53D) is recorded; the hunt (53E) may still be running.
+const WSP = DATA.wide && DATA.wide.selftest && DATA.wide.sievetest && DATA.wide["53D"] && DATA.wide_fig ? DATA.wide : null;
+const W53E = WSP && WSP["53E"] && "53E" in WSP["53E"] ? WSP["53E"] : null;
+const W53EP = W53E ? W53E.primes.filter((x) => x.proven) : [];
+// Rounds 44 to 46. Each is used only when its record is there.
+const TT = DATA.tri_transform && DATA.tri_transform.exact && DATA.tri_transform.step && DATA.tri_transform.fermat && DATA.tri_transform.count ? DATA.tri_transform : null;
+const MCL = DATA.mclaughlin && DATA.mclaughlin.test ? DATA.mclaughlin.test : null;
+const ST2 = DATA.gpu_step2 && DATA.gpu_step2.exact && DATA.gpu_step2.verdicts && DATA.gpu_step2["55D"] && DATA.step_speed_fig ? DATA.gpu_step2 : null;
+const SPR = DATA.space_proof && DATA.space_proof.locks ? DATA.space_proof : null;
+// Round 47 (the full 10,019-digit recheck) and round 48 (the quadratic multiplier for the proven shape).
+const FULL10K = DATA.check_big && DATA.check_big.full_10019 ? DATA.check_big.full_10019 : null;
+const DUEL = DATA.duel && DATA.duel.check && DATA.duel.verdict && DATA.duel.verdict["32"] && DATA.duel.verdict.rerun_104 && DATA.duel.verdict.big2
+  && DATA.duel.verdict3 && DATA.duel.verdict4 && DATA.duel.exact_32 && DATA.duel.exact_104 ? DATA.duel : null;
+const ttStrings = TT ? ["L6", "L12", "L48", "L96", "L768", "L3072"].reduce((a, k) => a + TT.exact[k].strings, 0) : 0;
+const ttDiffer = TT ? ["L6", "L12", "L48", "L96", "L768", "L3072"].reduce((a, k) => a + TT.exact[k].differ, 0) : 0;
 const S49E = GST && GST["49E"] && "49E" in GST["49E"] ? GST["49E"] : null;
 const S49EP = S49E && S49E.primes ? S49E.primes.filter((x) => x.proof === "PROVEN") : [];
 const vrd = (b) => (b ? "Pass" : "Fail");
@@ -717,8 +747,21 @@ if (GST) {
   if (GST.rate_1500) REG.push(["49D", "Card at least 3 times GMP on 10 processes at about 8,000 digits?", vrd(GST.rate_1500["49D"]),
     `${GST.rate_1500.card_tests_per_second.toFixed(2)} against ${GST.rate_1500.gmp_10_processes_tests_per_second.toFixed(2)} tests a second, ${GST.rate_1500.ratio.toFixed(1)} times, as run (1,024 at once)`]);
   if (S49E) REG.push(["49E", "A proven prime of at least 20,000 digits within 3 hours?", vrd(S49E["49E"]),
-    S49EP.length ? `${S49EP.length} proven, largest ${fmt(Math.max(...S49EP.map((x) => x.digits)))} digits; ${fmt(S49E.total_seconds / 60)} minutes in all` : `none proven; ${fmt(S49E.total_seconds / 60)} minutes in all`]);
+    S49EP.length ? `${S49EP.length} proven, largest ${fmt(Math.max(...S49EP.map((x) => x.digits)))} digits; ` + (S49E.seconds_to_first_proof ? `the first after about ${fmt(S49E.seconds_to_first_proof / 60)} minutes, ` : "") + `${fmt(S49E.total_seconds / 60)} minutes in all` : `none proven; ${fmt(S49E.total_seconds / 60)} minutes in all`]);
 }
+const wideReg = () => {
+  if (!WSP) return;
+  const t = WSP.selftest, sv = WSP.sievetest, d = WSP["53D"];
+  const wrong = ["exact_L256", "exact_L4096"].reduce((a, k) => a + t[k].square.wrong + t[k].square_then_times_3.wrong, 0);
+  REG.push(["53A", "Spiral with two transform words for each digit: exact?", vrd(t["53A"]), `${wrong} of 800 results differ from ordinary arithmetic, up to ${fmt(t.exact_L4096.digits_of_N)} digits`]);
+  REG.push(["53B", "Same verdicts as GMP?", vrd(t["53B"]), `${t.verdicts_L16.differ} of ${fmt(t.verdicts_L16.candidates)} and ${t.verdicts_L256.differ} of ${fmt(t.verdicts_L256.candidates)} differ`]);
+  REG.push(["53C", "A sieve for a window of grid points: right, and as thin as predicted?", vrd(sv["53C"]),
+    `${sv.strikes_with_a_wrong_factor} wrong strikes; ${sv.missed_in_sample} missed in ${fmt(sv.sample_left_checked)}; share left ${sv.share_left.toFixed(3)} against ${sv.predicted_share_left.toFixed(3)}`]);
+  REG.push(["53D", "At least 0.8 of the tuned spiral's speed at about 24,600 digits?", vrd(d["53D"]),
+    `${d.wide_tests_per_second.toFixed(2)} against ${d.tuned_tests_per_second.toFixed(2)} tests a second, ratio ${d.ratio.toFixed(2)}`]);
+  if (W53E) REG.push(["53E", "A proven prime of about 35,000 digits, between the old bands?", vrd(W53E["53E"]),
+    W53EP.length ? `${W53E.found_by_gpu} passed on the card, ${W53EP.length} proven, largest ${fmt(Math.max(...W53EP.map((x) => x.digits)))} digits` : `${W53E.found_by_gpu} passed on the card, none proven`]);
+};
 if (PIP) {
   REG.push(["50A", "Pi from the primes by Euler's product over squares, to 7 decimal places?", vrd(PIP["50A"]), `pi = ${PIP.pi_from_squares.toFixed(10)}`]);
   REG.push(["50B", "Pi from which side of 4 the primes fall, to 3 decimal places?", vrd(PIP["50B"]), `pi = ${PIP.pi_from_1_or_3.toFixed(7)}`]);
@@ -738,6 +781,45 @@ if (WAV) {
     `best gains ${WAV["52A"]["100000-1000000"].gain.toFixed(3)} and ${WAV["52A"]["1000000-10000000"].gain.toFixed(3)}`]);
   REG.push(["52B", "About one bit per wave, the same in every range?", vrd(WAV["52B"]["52B"]), "bits per wave " + WAV["52B"].bits_per_wave.map((x) => x.toFixed(2)).join(", ")]);
   REG.push(["52C", "Half the waves, half the bits?", vrd(WAV["52C"]["52C"]), "bits per wave " + WAV["52C"].bits_per_wave_with_half.map((x) => x.toFixed(2)).join(", ")]);
+  wideReg();
+  if (TT) {
+    REG.push(["54A", "Lengths with a factor 3: does the three-block transform square exactly?", vrd(TT.exact["54A"]), `${ttDiffer} of ${ttStrings} strings differ, up to L = 3,072`]);
+    REG.push(["54B", "The whole step, with the carry, agrees with ordinary arithmetic?", vrd(TT.step["54B"]), `${TT.step.L12.wrong + TT.step.L48.wrong} of 200 wrong; ${TT.step.L12.unsettled + TT.step.L48.unsettled} carries unsettled`]);
+    REG.push(["54C", "A full test by this arithmetic gives GMP's verdict?", vrd(TT.fermat["54C"]), `${TT.fermat.verdicts_that_differ} of ${TT.fermat.grid_points} differ; ${TT.fermat.probable_primes} probable primes`]);
+  }
+  if (MCL) REG.push(["55A", "Montgomery's method with B^n − 1 and B^n + 1 (McLaughlin), on the processor: right?", vrd(MCL["55A"]), `${MCL.wrong} of ${fmt(MCL.numbers)} wrong`]);
+  if (ST2) {
+    const e = ST2.exact, c = ST2.verdicts, v = ST2["55D"];
+    REG.push(["55B", "The same on the graphics card: exact?", vrd(e["55B"]), `${e.squarings_3000.wrong + e.squarings_8000.wrong} of ${e.squarings_3000.numbers + e.squarings_8000.numbers} steps wrong`]);
+    REG.push(["55C", "Same verdicts as GMP, and as the old program on the seven proven primes' batch?", vrd(c["55C"]),
+      `${c.small.differ} of ${c.small.candidates} differ from GMP; ${c.large.known_primes_passing} of ${c.large.known_primes} known primes pass; ${c.large.differ_from_old_program} of ${c.large.candidates} differ from the old program`]);
+    REG.push(["55D", "At least 2 times the old program at about 8,400 digits and 1.4 times at about 20,500?", vrd(v["55D"]), `${v["1500"].ratio.toFixed(2)} and ${v["3300"].ratio.toFixed(2)} times`]);
+  }
+  if (FULL10K) REG.push(["57A", "All 4,096 of the 10,019-digit candidates re-tested on the processor: the card's primes exactly?", vrd(FULL10K["57A"]),
+    `${FULL10K.cpu_primes} primes by GMP, ${FULL10K.gpu_primes} on the card; ${FULL10K.missed_by_gpu} missed, ${FULL10K.extra_on_gpu} extra`]);
+  if (DUEL) {
+    const v = DUEL.verdict, x = DUEL.verdict4, bs = ["B1", "B2", "B3"];
+    const span = (nl) => { const r = bs.map((b) => x[nl].against_A[b].best_rate_ratio); return `${Math.min(...r).toFixed(2)} to ${Math.max(...r).toFixed(2)}`; };
+    REG.push(["58A", "Quadratic multiplier for the proven shape: constant, sieve and verdicts all right?", vrd(DUEL.check["58A"]), "0 of 100,000 candidates divisible by a prime from 5 to 47; sieve exact both ways; verdicts equal GMP's"]);
+    REG.push(["58B", "Primes per test: 2.0 to 2.6 times the counter's with no sieve, equal from depth 1,000 up?", vrd(v["32"]["58B"] && v["104"]["58B"]),
+      `no sieve ${v["32"].no_sieve_per_test_ratio.toFixed(2)} and ${v["104"].no_sieve_per_test_ratio.toFixed(2)}; pooled from 1,000 up ${v["32"].pooled_per_test_ratio_from_1000.toFixed(3)} and ${v["104"].pooled_per_test_ratio_from_1000.toFixed(3)} (second run flawed: nested samples)`]);
+    REG.push(["58C", "Does the quadratic beat the counter by 5% with all time counted (309 and 1,002 digits)?", vrd(false),
+      `309 digits: best against best ${v["32"].best_rate_ratio.toFixed(2)}; the 1,002-digit run was not usable (test time swung by a sixth between batches)`]);
+    REG.push(["58D", "The same at 10,019 digits, worked out from measured parts?", vrd(false), "not supported; the first working was wrong (it used another size's constant)"]);
+    REG.push(["58B′", "1,002 digits, fresh and larger sample: primes per test within 3%?", vrd(v.rerun_104["58B_prime"]), `ratio ${v.rerun_104.big_sample_ratio.toFixed(3)}, ${v.rerun_104.big_sample_z.toFixed(1)} standard errors`]);
+    REG.push(["58C′", "1,002 digits again, both shapes tested in one batch: 5% better?", vrd(v.rerun_104["58C_supported"]), `best against best ${v.rerun_104.best_rate_ratio.toFixed(3)}`]);
+    REG.push(["58D′", "10,019 digits, worked out with the right rule: 5% better?", vrd(v.big2["58D_prime_supported"]), `best against best ${v.big2.best_rate_ratio.toFixed(4)}`]);
+    REG.push(["58E", "Three methods (linear, quadratic with a random constant, CRT quadratic): is either quadratic 5% better?", vrd(false),
+      `best against best at 309 and 1,002 digits: CRT ${DUEL.verdict3["32"].against_A.quadratic.best_rate_ratio.toFixed(2)} and ${DUEL.verdict3["104"].against_A.quadratic.best_rate_ratio.toFixed(2)}`]);
+    REG.push(["58F", "The same three with the exact coefficients k = 3(2n+1), 3(n²+n+A), 3(n²+n+A_CRT)?", vrd(false),
+      `best against best: C ${x["32"].against_A.C.best_rate_ratio.toFixed(2)} and ${x["104"].against_A.C.best_rate_ratio.toFixed(2)}; B ${span("32")} and ${span("104")}`]);
+  }
+  if (SPR) {
+    REG.push(["56A", "Is there a lock between the two spirals that makes the space spiral's curve count factor?", vrd(SPR.locks["56A"]),
+      `${fmt(SPR.locks.cases_judged)} cases; never more than one small factor, where half the degree was needed`]);
+    if (SPR.ecpp) REG.push(["56B", "A general proof (ECPP) of a space-spiral prime of about 2,000 digits within 90 minutes?", vrd(SPR.ecpp["56B"]),
+      `${fmt(SPR.ecpp.digits)} digits, ${fmt(SPR.ecpp.proof_seconds / 60)} minutes, certificate ${SPR.ecpp.certificate_valid ? "valid" : "not valid"}`]);
+  }
 }
 const spacePlain = () => {
   if (!SS1 || !SS2) return [];
@@ -764,9 +846,28 @@ const stepPlain = () => {
   out.push(...figure("neighbour_map", fig("fig_neighbour_map.png"), 560, "Where three of the shapes are prime on the same patch of grid points: the old spiral, the neighbouring-point spiral and the step-changing spiral."));
   if (STP && STP["48C"]) out.push(p("Unlike the space spiral, this shape keeps a proof. For each of its primes the plain curve y² = x³ − x has exactly a known number of points, made only of small factors. The proof found a prime of **" + fmt(STP["48B"].digits) + " digits** in under a minute and one of **" + fmt(STP["48C"].digits) + " digits** in " + fmt(STP["48C"].total_seconds / 60) + " minutes, both proven."));
   if (STS && GST) out.push(p("On the graphics card a sieve removed about four candidates in ten before testing, and a new general-purpose multiplication tested numbers correctly. It was not three times as fast as the processor, as we had hoped: " + GST.rate_1500.ratio.toFixed(1) + " times as first run, and a little over three times after changing one setting."));
-  if (S49E) out.push(p(S49EP.length ? "The last test of this run found **" + S49EP.length + " proven prime" + (S49EP.length > 1 ? "s" : "") + " of about " + fmt(Math.max(...S49EP.map((x) => x.digits))) + " digits**." : "The last test of this run, a proven prime of 20,000 digits, did not succeed."));
+  if (S49E) out.push(p(S49EP.length ? "The last test of this run found **" + S49EP.length + " proven prime" + (S49EP.length > 1 ? "s" : "") + " of about " + fmt(Math.max(...S49EP.map((x) => x.digits))) + " digits**" + (S49E.seconds_to_first_proof ? ", the first about " + fmt(S49E.seconds_to_first_proof / 60) + " minutes after the start." : ".") : "The last test of this run, a proven prime of 20,000 digits, did not succeed."));
   else out.push(p("The last test, a proven prime of at least 20,000 digits, had found candidates on the graphics card; their proofs had not finished when this draft was built."));
   out.push(p("Its simplest case, starting at 1, is the old sequence (m!)² + 1, which others have proven prime at over a million digits with an ordinary method. The family with a moving start was not found in one search, and its proof uses a published method."));
+  return out;
+};
+const laterPlain = () => {
+  if (!TT && !MCL && !SPR) return [];
+  const out = [h3("Rounds 44 to 48: loose ends, an outside review and a suggestion tested")];
+  if (TT) out.push(p("**Lengths in between.** Round 35 found that on the triangular grid the proven formula could use lengths with a factor 3, which fall between the powers of two, but our program's arithmetic could not do them. Round 44 found a way round it that costs nothing extra: cut the digits into three blocks and treat each triple as one number of a larger kind. A slow program on the processor got every one of " + fmt(ttStrings) + " squarings right, and whole tests agreed with an independent program. It has not been built for the graphics card: since round 43 every size can be reached anyway, and this would only make the in-between sizes up to about a third cheaper."));
+  if (ST2) {
+    const v = ST2["55D"];
+    out.push(p("**The step-changing spiral, tested faster.** Its numbers have no special shape, so each step of its test needed six long transforms. A published method (McLaughlin's) does the same step with seven transforms of half the length or less. On the graphics card it is **" + v["1500"].ratio.toFixed(1) + " times as fast at about " + fmt(v["1500"].digits) + " digits and " + v["3300"].ratio.toFixed(1) + " times at about " + fmt(v["3300"].digits) + "** (Figure " + fn("step_speed") + "), with the same answers as before" + (v["55D"] ? "." : "; that is less than we had asked for at one of the two sizes.")));
+    out.push(...figure("step_speed", fig("fig_step_speed.png"), 520, "Numbers tested each second for the step-changing spiral, with the old arithmetic and the new."));
+  } else if (MCL) out.push(p("**The step-changing spiral, tested faster.** A published method (McLaughlin's) does each step of its test with seven short transforms where our program used six long ones. It is right on the processor (" + fmt(MCL.numbers) + " of " + fmt(MCL.numbers) + "); its graphics-card tests had not finished when this draft was built."));
+  if (SPR) out.push(p("**Can the space spiral's primes be proven?** Not by our method, and we now think we know why. Every proof we have works when the number is one small step away from a product of grid points. The space spiral is one step away from a difference of two spirals, and nothing we can factor. We searched " + fmt(SPR.locks.locks_tried) + " simple rules tying the second spiral to the first, hoping one would bring a product back: none did." + (SPR.ecpp ? " A general-purpose proof still works on small ones: a space-spiral prime of " + fmt(SPR.ecpp.digits) + " digits was proven in " + fmt(SPR.ecpp.proof_seconds / 60) + " minutes" + (SPR.ecpp.certificate_valid ? ", with a certificate that checks." : ".") + " That method slows down very quickly with size, so the large ones stay probable primes." : "") + (SPR.picture ? " Figure " + fn("proof_neighbours") + " shows the difference on three small primes." : "")));
+  if (SPR && SPR.picture) out.push(...figure("proof_neighbours", fig("fig_proof_neighbours.png"), 560, "Three small primes, one from each shape, with their four neighbours on the grid. Green: a neighbour that is a product known before any work is done. The space spiral has none."));
+  if (FULL10K) out.push(p("**An outside review.** The public repository was given to another AI system for a straight review. It re-ran what it could without a graphics card and its numbers agreed with ours. It also found faults, which were checked against the files and fixed: the front page had set numbers on two different scales side by side, two files were missing, the count of tests could not be checked by hand (there is now a full list, `TEST_TALLY.md`), and one of our own safety checks had been empty: at 10,019 digits we had re-tested a sample that happened to contain no primes. That check was run again in full: all " + fmt(FULL10K.candidates_rechecked) + " candidates, " + FULL10K.cpu_primes + " primes, the same " + FULL10K.gpu_primes + " the graphics card had reported."));
+  if (DUEL) {
+    const x = DUEL.verdict4;
+    out.push(p("**A suggestion from another chat, tested.** Our proven shape steps through its candidates with a plain counter. The suggestion was to step with the roof formula's quadratic instead, with its constant built so that small primes can never divide a candidate, and to keep the proof. It works, and with no sieve at all it finds " + x["104"].against_A.C.by_depth[0].rate_ratio.toFixed(1) + " to " + x["32"].against_A.C.by_depth[0].rate_ratio.toFixed(1) + " times as many proven primes an hour. But a sieve that costs a few thousandths of a second already removes the whole advantage: from a sieve depth of 1,000 up the two are level, and at the deepest sieve the quadratic falls behind on very short jobs, because its sieve takes longer to set up (Figure " + fn("duel_exact") + "). It is round 14's lesson again: richness built into a formula and richness bought by sieving are the same thing, and the sieve is nearly free."));
+    out.push(...figure("duel_exact", fig("fig_duel_exact.png"), 580, "Three ways of stepping through the proven shape's candidates. Top: proven primes per hour of graphics-card time at each sieve depth. Bottom: the same as a multiple of the plain counter's; inside the grey band is a tie."));
+  }
   return out;
 };
 const piPlain = () => {
@@ -817,6 +918,43 @@ const round17Plain = () => {
 };
 const nPass = REG.filter((r) => r[2] === "Pass").length, nFail = REG.filter((r) => r[2] === "Fail").length;
 const nPart = REG.length - nPass - nFail;
+// ---------- an auditable tally of the tests (TEST_TALLY.md, at the top of the project) ----------
+// The register above holds every test that had a pass mark and was run. TESTS.md also numbers a few items that are not pass-or-fail;
+// they are listed here with the reason, so that the two counts can be reconciled by hand.
+const NOT_COUNTED = [
+  ["4C", "a measurement with no pass mark (no size limit, not like-for-like)"],
+  ["6D", "a contrast case with a prediction and no pass mark"],
+  ["11C", "a measurement with no pass mark"],
+  ["15D", "a stretch question with a prediction and no pass mark"],
+  ["20C", "a report of rates with no pass mark"],
+  ["22B", "a report of a rate with a prediction and no pass mark"],
+  ["23B", "a report of rates with no pass mark"],
+  ["23D", "a stretch goal, written as not pass-or-fail"],
+  ["26C", "a report, written as not pass-or-fail"],
+  ["30C", "a measurement with no pass mark"],
+  ["34C", "not attempted (it would have taken days)"],
+  ["38D", "a measurement with no pass mark"],
+];
+const writeTally = () => {
+  const lines = ["# Tally of the tests", "",
+    "Made by `report/build_report.js` from the result files, at the same time as the two documents. It lists every test that had a pass mark and was run, with its verdict. The pass marks themselves, written before each run, and the full results are in `TESTS.md` under the same numbers.", "",
+    `**${REG.length} tests: ${nPass} passed, ${nFail} failed.**`, "",
+    "How to read the count:", "",
+    "- A test that was run again under a new, separately registered pass mark has its own row, marked with a prime (35A′, 42B′, 51D′ and so on). The first run keeps its own verdict.",
+    "- 36D has four rows (one for each size at which it was run) and 45E has two (two angles).",
+    "- A test whose result missed the letter of its pass mark is counted as failed, even where the thing tested turned out to hold; `TESTS.md` says so in each case.",
+    "- \"Written before the run\" means written into `TESTS.md` before the program was run, usually minutes or hours before, by the same person and AI assistant who then ran it. Nobody independent registered or witnessed the pass marks.",
+    "- Tests whose runs had not finished when this file was made are not in the list.", "",
+    "| Test | Question | Verdict | Outcome |", "|---|---|---|---|",
+    ...REG.map((r) => `| ${r[0]} | ${String(r[1]).replace(/\|/g, "/")} | ${r[2]} | ${String(r[3]).replace(/\|/g, "/")} |`), "",
+    "## Numbered in TESTS.md but not counted", "",
+    "| Item | Why it is not in the count |", "|---|---|",
+    ...NOT_COUNTED.map((r) => `| ${r[0]} | ${r[1]} |`), ""];
+  const file = path.join(__dirname, "..", "TEST_TALLY.md");
+  fs.writeFileSync(file, lines.join("\n"), "utf8");
+  console.log(`wrote ${file}`);
+};
+
 
 // roof formula at 1,002 digits: sentences that depend on whether the run has finished
 const roofClean = T && T["22A"].mismatches === 0 && !(T["22A"].sieved_mismatches > 0);
@@ -969,8 +1107,10 @@ const part1 = [
   ...round30bPlain(),
   ...round31Plain(),
   ...round32Plain(),
+  ...widePlain(),
   ...spacePlain(),
   ...stepPlain(),
+  ...laterPlain(),
   ...piPlain(),
 
   h2("Other ideas we tested"),
@@ -1114,7 +1254,8 @@ const doc = new Document({
 Packer.toBuffer(doc).then((buf) => {
   const out = path.join(HERE, "Prime_project_plain_summary.docx");
   fs.writeFileSync(out, buf);
+  writeTally();
   console.log(`wrote ${out} (${(buf.length / 1e6).toFixed(1)} MB), ${figN} figures, ${REG.length} tests: ${nPass} pass, ${nFail} fail, ${nPart} part`);
 });
 
-module.exports = { SS1, SS2, SS3, TRI, STEP, STP, STS, GST, PIP, PAT, WAV, S49E, S49EP, S2, S2WRONG, REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, PB, P30, PRATE, TUNE, TGAIN, tuneRow, TR, PSV, trStage, trWorth, trSecs, NTT, nttRate, nttHours, ECPP, N10K, C10K, RN, RN_RATE, RN_SIEVE, RN_PREP, RN30, RN30_OK, SP, WHL, NBR, SG, S4, S4P, SPF, SIX, S8, S8F, S8P, SGRATE, ROOF24, fmt };
+module.exports = { FULL10K, DUEL, TT, MCL, ST2, SPR, ttStrings, ttDiffer, WSP, W53E, W53EP, SS1, SS2, SS3, TRI, STEP, STP, STS, GST, PIP, PAT, WAV, S49E, S49EP, S2, S2WRONG, REG, DATA, T, PV, BIG, DEEP, KARA, KFIND, PB, P30, PRATE, TUNE, TGAIN, tuneRow, TR, PSV, trStage, trWorth, trSecs, NTT, nttRate, nttHours, ECPP, N10K, C10K, RN, RN_RATE, RN_SIEVE, RN_PREP, RN30, RN30_OK, SP, WHL, NBR, SG, S4, S4P, SPF, SIX, S8, S8F, S8P, SGRATE, ROOF24, fmt };

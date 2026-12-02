@@ -5,7 +5,7 @@ A computational project run on a single desktop PC (Intel i5-11400F, 32 GB, NVID
 1. How often can a polynomial take prime values? (Polynomials with a large Bateman–Horn constant.)
 2. How fast can primes of 80 to 30,000 digits be produced on a consumer graphics card?
 
-Author: Malcolm Christopher. Status: working draft, 1 December 2026. **Nothing here has been peer reviewed.**
+Author: Malcolm Christopher. Status: working draft, 2 December 2026. **Nothing here has been peer reviewed.**
 
 ## Read this first
 
@@ -13,16 +13,21 @@ Author: Malcolm Christopher. Status: working draft, 1 December 2026. **Nothing h
 |---|---|
 | `report/Prime_project_plain_summary.docx` | Anyone. No mathematics needed. |
 | `report/Prime_project_paper.docx` | Mathematicians and programmers: definitions, propositions, exact polynomials, data, and the commands that reproduce each result. |
+| `TEST_TALLY.md` | Every counted test with its verdict, on one page, and what is not counted. |
 | `TESTS.md` | The full laboratory record: every test's pass mark and prediction, written before it was run, then the result, including the failures and the mistakes made on the way. |
 | `BOARD.md` | Which methods are currently kept, and why the others were dropped. |
 
 ## Main results
 
+Two scales are in use, as in the literature. For quadratics the tables quote the Hardy–Littlewood constant C, which is half the Bateman–Horn constant (the richness). The woven polynomials and every comparison between formulas use the Bateman–Horn constant. A quadratic's C must be doubled before it is set beside a woven polynomial's constant.
+
+The results that rest on the least are the proven primes: anyone can repeat the Proth proofs of the 30,209-digit primes with one modular exponentiation (`VERIFY.md`, section 5), check the ECPP certificate of the 2,004-digit roof prime with PARI, and re-run the curve proofs of the spiral primes. The record claims for polynomials rest on more: on the Extended Riemann Hypothesis, on a bound taken from a published table, and on literature searches.
+
 | Result | Value | Status |
 |---|---|---|
-| Quadratic n² + n + 7973353767905339111 | Hardy–Littlewood constant C = 5.4415815 | Certified through its class number (GRH) |
-| Quadratic with a 69-digit constant | 5.8325 < C < 5.8515, above the largest published value 5.65726388 | Proved under the Extended Riemann Hypothesis (the published value rests on the same hypothesis) by a bound of Bach, te Riele and Williams. Exact value not computed. Not independently checked |
-| Woven polynomials: degree 4, 8, 16 | Bateman–Horn constants 12.27, 14.15, 15.77 | Confirmed through class numbers of the quadratic subfields (GRH). As polynomials these are generalised Swinnerton-Dyer polynomials (our literature searches missed the name); no comparable published constants found for degree ≥ 3 |
+| Quadratic n² + n + 7973353767905339111 | Hardy–Littlewood constant C = 5.4415815 (10.88 on the Bateman–Horn scale used two rows below) | Certified through its class number (GRH) |
+| Quadratic with a 69-digit constant | 5.8325 < C < 5.8515 (11.67 to 11.70 on the Bateman–Horn scale), above the largest published value 5.65726388 | Proved under the Extended Riemann Hypothesis (the published value rests on the same hypothesis) by a bound of Bach, te Riele and Williams. Exact value not computed. Not independently checked |
+| Woven polynomials: degree 4, 8, 16 | Bateman–Horn constants 12.27, 14.15, 15.77. On this scale our best quadratic is 11.68, so the degree-4 polynomial is about 5% richer than it, not twice as rich | Confirmed through class numbers of the quadratic subfields (GRH). As polynomials these are generalised Swinnerton-Dyer polynomials (our literature searches missed the name); no comparable published constants found for degree ≥ 3 |
 | Sieve against prime-rich polynomial | After sieving to 100,000 every source has richness 19.2 to 21.3 (theory: 20.5) | A rich polynomial gives no more primes per test. This is the main negative result |
 | Roof formula (ours as a combination): N = 2^b − (n² + n + A) | With a sieve to a billion: 15 million probable primes a second at 78 digits, 60,600 at 309, about 300 at 1,002 | 50 of 50 sampled 1,002-digit outputs proved prime by PARI |
 | Proven roof: N = 2^b − 3m·2^a + 1 with Proth's theorem | Proven primes at 0.48 to 0.87 of the roof formula's rate up to 309 digits | Correct; missed its speed target |
@@ -36,11 +41,15 @@ Author: Malcolm Christopher. Status: working draft, 1 December 2026. **Nothing h
 | Spiral formula on the graphics card (`gpu/gpu_spiral.py`, `formulas/spiral_proof.py`) | One batch of 8,192 candidates at L = 4,096 (26.4 minutes): six primes of 23,558 to 24,397 digits, all six proven. 5.17 tests a second against 4.23 for the roof formula at the same size, 1.22 times, below the pass mark of 1.3 (untuned). For every prime of the family the curve y² = x³ − x has the right number of points, so the proof needs no search (a consequence of a classical theorem, known in special cases). One batch at L = 8,192 (100.5 minutes) gave one prime of **44,589 digits**, z = 526 + 24i, proven with one curve in 33 minutes: the longest proven prime of the project (about 3 were predicted in the batch; 1 is ordinary luck) | Arithmetic exact against GMP; every prime confirmed by GMP, PARI's BPSW and the curve proof |
 | Spiral arithmetic, tuned (`gpu/gpu_spiral2.py`) | Three sweeps over the digits folded into their neighbours; same mathematics and verdicts. 9.37 tests a second at about 24,000 digits: 1.82 times the untuned program and 2.26 times the roof formula at the same size; 2.33 against 1.33 at about 46,000 digits | 800 steps exact; 22,000 verdicts equal GMP's; the seven proven primes found again. Compared with our own programs only |
 | Space spiral (`formulas/space_spiral.py`, `formulas/space_spiral2.py`, `formulas/space_spiral3.py`) | N(z, w) = abs(z^L − i·w^L)², the user's picture of a spiral turning round a spiral: as rich as the spiral formula (7.3 against 7.2), with thousands of times as many candidates at one size, and the same fast arithmetic once the carry is capped at three passes (no wrong verdict in 4,870 tests). Thirteen ways of bending it: the shape is rigid, and pi enters naturally only as the angle between the spirals | Small numbers on the processor only. Its primes are probable: the curve proof does not carry over (42D). A Gaussian-integer version of the classical two-base generalized Fermat numbers; not found in one search, which is not a claim that it is new |
-| Step-changing spiral (`formulas/step_spiral.py`, `formulas/step_proof.py`, `gpu/gpu_step.py`) | N = abs(z(z+1)…(z+m−1) − i)²: dodges the small primes by construction, and keeps a proof with the curve y² = x³ − x. Proven primes of 3,041 and 8,448 digits; on the graphics card a sieve and general arithmetic (3.4 times GMP after tuning). A run for 20,000 digits (49E) was still running when this was written | The case z = 1 is the known sequence (m!)² + 1, proven by others to over a million digits with an ordinary method; the moving-start family was not found in one search; the proof is the 2016 framework applied to a product |
+| Spiral formula at any size (`gpu/gpu_spiral_wide.py`) | Each digit carried in two transform words (the two square roots of −1 modulo the transform prime), so a² + b² may be 2^59/L where it was 2^32/L: every size from about 15,000 digits up, with as many candidates as wanted and the same proof. One batch of 8,192 at about 35,000 digits (42.5 minutes) gave one prime of **35,061 digits**, abs((19046 + 22i)^4096 − i)², proven with one curve in 21 minutes: the first between the old bands | 800 steps exact; 21,000 verdicts equal GMP's. 0.82 of the tuned one-word program's speed where both can run (8.03 against 9.76 tests a second), less at in-between sizes. The trick is the Chinese remainder theorem; nothing new is claimed |
+| Step-changing spiral (`formulas/step_spiral.py`, `formulas/step_proof.py`, `gpu/gpu_step.py`) | N = abs(z(z+1)…(z+m−1) − i)²: dodges the small primes by construction, and keeps a proof with the curve y² = x³ − x. Proven primes of 3,041 and 8,448 digits, and on the graphics card **seven of 20,551 to 21,032 digits**, each proven in about 20 minutes on 8 processes. Its arithmetic is general Montgomery multiplication (3.4 times GMP on ten processes after tuning); a published variant with seven short transforms a step (McLaughlin's, `gpu/gpu_step2.py`) is about 1.5 times as fast again, which missed our own mark of 2 times | The case z = 1 is the known sequence (m!)² + 1, proven by others to over a million digits with an ordinary method; the moving-start family was not found in one search; the proof is the 2016 framework applied to a product |
+| Can the space spiral be proven? (`formulas/space_proof.py`, `gpu/gpu_space.py`) | Not by our method: its curve's point count is one unit away from a difference of two powers, not from a product. A search of 4,704 rules tying the second spiral to the first found none that makes the count factor. A space-spiral prime of 1,958 digits was proven by the general method (PARI's ECPP) in 26.5 minutes; the certificate is in `results/` | A graphics-card program is written and passed a first trial; its registered tests were running when this was written. Large space-spiral primes are probable primes |
+| Lengths with a factor 3 (`formulas/triangle_transform.py`) | On the triangular grid the proven spiral formula can use lengths 3 × 2^k. The transform prime lacks the root this needs, but a field with P³ elements has it, and the transform becomes three ordinary ones of a third the length | Processor only, small sizes; exact in every test. Not built for the graphics card |
+| A quadratic multiplier for the proven roof, tested and not adopted (`gpu/gpu_duel.py`) | k = 3(n² + n + A) in place of k = 3(2n + 1), with A built so that no prime from 5 to 47 divides a candidate. With no sieve it gives 2.3 to 2.6 times the proven primes per GPU-hour; from a sieve depth of 1,000 up the two are level; at 10^9 the quadratic is behind on very short jobs | Nine sieve depths at 309 and 1,002 digits with all time counted; 10,019 digits worked out from measured parts. Not measured beyond a sieve depth of 10^9. Round 14's result again |
 | Pi, patterns and Riemann's waves (`formulas/pi_and_primes.py`, `formulas/pattern_hunt.py`, `formulas/wave_cost.py`) | Pi from the primes alone to 9 digits; a fair score for patterns among the survivors of a sieve: none of thirteen patterns beats chance at a trillion; Riemann's waves do, but each is worth about a quarter of a yes-or-no answer, far dearer than testing | Classical mathematics checked on one PC; nothing new is claimed |
 | Larger sizes, roof formula | With Karatsuba squaring: 3,395, 258 and 27.5 tests a second at 2,004, 5,010 and 10,019 digits. With the deep sieve as well, one probable prime of 10,019 digits every 30 seconds | Probable primes only. A first FFT squaring is exact but slower than schoolbook squaring up to 10,019 digits |
 
-Of 167 pre-registered tests, 125 passed and 42 failed. One more (49E, a proven prime of 20,000 digits from the step-changing spiral) was still running when this was written. The failures are reported in the paper and in `TESTS.md`.
+Of 192 tests with a pass mark, 141 passed and 51 failed; `TEST_TALLY.md` lists every one with its verdict. The space spiral's tests on the graphics card (56C to 56G) were still running when this was written. The failures are reported in the paper and in `TESTS.md`. An outside review by another AI system (2 December 2026) found four faults in this repository, since fixed; they are listed in `TESTS.md` under round 47.
 
 ## What is and is not claimed
 
@@ -50,6 +59,8 @@ Of 167 pre-registered tests, 125 passed and 42 failed. One more (49E, a proven p
 - Early GPU-against-CPU ratios use one core of Python as the baseline. Measured against GMP on all 12 processor threads, on the same candidates, the GPU is 341, 115, 60 and 26 times faster at 78, 309, 1,002 and 5,010 digits.
 - Woven polynomials are, up to a change of variable, generalised Swinnerton-Dyer polynomials; an outside review pointed this out after our two limited literature searches had missed it. What is claimed is their use for large Bateman–Horn constants, the covering search, the class-number formula and the examples. No mathematician has reviewed it.
 - Nothing in the paper's Sections 9 and 10 (the space spiral, the step-changing spiral, and pi, patterns and waves) has been seen by a mathematician. The pattern hunt found nothing cheaper than testing.
+- No new sieving algorithm is claimed. The sieves are standard ones (a segmented sieve of Eratosthenes with a wheel and bit-packing, and formula-specific strike loops) run on a graphics card.
+- "Pre-registered" means that each test's pass mark and prediction were written into `TESTS.md` before the program was run, usually minutes or hours before, by the same person and AI assistant who then ran it. Nobody independent registered or witnessed them. All the work was done in a few days at the start of December 2026, at a pace that is only possible with heavy AI assistance and runs made in parallel. `TEST_TALLY.md` lists every counted test with its verdict, so the totals can be checked by hand.
 - The programs, the computations and the text were produced with the assistance of an AI system (Claude, Anthropic) working under the author's direction.
 
 ## Checks wanted
@@ -109,6 +120,12 @@ python formulas/step_proof.py small      # its proof on 300 primes and 300 compo
 python formulas/step_proof.py hunt 600 3000   # find and prove a prime of about 3,000 digits (under a minute)
 python gpu/gpu_step_sieve.py test        # its sieve on the graphics card
 python gpu/gpu_step.py selftest          # general Montgomery arithmetic on the graphics card
+python formulas/mclaughlin.py test       # the faster arithmetic for it, in plain Python
+python gpu/gpu_step2.py selftest         # the same on the graphics card
+python gpu/gpu_spiral_wide.py selftest   # the spiral formula with two transform words for each digit
+python formulas/triangle_transform.py exact   # lengths with a factor 3, on the processor
+python formulas/space_proof.py locks     # the search for a provable space spiral
+python gpu/gpu_duel.py check             # the quadratic multiplier for the proven roof: checks, then `exact 32`, `exact 104`, `verdict4`
 python formulas/pi_and_primes.py         # pi from the primes, and the primes from Riemann's waves
 python formulas/pattern_hunt.py run      # the fair score for patterns
 python formulas/wave_cost.py run         # what one of Riemann's waves is worth
@@ -157,6 +174,10 @@ python report/check_paper.py
 | `formulas/spiral_proof.py` | The proof with the plain curve y² = x³ − x, no search |
 | `formulas/space_spiral.py`, `formulas/space_spiral2.py`, `formulas/space_spiral3.py`, `formulas/space_spiral_picture.py`, `formulas/triangle_between.py` | The space spiral: small-number tests, the capped carry, the sieve, the variations, the bending, the picture, and the triangular grid between the bands |
 | `formulas/step_spiral.py`, `formulas/step_proof.py`, `gpu/gpu_step_sieve.py`, `gpu/gpu_step.py` | The step-changing spiral: its dodge, its proof, its sieve and its general arithmetic on the graphics card |
+| `gpu/gpu_spiral_wide.py` | The spiral formula with two transform words for each digit: any size |
+| `formulas/triangle_transform.py`, `formulas/mclaughlin.py`, `gpu/gpu_step2.py` | Lengths with a factor 3; McLaughlin's form of Montgomery's method, in Python and on the graphics card |
+| `formulas/space_proof.py`, `gpu/gpu_space.py` | The space spiral: the proof question, and its program for the graphics card |
+| `gpu/gpu_duel.py` | The proven roof with a counter against a quadratic multiplier, at nine sieve depths |
 | `formulas/pi_and_primes.py`, `formulas/pattern_hunt.py`, `formulas/wave_cost.py` | Pi and the primes, the pattern hunt, and the cost of Riemann's waves |
 | `gpu/gpu_wheel.py` | A faster prime maker (wheel, one bit per number) for the sieve beyond 10^9 |
 | `checks/cpu_race.py` | The race against GMP on the CPU; repeat timings |
@@ -172,6 +193,8 @@ python report/check_paper.py
 
 - The paper of Jacobson and Williams (Math. Comp. 72, 2003), which the project's comparisons rely on, is copyrighted and is not redistributed here. The same goes for te Riele and Williams (Experiment. Math. 12, 2003), from which the bound in `checks/bach_bound.py` is taken.
 - `results/riesel_plane.npz` and `results/primes_to_*.npy` (caches that the programs recreate).
+- The prepared candidate lists `results/*.npz` for the large sizes. Each program rebuilds its own list, but that needs an NVIDIA graphics card and, for the deepest sieves, up to about an hour. A reviewer without a card can still re-check every reported prime on a processor (`VERIFY.md`).
+- `report/check_paper.py` and `report/make_pages.py` turn the paper into pages with Microsoft Word on Windows, so they will not run elsewhere. The two documents themselves are built with Node and need no Word.
 
 ## Licence
 

@@ -1,0 +1,11 @@
+{
+  "test": {
+    "numbers": 2000,
+    "wrong": 0,
+    "not_below_2N": 0,
+    "unsettled": 0,
+    "shapes_tried": 1246,
+    "whole_fermat_tests_that_differ_from_pow": 0,
+    "55A": true
+  }
+}

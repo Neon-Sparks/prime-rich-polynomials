@@ -1,6 +1,6 @@
 """Draws the league table of the project's methods: report/figures/fig_league.png.
 
-The figures are the measured ones recorded in TESTS.md (rounds 12 to 39). The "promise" column is a judgment, not a measurement.
+The figures are the measured ones recorded in TESTS.md (rounds 12 to 48). The "promise" column is a judgment, not a measurement.
 
   python tools/league_table.py
 """
@@ -17,11 +17,11 @@ COLS = ["Method", "Gives", "Speed", "Biggest so far", "Richness", "Sizes", "Cand
 ROWS = [
     (("Spiral formula (tuned)", NONE), ("Proven", GOOD), ("9.4 tests a second\nat 24,000 digits", GOOD), ("44,589 digits", GOOD), ("High (not\nmeasured at size)", MID),
      ("Fixed bands only", WEAK), ("Limited; the list\nruns out", WEAK), ("●●●●○", NONE)),
-    (("Two-slot spiral (idea)", NONE), ("Proven (expected)", MID), ("Same as the spiral\n(expected)", MID), ("Not built yet", WEAK), ("As the spiral", MID),
-     ("Any size (expected)", MID), ("Endless (expected)", MID), ("●●●●●", NONE)),
-    (("Step-changing spiral", NONE), ("Proven", GOOD), ("7 a second at\n8,200 digits (slow)", WEAK), ("20,551 digits", GOOD), ("6 to 9, grows\nwith the steps", MID),
+    (("Two-slot spiral", NONE), ("Proven", GOOD), ("8.0 a second at 24,700 digits\n(0.82 of the tuned spiral)", GOOD), ("35,061 digits", GOOD), ("As the spiral", MID),
+     ("Any size from\n15,000 digits", GOOD), ("Endless", GOOD), ("●●●●●", NONE)),
+    (("Step-changing spiral", NONE), ("Proven", GOOD), ("10.6 a second at 8,200\ndigits with the new arithmetic", MID), ("21,032 digits", GOOD), ("6 to 9, grows\nwith the steps", MID),
      ("Any size", GOOD), ("Endless", GOOD), ("●●●○○", NONE)),
-    (("Space Spiral", NONE), ("Probable only", WEAK), ("As the spiral (expected);\nno card program yet", MID), ("None yet", WEAK), ("7.4, same as\nthe spiral", MID),
+    (("Space Spiral", NONE), ("Probable only; no proof\nfound (small ones by ECPP)", WEAK), ("Card program written;\nits tests are running", MID), ("1,958 digits\n(proven by ECPP)", WEAK), ("7.4, same as\nthe spiral", MID),
      ("Fixed bands", WEAK), ("Endless: about\n6,000 times the spiral", GOOD), ("●●●○○", NONE)),
     (("Proven shape", NONE), ("Proven (an easy,\nwell-known shape)", MID), ("0.22 a second at\n101,000 digits", MID), ("30,209 digits", MID), ("Ordinary", WEAK),
      ("Any size", GOOD), ("Endless", GOOD), ("●●●○○", NONE)),

@@ -18,5 +18,16 @@
       "extra_on_gpu": 0,
       "seconds": 616.4302038999995
     }
-  ]
+  ],
+  "full_10019": {
+    "digits": 10019,
+    "candidates_rechecked": 4096,
+    "cpu_primes": 3,
+    "gpu_primes": 3,
+    "gpu_primes_in_the_list": 3,
+    "missed_by_gpu": 0,
+    "extra_on_gpu": 0,
+    "seconds": 4180.602510600002,
+    "57A": true
+  }
 }

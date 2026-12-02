@@ -2,6 +2,18 @@
 
 Rule (set by the user, 2026-12-01): keep the **fastest** method, the **richest** method, the **most promising** one, and try **one new idea** each round. Methods that turn out not to be ours are dropped.
 
+## After round 48
+
+| Slot | Method | Best result | Status |
+|---|---|---|---|
+| **Fastest** | Unchanged: the roof formula and, at large sizes, the tuned spiral arithmetic | | |
+| **Richest** | Unchanged: the woven formula | | |
+| **Most promising, proven primes** | **Spiral formula with two transform words for each digit** (`gpu_spiral_wide.py`, round 43) | Any size from about 15,000 digits up, endless candidates, the same proof. Proven prime of 35,061 digits, abs((19046 + 22i)^4096 − i)², between the old bands. 8.03 tests a second at 24,662 digits against the tuned one-word program's 9.76 (0.82); 3.21 at 35,072 digits | Costs about a fifth of the speed, more at in-between sizes where the slots are part empty. The longest proven prime is still the one-word program's, 44,589 digits. One found where about four were predicted |
+| **Step-changing spiral** (`gpu_step.py`, `gpu_step2.py`) | Seven proven primes of 20,551 to 21,032 digits (round 39). Round 45: a published arithmetic (McLaughlin's) with seven short transforms a step is about 1.5 times as fast with the same verdicts | 55D failed its mark of 2 times at 8,224 digits (1.51; 1.48 at 20,354). Not yet used in the hunt |
+| **Space spiral** (`space_proof.py`, `gpu_space.py`) | Round 46: no proof by our method, and a search of 4,704 rules tying the two spirals together found none that helps. A 1,958-digit one proven by the general method (ECPP) in 26.5 minutes. A graphics-card program written | Its card tests (56C to 56G) were running when this was written. Large ones stay probable primes |
+| **Tried and not adopted, round 48** | A quadratic multiplier for the proven roof (`gpu_duel.py`), suggested to the user in another chat | 2.3 to 2.6 times the counter with no sieve; level with it from a sieve depth of 1,000 up; behind at 10^9 on very short jobs | Round 14's lesson again. Not measured beyond 10^9 |
+| **Round 44** | Lengths 3 × 2^k on the triangular grid (`triangle_transform.py`) | The missing root exists in a field with P³ elements; exact on the processor | Not built for the card; worth at most a third at in-between sizes |
+
 ## After round 42
 
 The project is being wrapped up for now. The board after round 32 below still stands for the methods it lists; rounds 33 to 42 added relatives of the spiral formula and a look at pi and patterns.
@@ -138,9 +150,19 @@ The project is being wrapped up for now. The board after round 32 below still st
 - Round 36 (`space_spiral3.py`): thirteen bendings; 45D, 45E (pi/6), 45G, 45H, 45J passed; the rest failed, among them 45E (pi/5) where I predicted a pass. Pi fits only as the angle.
 - Round 37 (`step_spiral.py`): 46A, 46B, 46D, 46F, 46G passed; 46C failed on the letter (my explanation of the dodge was incomplete), 46E failed.
 - Round 38 (`step_proof.py`): 48A to 48C passed; proven primes of 3,041 and 8,448 digits.
-- Round 39 (`gpu_step_sieve.py`, `gpu_step.py`): 49A to 49C passed; 49D failed as run (1.6 times GMP; 3.4 after changing the batch size); 49E running.
+- Round 39 (`gpu_step_sieve.py`, `gpu_step.py`): 49A to 49C passed; 49D failed as run (1.6 times GMP; 3.4 after changing the batch size); 49E passed (see rounds 43 to 48 below).
 - Rounds 40 to 42 (`pi_and_primes.py`, `pattern_hunt.py`, `wave_cost.py`): 50A, 50B, 51A, 51B, 51C, 51D′, 52C passed; 50C, 51D, 51E, 52A, 52B failed. All classical.
 - Literature: `research/11_space_spiral_prior_art.md` and `research/12_step_spiral_prior_art.md`. Nothing here is claimed as new.
+
+## Rounds 43 to 48
+
+- Round 43 (`gpu_spiral_wide.py`): 53A to 53E all passed. The spiral formula at any size; a proven prime of 35,061 digits.
+- Round 39, finished: 49E, seven proven step-changing primes of 20,551 to 21,032 digits. The program's own flag said FAIL because it timed all seven proofs against three hours; the test asked for one (72 minutes). Corrected by hand, with the program's value kept.
+- Round 44 (`triangle_transform.py`): 54A to 54C passed, processor only.
+- Round 45 (`mclaughlin.py`, `gpu_step2.py`): 55A to 55C passed; 55D failed (about 1.5 times, where 2 was asked at the smaller size).
+- Round 46 (`space_proof.py`, `gpu_space.py`): 56A failed as predicted (no lock gives a proof); 56B passed (ECPP on a 1,958-digit space-spiral prime); 56C to 56G running.
+- Round 47: an outside review by another AI system. Fixed: the README's mixed scales, two missing files, an uncheckable test count (`TEST_TALLY.md`), and an empty check; 57A (all 4,096 of the 10,019-digit candidates re-tested) passed.
+- Round 48 (`gpu_duel.py`): 58A passed; 58B failed on the letter; 58B′ passed; 58C to 58F: the quadratic multiplier is not better than the counter. Two of my own test designs were faulty and were re-run (recorded).
 
 ## Open
 

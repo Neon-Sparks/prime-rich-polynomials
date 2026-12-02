@@ -42,6 +42,9 @@ Everything else stays where it was: results in `results/`, the paper in `report/
 | `pi_and_primes.py` | Round 40: pi from the primes, and the primes from Riemann's waves (tests 50A to 50C); draws `fig_pi_primes.png`. |
 | `pattern_hunt.py` | Round 41: a fair score for any pattern among the survivors of a sieve (tests 51A to 51E); draws `fig_pattern_hunt.png`. |
 | `wave_cost.py` | Round 42: what one of Riemann's waves is worth (tests 52A to 52C; the sums run on the graphics card); draws `fig_wave_cost.png`. |
+| `triangle_transform.py` | Round 44: a transform for lengths 3 x 2^k on the triangular grid, through the field with P^3 elements; processor only (tests 54A to 54C). |
+| `mclaughlin.py` | Round 45: Montgomery's method with B^n - 1 and B^n + 1 (McLaughlin's form) in ordinary Python; the reference for `gpu/gpu_step2.py` (test 55A). |
+| `space_proof.py` | Round 46: can the space spiral's primes be proven? A search over locks (56A) and a general proof of a small one (56B). |
 
 ## gpu/
 
@@ -66,8 +69,12 @@ Everything else stays where it was: results in `results/`, the paper in `report/
 | `gpu_wheel.py` | Round 28: a faster prime maker for the sieve beyond 10^9 (wheel and bit-packing). |
 | `gpu_spiral.py` | Round 30: the spiral formula on the graphics card. |
 | `gpu_spiral2.py` | Round 32: the spiral formula's arithmetic, tuned. Same mathematics as `gpu_spiral.py`, less traffic through memory. |
+| `gpu_spiral_wide.py` | Round 43: the spiral formula with two transform words for each digit, so it reaches any size from about 15,000 digits up (tests 53A to 53E). |
 | `gpu_step_sieve.py` | Round 39: a sieve for the step-changing spiral on the graphics card (tests 49A, 49B). |
 | `gpu_step.py` | Round 39: general Montgomery arithmetic on the graphics card for the step-changing spiral, and its hunt (tests 49C to 49E). |
+| `gpu_step2.py` | Round 45: the step-changing spiral's test with McLaughlin's arithmetic, seven short transforms a step (tests 55B to 55D). |
+| `gpu_space.py` | Round 46: the space spiral on the graphics card in its locked form z = 3w + 1; probable primes only (tests 56C to 56G). |
+| `gpu_duel.py` | Round 48: the proven roof with a plain counter against a quadratic multiplier (random and CRT-built constants), at nine sieve depths with all time counted (tests 58A to 58F); draws `fig_duel*.png`. |
 
 ## checks/
 

@@ -53,8 +53,10 @@ The spiral formula is N(z) = |z^L − i|² = (a² + b²)^L − 2·Im(z^L) + 1, w
 
 - The plain curve (paper, Proposition 8.9): for every prime N(z) of the family the curve y² = x³ − x has exactly (a² + b²)^L points, so the proof needs no search for the curve. It follows from a classical theorem and is known in special cases; is the derivation right? `python formulas/spiral_proof.py count` checks it on small primes and `python formulas/spiral_proof.py small` proves 300 primes with it.
 - The six proven primes of about 24,000 digits (paper, Table 29): N(z) = |z^4096 − i|² for z = 793 + 9i, 949 + 59i, 866 + 76i, 747 + 77i, 755 + 91i, 750 + 106i (`results/gpu_spiral4096.json`). `python formulas/spiral_proof.py six` proves them again on a CPU.
-- The proven prime of 44,589 digits (paper, Section 8.8): N(z) = |z^8192 − i|² for z = 526 + 24i (`results/gpu_spiral8192.json`). To prove it again on a CPU (about half an hour): `python -c "import sys; sys.path.insert(0, 'formulas'); import spiral_proof as sp; print(sp.prove_fixed(526, 24, 8192))"`. PARI's `ispseudoprime` on the number is an independent check that it is at least a probable prime.
+- The proven prime of 44,589 digits (paper, Section 8.8): N(z) = |z^8192 − i|² for z = 526 + 24i (`results/gpu_spiral8192.json`). To prove it again on a CPU (about half an hour): `python -c "import sys; sys.path.insert(0, 'formulas'); import spiral_proof as sp; print(sp.prove_fixed(526, 24, 8192))"`. PARI's `ispseudoprime` on the number is an independent check that it is at least a probable prime. The proof prints nothing until it ends, and half an hour is on one core of a 2021 desktop processor with GMP; on a slower machine allow several hours. For a quick look at the same routine use a smaller prime first: `python formulas/spiral_proof.py small` proves 300 small primes (and refuses 300 composites) in a few seconds, and `python -c "import sys; sys.path.insert(0, 'formulas'); import spiral_proof as sp; print(sp.prove_fixed(793, 9, 4096))"` proves one of the 24,000-digit primes in about a quarter of an hour here.
 - The tuned arithmetic (paper, Section 8.9): `python gpu/gpu_spiral2.py selftest` and `python gpu/gpu_spiral2.py again` repeat tests 41A to 41C; `python gpu/gpu_spiral2.py rate old 4096`, `rate new 4096` and `rate roof 4096`, each in a fresh run, then `python gpu/gpu_spiral2.py verdict`, repeat 41D.
+
+- The spiral formula at any size (paper, Section 8.10): `python gpu/gpu_spiral_wide.py selftest` and `sievetest` repeat tests 53A to 53C. The proven prime of 35,061 digits is N(z) = |z^4096 − i|² for z = 19046 + 22i (`results/gpu_spiral_wide.json`); to prove it again on a CPU (about 20 minutes here): `python -c "import sys; sys.path.insert(0, 'formulas'); import spiral_proof as sp; print(sp.prove_fixed(19046, 22, 4096))"`.
 
 To repeat the small-number tests (CPU only, needs PARI through `cypari`): `python formulas/spiral_lab.py all` and `python formulas/neighbour_lab.py all`. The runs on the graphics card are `python gpu/gpu_spiral.py selftest`, `python gpu/gpu_spiral.py sieve 4096` and `python gpu/gpu_spiral.py hunt 4096 8192`. Results go to `results/spiral_lab.json` and `results/neighbour_lab.json`.
 
@@ -63,10 +65,20 @@ To repeat the small-number tests (CPU only, needs PARI through `cypari`): `pytho
 - Is the Gaussian two-base family N(z, w) = |z^L − i·w^L|² in print? In ordinary whole numbers it is the classical two-base generalized Fermat family a^(2L) + b^(2L) (Björn and Riesel, 1998); one search did not find the Gaussian version. `python formulas/space_spiral.py all` repeats the small-number tests; `python formulas/space_spiral2.py carry` the carrying rule that stops; `python formulas/space_spiral3.py run` the thirteen bendings.
 - Is the family N(z, m) = |z(z + 1)⋯(z + m − 1) − i|² with a moving start in print? Its case z = 1 is (m!)² + 1 (OEIS A046029), proven by others far beyond anything here. Is the argument of the paper's Section 9.7, that for m ≥ 8 the curve y² = x³ − x has exactly Norm(z)·Norm(z + 1)⋯Norm(z + m − 1) points modulo a prime N, right as stated? `python formulas/step_spiral.py proof` checks it on 100 small primes, `python formulas/step_proof.py small` proves 300 primes and rejects 300 composites, and `python formulas/step_proof.py hunt 600 3000` finds and proves a prime of about 3,000 digits (z = 87 + 21i, 3,041 digits, in `results/step_proof.json`).
 
+- The seven proven step-changing primes of 20,551 to 21,032 digits (paper, Section 9.8) are N(z, 3300) for z = 38 + 40i, 82 + 11i, 95 + 7i, 123 + 11i, 165 + 13i, 188 + 27i and 204 + 19i (`results/gpu_step.json`). `python formulas/step_proof.py small` repeats the proof routine's own test; each large proof takes about 20 minutes on 8 processes.
+- The space-spiral prime proven by ECPP (Section 9.10): the certificate in `results/space_proof_certificate.json` can be checked in PARI/GP with `primecertisvalid`. Is there a proof for space-spiral primes that uses their shape? We found none, and `python formulas/space_proof.py locks` repeats the search of 4,704 locks.
+- The faster arithmetic of Section 9.8 is our reconstruction of McLaughlin's method (Math. Comp. 2004), whose paper we did not read: `python formulas/mclaughlin.py test` checks it against ordinary arithmetic. Is it his algorithm, and is the reference right?
+
 ## 8. Pi, patterns and Riemann's waves (paper, Section 10)
 
 All classical; what is worth checking is the scoring. Is the pattern score of Section 10.2 fair, and is there a pattern it should be tried on? `python formulas/pi_and_primes.py`, `python formulas/pattern_hunt.py run` and `python formulas/wave_cost.py run` repeat the three rounds (the last needs the graphics card for its sums).
 
-## 9. Everything else
+## 9. A suggestion tested and not adopted (paper, Section 7.13)
+
+A quadratic multiplier for the proven roof, k = 3(n² + n + A_CRT), against the plain k = 3(2n + 1): `python gpu/gpu_duel.py check`, `exactcheck`, `exact 32`, `exact 104`, `verdict4` repeat tests 58A and 58F (a graphics card is needed). Worth checking: is the comparison fair (same test program, same sieve depth, all time counted, both tested in one batch), and would a sieve beyond 10^9, which we could not run for the quadratic, change the answer?
+
+## 10. Everything else
+
+`TEST_TALLY.md` lists every counted test with its verdict; it is written by `report/build_report.js` from the result files.
 
 `TESTS.md` records every test with its pass mark written before the run. Each program prints PASS or FAIL for its own tests; Appendix D of the paper gives the command for every table.

@@ -1039,12 +1039,113 @@ def fig_spiral_tuned(data):
     save(fig, "fig_spiral_tuned.png")
 
 
+def fig_wide_spiral(data):
+    """Round 43: the sizes the spiral formula can reach with one transform word for each digit and with two, and what the second word costs."""
+    if not have("gpu_spiral_wide.json"):
+        return
+    d = load("gpu_spiral_wide.json")
+    r = d.get("rate", {})
+    if "53D" not in d or "tuned_4096_same_day" not in r:
+        return
+    lg = math.log10
+    old_max = lambda L: (((1 << 31) - (1 << 26)) * 2) // L          # gpu_spiral.py
+    new_max = lambda L: (1 << 59) // L                              # gpu_spiral_wide.py
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(7.4, 2.9), gridspec_kw={"width_ratios": [1.45, 1]})
+    # left: sizes
+    for L in (2048, 4096, 8192):
+        lo, hi = L * lg(old_max(L) // 2), L * lg(old_max(L))
+        ax.barh(1, hi - lo, left=lo, height=0.42, color=INK2)
+        ax.text((lo + hi) / 2, 1.33, f"near {round(hi / 1000)},000", ha="center", fontsize=8, color=INK2)
+    run = {2048: True, 4096: True, 8192: False}                     # lengths the wide program has been run at
+    edge = 1024 * lg(new_max(1024))
+    for L in (2048, 4096, 8192):
+        hi = L * lg(new_max(L))
+        ax.barh(0, hi - edge, left=edge, height=0.42, color=BLUE if run[L] else "white", edgecolor="white" if run[L] else BLUE,
+                linewidth=2.0 if run[L] else 1.0, hatch=None if run[L] else "////")
+        ax.text(math.sqrt(edge * hi), -0.36, f"length {L:,}" + ("" if run[L] else "\n(not run yet)"), ha="center", va="top", fontsize=8, color=INK2)
+        edge = hi
+    marks = [(r[k]["digits"], "timed") for k in r if k != "tuned_4096_same_day"]
+    proven = [p["digits"] for p in d.get("53E", {}).get("primes", []) if p.get("proven")]
+    ax.scatter([m[0] for m in marks], [0] * len(marks), s=26, color="white", edgecolor=INK, linewidth=1.0, zorder=5, label="speed timed")
+    if proven:
+        ax.scatter(proven, [0] * len(proven), s=70, marker="*", color=YELLOW, edgecolor=INK, linewidth=0.6, zorder=6, label="proven prime")
+    ax.set_xscale("log")
+    ax.set_xlim(11000, 125000)
+    ax.set_xticks([12000, 20000, 30000, 50000, 80000, 120000])
+    ax.set_xticklabels(["12,000", "20,000", "30,000", "50,000", "80,000", "120,000"], fontsize=8)
+    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    ax.set_ylim(-1.0, 1.75)
+    ax.set_yticks([0, 1])
+    ax.set_yticklabels(["Two words\nfor each digit", "One word\n(until now)"], fontsize=8.5)
+    ax.set_xlabel("Size of the number (digits)")
+    ax.set_title("Sizes the spiral formula can reach", fontsize=9.5)
+    ax.grid(axis="y", visible=False)
+    ax.legend(loc="upper right", fontsize=7.5, handletextpad=0.3, borderaxespad=0.1)
+    # right: speed
+    tuned = [(r["tuned_4096_same_day"]["digits"], r["tuned_4096_same_day"]["tests_per_second"])]
+    if have("gpu_spiral2.json"):
+        o = load("gpu_spiral2.json").get("rate", {})
+        if "new_8192" in o:
+            tuned.append((o["new_8192"]["digits"], o["new_8192"]["tests_per_second"]))
+    wide = sorted((r[k]["digits"], r[k]["tests_per_second"]) for k in r if k != "tuned_4096_same_day")
+    bx.plot([t[0] for t in tuned], [t[1] for t in tuned], "o-", color=INK2, markersize=6, linewidth=1.2, label="One word (tuned)")
+    bx.plot([t[0] for t in wide], [t[1] for t in wide], "o-", color=BLUE, markersize=6, linewidth=1.2, label="Two words")
+    for x, y in tuned:
+        bx.annotate(f"{y:.2f}", (x, y), textcoords="offset points", xytext=(7, 4), fontsize=8, color=INK2)
+    for x, y in wide:
+        bx.annotate(f"{y:.2f}", (x, y), textcoords="offset points", xytext=(-6, -12), ha="right", fontsize=8, color=INK)
+    bx.set_xscale("log")
+    bx.set_yscale("log")
+    bx.set_xlim(21000, 52000)
+    bx.set_ylim(1.6, 14)
+    bx.set_xticks([25000, 35000, 47000])
+    bx.set_xticklabels(["25,000", "35,000", "47,000"], fontsize=8)
+    bx.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    bx.set_yticks([2, 3, 5, 10])
+    bx.set_yticklabels(["2", "3", "5", "10"])
+    bx.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    bx.set_xlabel("Size of the number (digits)")
+    bx.set_ylabel("Tests a second")
+    bx.set_title("What the second word costs", fontsize=9.5)
+    bx.legend(loc="upper right", fontsize=7.5)
+    fig.tight_layout()
+    data["wide_fig"] = True
+    save(fig, "fig_wide_spiral.png")
+
+
+def fig_step_speed(data):
+    """Round 45 (55D): the step-changing spiral's test with the old arithmetic and with McLaughlin's, at two sizes."""
+    if not have("gpu_step2.json"):
+        return
+    d = load("gpu_step2.json")
+    if "55D" not in d:
+        return
+    v = d["55D"]
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.5))
+    for ax, m in zip(axes, ("1500", "3300")):
+        row = v[m]
+        bars = [("Six long transforms\n(round 39)", row["old"], NEUTRAL), ("Seven short transforms\n(round 45)", row["new"], BLUE)]
+        y = [1, 0]
+        ax.barh(y, [b[1] for b in bars], height=0.55, color=[b[2] for b in bars])
+        for yy, b in zip(y, bars):
+            ax.text(b[1] + row["new"] * 0.02, yy, f"{b[1]:.2f}", va="center", fontsize=8.5)
+        ax.set_yticks(y)
+        ax.set_yticklabels([b[0] for b in bars], fontsize=8.5)
+        ax.set_xlim(0, row["new"] * 1.2)
+        ax.set_xlabel("Tests a second (4,096 candidates at once)")
+        ax.set_title(f"About {row['digits']:,} digits: {row['ratio']:.1f} times", fontsize=9.5)
+        ax.grid(axis="y", visible=False)
+    fig.tight_layout()
+    data["step_speed_fig"] = True
+    save(fig, "fig_step_speed.png")
+
+
 def main():
     os.makedirs(FIG, exist_ok=True)
     data = {}
     for f in (fig_ladder, fig_size, fig_sieve, fig_speed, fig_woven, fig_published, fig_clusters, fig_gaps, examples, fig_progress, fig_sievegain,
               fig_deepshare, fig_deepgain, fig_transform, fig_bigprime, fig_ecpp, fig_spiral,
-              fig_spiral_how, fig_neighbours, fig_grids, fig_family_compare, fig_proof_curves, fig_wheel, fig_roof30k, fig_spiral_hunt, fig_spiral_proofs, fig_spiral_tuned):
+              fig_spiral_how, fig_neighbours, fig_grids, fig_family_compare, fig_proof_curves, fig_wheel, fig_roof30k, fig_spiral_hunt, fig_spiral_proofs, fig_spiral_tuned, fig_wide_spiral, fig_step_speed):
         f(data)
     extra = {"benchmark": load("benchmark.json"), "mirror": load("gpu_mirror.json")["rows"],
              "walk": load("primewalk_summary.json"), "poly": load("gpu_factory_poly.json")["rows"]}
@@ -1089,7 +1190,9 @@ def main():
                       ("space1", "space_spiral.json"), ("space2", "space_spiral2.json"), ("space3", "space_spiral3.json"),
                       ("tri_between", "triangle_between.json"), ("step", "step_spiral.json"), ("step_proof", "step_proof.json"),
                       ("step_sieve", "gpu_step_sieve.json"), ("gpu_step", "gpu_step.json"), ("pi_primes", "pi_and_primes.json"),
-                      ("pattern", "pattern_hunt.json"), ("wave_cost", "wave_cost.json")):
+                      ("pattern", "pattern_hunt.json"), ("wave_cost", "wave_cost.json"), ("wide", "gpu_spiral_wide.json"),
+                      ("tri_transform", "triangle_transform.json"), ("mclaughlin", "mclaughlin.json"), ("gpu_step2", "gpu_step2.json"),
+                      ("space_proof", "space_proof.json"), ("duel", "gpu_duel.json")):
         if os.path.exists(os.path.join(RES, name)):
             data[key] = load(name)
     if os.path.exists(os.path.join(RES, "gpu_under_titanic.json")):

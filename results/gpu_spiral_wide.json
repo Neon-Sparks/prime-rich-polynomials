@@ -1,0 +1,154 @@
+{
+  "sievetest": {
+    "L": 4096,
+    "window": [
+      18708,
+      400,
+      1,
+      100
+    ],
+    "digits": 34997,
+    "candidates": 20000,
+    "primes_used": 23103,
+    "seconds": 0.100692899999558,
+    "struck": 11440,
+    "strikes_with_a_wrong_factor": 0,
+    "left": 8560,
+    "sample_left_checked": 1000,
+    "missed_in_sample": 0,
+    "share_left": 0.428,
+    "predicted_share_left": 0.4334196939117199,
+    "53C": true
+  },
+  "selftest": {
+    "exact_L256": {
+      "pairs": 200,
+      "norm_bits": 40,
+      "digits_of_N": 3071,
+      "square": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 852812
+      },
+      "square_then_times_3": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 845404
+      }
+    },
+    "exact_L4096": {
+      "pairs": 200,
+      "norm_bits": 47,
+      "digits_of_N": 57379,
+      "square": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 7943299
+      },
+      "square_then_times_3": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 7936435
+      }
+    },
+    "53A": true,
+    "verdicts_L16": {
+      "candidates": 20000,
+      "differ": 0,
+      "primes": 357,
+      "digits": 175
+    },
+    "verdicts_L256": {
+      "candidates": 1000,
+      "differ": 0,
+      "primes": 8,
+      "digits": 3083
+    },
+    "53B": true
+  },
+  "rate": {
+    "2048_1099511627776": {
+      "L": 2048,
+      "norm": 1099511627776,
+      "batch": 8192,
+      "digits": 24662,
+      "seconds_per_squaring_step": 0.012458822982480296,
+      "tests_per_second": 8.0261464638631
+    },
+    "4096_350000000": {
+      "L": 4096,
+      "norm": 350000000,
+      "batch": 8192,
+      "digits": 35072,
+      "seconds_per_squaring_step": 0.021902461204177198,
+      "tests_per_second": 3.210323013036541
+    },
+    "tuned_4096_same_day": {
+      "L": 4096,
+      "batch": 8192,
+      "digits": 24604,
+      "seconds_per_squaring_step": 0.010272975421796407,
+      "tests_per_second": 9.756668925043845,
+      "program": "gpu_spiral2.Spiral2, timed in a fresh process straight after the wide spiral (scratch script, not saved in gpu_spiral2.json)"
+    }
+  },
+  "53D": {
+    "wide_tests_per_second": 8.0261464638631,
+    "tuned_tests_per_second": 9.756668925043845,
+    "ratio": 0.8226318352630819,
+    "asked": 0.8,
+    "53D": true
+  },
+  "53E_found": {
+    "L": 4096,
+    "window": [
+      18726,
+      400,
+      1,
+      120
+    ],
+    "tested": 8192,
+    "seconds": 2550.076485999991,
+    "tests_per_second": 3.2124526636649398,
+    "found_by_gpu": 1,
+    "unsettled_carries": 0,
+    "primes": [],
+    "found": [
+      [
+        19046,
+        22
+      ]
+    ]
+  },
+  "53E": {
+    "L": 4096,
+    "window": [
+      18726,
+      400,
+      1,
+      120
+    ],
+    "tested": 8192,
+    "seconds": 2550.076485999991,
+    "tests_per_second": 3.2124526636649398,
+    "found_by_gpu": 1,
+    "unsettled_carries": 0,
+    "primes": [
+      {
+        "a": 19046,
+        "b": 22,
+        "form": "|(19046 + 22i)^4096 - i|^2",
+        "digits": 35061,
+        "gmp_fermat_base_3": true,
+        "pari_bpsw": true,
+        "curve_proof": "PROVEN",
+        "curves_tried": 1,
+        "proof_seconds": 1261.6960402000113,
+        "proven": true
+      }
+    ],
+    "proven": 1,
+    "53E": true,
+    "total_seconds": 4203.244596999983
+  }
+}
