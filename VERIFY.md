@@ -1,28 +1,43 @@
-# How to check these results
+# How to check this work
 
 This work was done outside any institution and has not been refereed. If you can check any part of it, please do, and report what you find by opening an issue at https://github.com/Neon-Sparks/prime-rich-polynomials/issues. A report that something is wrong is as useful as a confirmation.
 
-## 1. The proven roof
+## 1. One prime, with PARI/GP and nothing of ours but one script
 
-- **A prime, in one line, no graphics card.** In PARI/GP: `N = 2^200580 - 111*2^100290 + 1; Mod(3, N)^((N-1)/2) == -1` returns 1. That is Proth's test with base 3, and for this shape it is a proof: it forces every prime factor of N to be 1 modulo 2^m, which leaves no room for a factorisation (the paper, Section 2, gives the argument, including the extra step for negative k). The other primes are listed in `results/gpu_roof_slot.json` under `hunt_26k`, `hunt_26k_best` and `hunt_60k`. Any Proth-prime program checks them too: written as (2^m − k)·2^m + 1 they are Proth numbers when k is positive.
-- **The arithmetic, no graphics card.** `python formulas/roof_slot.py test` and `python formulas/roof_slot.py scaled` repeat tests 61A and 61A′ in plain Python against GMP.
-- **The card program.** `python gpu/gpu_roof_slot.py selftest`, `selftest merged` and `selftest five_merged` compare every step and every verdict with GMP and the sieve with a plain processor sieve (tests 61B, 61I, 62E).
-- **The speeds.** `python gpu/gpu_roof_slot.py rate L M 8192 5 128 merged` with the environment variable `ROOF_SORT_K=1`, in a fresh process, for (L, M) = (1024, 16640), (2048, 44100), (8192, 167936), (16384, 326700), (32768, 654400). The established program was timed with `python gpu/gpu_roof_slot.py prst M COPIES_EACH`; it is not included here (PRST 14.0, github.com/patnashev/prst).
+The certificates are in `results/spiral_certificates.json`: four numbers a, b, L, x for each prime. In PARI/GP, from the top folder:
 
-## 2. The spiral formula
+    \r spiral/verify_spiral.gp
+    verify_spiral(793, 9, 4096, 4)
 
-- `python formulas/spiral_lab.py all` repeats the small-number tests of the factor law (needs PARI through `cypari`).
-- `python formulas/spiral_proof.py small` proves 300 small primes of the family with the curve y² = x³ − x; `python formulas/spiral_proof.py six` proves the six primes of about 24,000 digits again on a processor.
-- The prime of 44,589 digits: `python -c "import sys; sys.path.insert(0, 'formulas'); import spiral_proof as sp; print(sp.prove_fixed(526, 24, 8192))"` (about half an hour on one core). The prime of 35,061 digits: the same with `prove_fixed(19046, 22, 4096)`.
-- Two questions we cannot settle ourselves: is this family, with L fixed and z running over the grid, already in print? And is the proof proposition in the paper stated correctly?
+The answer is 1 for "proven prime" and 0 for a refusal, with one line saying why. This one takes about ten minutes; the largest takes about forty. The script is about 220 lines and states at its top exactly which theorem it relies on. It does not use PARI's built-in curve arithmetic, and its header says why.
 
-## 3. Sieving and richness
+What the script checks: it rebuilds N = |(a + bi)^L − i|², takes the curve Y² = X³ − w²X with w = x³ − x and the point (wx, w²), and shows that the point has so many multiples modulo every prime factor of N that every prime factor must exceed the square root of N. On the axes and diagonals, where that argument cannot work, it uses the classical N − 1 proof.
 
-`python checks/sieve_compare.py` repeats the comparison (it needs the graphics card); `results/sieve_compare.json` holds our figures.
+## 2. The same check from Python
 
-## 4. Prime-rich formulas
+    python -m spiral check 793 9 4096 4
 
-- **The 69-digit quadratic, about a minute, no graphics card:** `gp -q checks/verify_bach.gp` (PARI/GP) reproduces the published table the bound is checked against and prints the interval for A = 103475563514804804043134778389755166858052043658154740914966895410781 with a smaller cut-off (expected about 5.7587 to 5.9271; the paper's 5.8325 to 5.8515 uses primes to a billion, `python checks/bach_bound.py`).
-- **Decisive:** the class number h(D) for D = 1 − 4A. We tried PARI's general routine (`python checks/certify.py A`) and stopped it after 46 processor-hours; specialised software should do much better. A value of C outside our interval would show a mistake.
-- **A reference to any polynomial n² + n + A with a larger established constant** would settle the record claim the other way.
-- **Woven polynomials:** `python checks/certify_woven.py` recomputes the constants from class numbers.
+(needs `cypari`). And our own proof, which uses a different, faster criterion:
+
+    python -m spiral prove 793 9 4096
+
+## 3. The program's own tests (needs an NVIDIA card and CuPy)
+
+    python -m spiral selftest       every squaring and every verdict against ordinary arithmetic (GMP), both sieves against a plain check
+    python -m spiral resume-test    a run killed twice and resumed gives the same answers as an unbroken run
+    python -m spiral bigstep        the arithmetic at half a million and a million digits, and the planner's table
+
+## 4. The whole path
+
+    python -m spiral hunt --digits 12000 --batch 2048
+
+finds, proves, certifies and checks a few primes of 12,000 digits in under ten minutes on our PC.
+
+## 5. Two questions we cannot settle ourselves
+
+- Is this family, with L fixed and z running over the grid, already in print?
+- Are Propositions 5.2 and 5.3 of the paper stated and proved correctly?
+
+## 6. Other research: the 69-digit quadratic
+
+`gp -q other_research/verify_bach.gp` (PARI/GP, about a minute) reproduces the published table the bound is checked against and prints the interval for A = 103475563514804804043134778389755166858052043658154740914966895410781 with a smaller cut-off (expected about 5.7587 to 5.9271; the paper's 5.8325 to 5.8515 uses primes to a billion). Decisive would be the class number h(1 − 4A), or a reference to a quadratic n² + n + A with a larger established constant.

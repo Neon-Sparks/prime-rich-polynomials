@@ -1,58 +1,76 @@
-# Four results from a prime-hunting project
+# The spiral formula: large primes from |z^L − i|², each with a proof anyone can check
 
 By Malcolm Christopher, December 2026, working with an AI assistant (Claude, Anthropic). One desktop PC, one consumer graphics card. Not peer reviewed; no new mathematics is claimed. If you can check any part of it, please do: `VERIFY.md` says how, and a report that something is wrong is as useful as a confirmation.
+
+## The formula
+
+Take a point of the square grid, z = a + bi, with a and b both odd or both even, and a power of two L. The number is
+
+    N(z) = |z^L − i|²
+
+Its odd prime factors are either 1 more than a multiple of 4L, or they appear squared. So most small primes can never divide it, and the family is rich in primes. Every grid point gives a candidate, so there is a whole plane of them at each size. And every prime in the family can be **proven** prime with one fixed curve, y² = x³ − x, because the number of points on that curve is known in advance (the method is published: Abatzoglou, Silverberg, Sutherland and Wong, 2016).
 
 ## Read this first
 
 | File | For whom |
 |---|---|
-| `paper/Prime_methods_plain_summary.pdf` | Anyone. Three pages, no mathematics needed. |
-| `paper/Prime_methods_paper.pdf` | Mathematicians and programmers. Eleven pages. |
-| `RECORD.md` | The 79 tests behind these results, each with the verdict it got, failures included. |
-| `VERIFY.md` | How to check each result yourself. |
+| `paper/Spiral_formula_plain_summary.pdf` | Anyone. Three pages, no mathematics needed. |
+| `paper/Spiral_formula_paper.pdf` | Mathematicians and programmers. |
+| `spiral/README.md` | Anyone who wants to run the program. |
+| `VERIFY.md` | How to check a prime, or the program, yourself. |
+| `RECORD.md` | The 46 tests behind this work, each with the verdict it got, failures included. |
 
-## The results
+## The proven primes
 
-**1. A fast way to find proven primes on a graphics card** (`gpu/gpu_roof_slot.py`, `formulas/roof_slot.py`). The numbers are N = 2^(2m) − k·2^m + 1 with a small k. N is the norm of 2^m − t, where t is a root of t² − kt + 1, so it can be squared the way our spiral formula is: four transforms of half the number's length and no separate remainder step. The test is its own proof (Proth's theorem; one extra step when k is negative). Tests a second on the same PC, the same day, ours on an RTX 4070 against the established program PRST 14.0 on a six-core i5-11400F, PRST given its own kind of number and twelve copies at once:
+Each prime has a certificate of four small numbers: a, b, L and a witness x. The proof program is ours; the certificate is then checked by a separate program (`spiral/verify_spiral.gp`, PARI/GP), written apart from ours and using an older form of the proof.
 
-| Digits | Ours | PRST | Ours ÷ PRST | Our program before this work ÷ PRST |
+| Prime | Digits | Certificate (a, b, L, x) | Proof, minutes | Separate checker |
 |---|---|---|---|---|
-| 10,019 | 49.26 | 55 | 0.90 | 0.40 |
-| 26,551 | 8.626 | 8.071 | 1.07 | 0.41 |
-| 101,108 | 0.535 | 0.3743 | 1.43 | 0.59 |
-| 196,693 | 0.1341 | 0.09374 | 1.43 | not timed |
-| 393,989 | 0.03278 | 0.02381 | 1.38 | not timed |
+| \|(21 + 711i)^8192 − i\|² | 46,729 | 21, 711, 8192, 2 | 19 | accepted |
+| \|(306 + 598i)^8192 − i\|² | 46,321 | 306, 598, 8192, 4 | 18 | accepted |
+| \|(526 + 24i)^8192 − i\|² | 44,589 | 526, 24, 8192, 4 | 25 | accepted |
+| \|(19046 + 22i)^4096 − i\|² | 35,061 | 19046, 22, 4096, 6 | 18 | accepted |
+| \|(949 + 59i)^4096 − i\|² | 24,397 | 949, 59, 4096, 4 | 8 | accepted |
+| \|(866 + 76i)^4096 − i\|² | 24,078 | 866, 76, 4096, 4 | 8 | accepted |
+| \|(793 + 9i)^4096 − i\|² | 23,752 | 793, 9, 4096, 4 | 6 | accepted |
+| \|(755 + 91i)^4096 − i\|² | 23,602 | 755, 91, 4096, 4 | 6 | accepted |
+| \|(750 + 106i)^4096 − i\|² | 23,588 | 750, 106, 4096, 4 | 6 | accepted |
+| \|(747 + 77i)^4096 − i\|² | 23,558 | 747, 77, 4096, 4 | 6 | accepted |
 
-19 proven primes found with it, each one also proved by PRST; the longest are 2^200580 − 111·2^100290 + 1 (60,381 digits) and 2^199410 + 399·2^99705 + 1 (60,029 digits).
+All of them are in `results/spiral_certificates.json`.
 
-**2. The spiral formula** N(z) = |z^L − i|², z a point of the square grid, L a power of two (`formulas/spiral_lab.py`, `formulas/spiral_proof.py`, `gpu/gpu_spiral*.py`). Our own family of numbers. Its prime factors obey a simple law, which makes it rich in primes, and every prime it gives can be proven with the one curve y² = x³ − x (the proof method is published: Abatzoglou, Silverberg, Sutherland and Wong, 2016). Proven primes of 44,589 digits, |(526 + 24i)^8192 − i|², and 35,061 digits, |(19046 + 22i)^4096 − i|².
+## The program
 
-**3. Sieving and richness are one resource** (`checks/sieve_compare.py`). The honest negative result of the project: after a sieve to 100,000, every formula we tried, rich or plain, gives candidates of the same richness (19.2 to 21.3; theory says 20.5). A prime-rich formula gives no more primes per test once any sieve is used. That is why result 1 looks for speed in the test and not in the formula.
+`spiral/` is one program for this family and nothing else. It plans a hunt from the number of digits wanted, sieves, tests on the graphics card with a checkpoint file (a run of days can be stopped and resumed), proves every number that passes, writes its certificate and runs the separate checker.
 
-**4. Prime-rich formulas** (`checks/bach_bound.py`, `checks/verify_bach.gp`, `checks/certify_woven.py`). A quadratic n² + n + A with a 69-digit A whose Hardy–Littlewood constant lies between 5.8325 and 5.8515, above the largest published value 5.65726388, by a bound that assumes the Riemann hypothesis for one Dirichlet L-function (the paper states this with its cautions). And "woven" polynomials of degree 4, 8 and 16 with Bateman–Horn constants 12.27, 14.15 and 15.77, confirmed through class numbers.
+    python -m spiral plan --digits 100000
+    python -m spiral hunt --digits 12000 --batch 2048
+    python -m spiral prove 793 9 4096
+    python -m spiral check 793 9 4096 4
+
+It is written for sizes far beyond what one PC can hunt: its arithmetic has been checked against ordinary arithmetic at lengths of half a million and a million digits. Nothing above the sizes in the table has been hunted here. If you have more hardware than we do, this is the part we hope you will use.
+
+What was measured on our PC (RTX 4070, i5-11400F): the proof with the curve's quarter-turn map is 1.69 and 1.67 times as fast as the older whole-number proof on two primes of about 24,000 digits, side by side. A second, deeper sieve on the graphics card (to 10^12) removes a further 5,036 of 25,535 candidates in 6 seconds.
 
 ## What is not claimed
 
-- Nothing here is new mathematics: the proof theorems, the transforms and the bounds are other people's, named in the paper. What is ours is the choice of shapes, the programs and the measurements.
-- The speed comparison is one graphics card against one processor in one PC. It says nothing about cost or other hardware, the established program is given its best case, and graphics-card programs written by other people were not tried.
-- Above 60,500 digits the speeds are rates measured over a minute, not finished batches.
-- The record claim in result 4 rests on literature searches and on the hypothesis named there.
+- Nothing here is new mathematics. The point count of the curve is classical, the proof method is published (2016, and earlier for special cases), the fast multiplication is a known technique. What is ours: the family as a hunting ground, the programs, the measurements and the certificates.
+- Whether this family, with L fixed and z running over the grid, has been described before is not known to us. We did not find it; that is not a claim that it is new. On the axis (b = 0) it is the well-known generalised Fermat numbers.
+- The primes have not been submitted to any list of large primes.
+- Our predictions of how many primes a batch holds have run high (see the paper).
 - No part of the work has been reviewed by a mathematician.
 
-## Layout
+## Other research
 
-| Folder | What is in it |
-|---|---|
-| `paper/` | The short paper and the plain summary, as PDF and Word. |
-| `formulas/`, `gpu/`, `checks/` | The programs behind the four results and the files they import. `gpu/` needs an NVIDIA card and CuPy; `formulas/` and most of `checks/` run on any PC. |
-| `results/` | The result files the programs wrote and the paper quotes. |
-| `figures/` | The figures used in the paper. |
+The project also found a quadratic n² + n + A, with a 69-digit A, whose Hardy–Littlewood constant lies between 5.8325 and 5.8515, above the largest published value we know of, on the assumption of the Riemann hypothesis for one Dirichlet L-function. It is separate from the spiral work and does not help a prime hunt. It was built, not met by chance: A was first made to avoid every prime up to 131 by construction (an old idea, not ours), and the graphics card then searched what was left for ten minutes and kept the best. The paper's Section 10 and `other_research/README.md` give the steps; `other_research/` also holds the independent check.
 
-Run programs from the top folder, for example `python formulas/roof_slot.py scaled` (no graphics card needed) or `python gpu/gpu_roof_slot.py selftest`. `requirements.txt` lists the Python packages.
+Other numbers from the project are listed there too. Its longest proven primes are not spiral primes: 2^200580 − 111·2^100290 + 1 (60,381 digits) and 2^199410 + 399·2^99705 + 1 (60,029 digits), found with our own program and also proved by an established one. There are 17 more of that shape near 26,000 digits, seven proven primes of about 21,000 digits from a relative of the spiral formula, and formulas of degree 4, 8 and 16 that are richer in primes than the quadratic.
 
-## The full record
+## Earlier versions
 
-This repository was cut down on 3 December 2026 to the results worth keeping. Everything else the project tried (over 220 registered tests, the paths that were set aside, the long version of the paper, a control panel) is in the version tagged `full-record-2026-12-03`: https://github.com/Neon-Sparks/prime-rich-polynomials/tree/full-record-2026-12-03
+Until 3 December 2026 this repository held four results (a fast proven-prime test for another shape of number, the spiral formula, a finding about sieves, and prime-rich formulas). That version, with the round-by-round programs that produced the result files kept here, is tagged `four-results-2026-12-03`: https://github.com/Neon-Sparks/prime-rich-polynomials/tree/four-results-2026-12-03
+
+The full laboratory record (over 220 registered tests, every path that was set aside) is tagged `full-record-2026-12-03`: https://github.com/Neon-Sparks/prime-rich-polynomials/tree/full-record-2026-12-03
 
 ## Licence
 
