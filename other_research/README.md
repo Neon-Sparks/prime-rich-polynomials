@@ -29,6 +29,7 @@ None of these belongs to the spiral family and none is claimed as new mathematic
 | 2^199410 + 399·2^99705 + 1 | Proven prime of 60,029 digits | the same | `gpu_roof_slot.json` |
 | 17 more of the shape 2^(2m) − k·2^m + 1 | Proven primes of 25,682 to 26,645 digits | the same | `gpu_roof_slot.json` |
 | abs(z(z + 1)⋯(z + 3299) − i)² for seven z | Seven proven primes of 20,551 to 21,032 digits, from a relative of the spiral formula | GMP's Fermat test, PARI's BPSW test and our proof with the curve y² = x³ − x; no separate checker was written for this family | `gpu_step.json` |
+| abs(z^4096 − i·w^4096)² with z = 3w + 1, for w = 6424 + 10i, 6348 + 13i, 6558 + 33i and 6462 + 36i | Four probable primes of 35,060 to 35,176 digits, from the space spiral, a second relative of the spiral formula. Not proven | GMP's Fermat test and PARI's BPSW test only; our curve proof does not apply to this family | `gpu_space.json` |
 | Woven polynomials of degree 4, 8 and 16 | Richness in primes (Bateman–Horn constant) 12.27, 14.15 and 15.77 | Class numbers of their quadratic subfields, under the generalised Riemann hypothesis | `certify_woven.json` |
 | n² + n + A with A of 182 digits | Its constant lies between 6.266 and 6.319 | The same bound as the 69-digit A, under the same hypothesis; a bigger A, so not like for like | `bach_bound.json` |
 
@@ -36,4 +37,12 @@ Anyone with PARI/GP can repeat the proof of the longest prime (several minutes o
 
     N = 2^200580 - 111*2^100290 + 1; Mod(3, N)^((N-1)/2) == -1
 
-Primes of the neighbouring shape k·2^n + 1 with millions of digits have been found by large shared projects; ours are small beside those and are recorded only as this project's longest. The programs are in the tagged versions: `gpu/gpu_roof_slot.py` and `checks/certify_woven.py` in `four-results-2026-12-03`, `gpu/gpu_step.py` and `formulas/step_proof.py` in `full-record-2026-12-03`.
+Primes of the neighbouring shape k·2^n + 1 with millions of digits have been found by large shared projects; ours are small beside those and are recorded only as this project's longest. The programs are in the tagged versions: `gpu/gpu_roof_slot.py` and `checks/certify_woven.py` in `four-results-2026-12-03`, `gpu/gpu_step.py` and `formulas/step_proof.py`, and for the space spiral `gpu/gpu_space.py`, `formulas/space_spiral.py` and `formulas/space_proof.py`, in `full-record-2026-12-03`.
+
+## The spiral family, in one place
+
+    Spiral formula          N = |z^L − i|²                  proven primes (this repository)
+    Step-changing spiral    N = |z(z+1)⋯(z+m−1) − i|²       proven primes, no fast arithmetic
+    Space spiral            N = |z^L − i·w^L|²              probable primes only, no proof by our method
+
+z and w are points of the square grid (Gaussian integers), L is a power of two, and |x|² is the real part squared plus the imaginary part squared. With w = 1 the space spiral is the spiral formula.
