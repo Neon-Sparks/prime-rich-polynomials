@@ -31,15 +31,13 @@ prst = g["prst_same_day"]["44100"]["best_tests_per_second"] * 3600 * chance(10 *
 h1, h2 = g["hunt_26k"], g["hunt_26k_best"]
 fair = h2["predicted_primes"] / h2["total_seconds"] * 3600
 tog = g["together"]
-both = fair + prst * tog["processor_tests_per_second"] / tog["processor_alone"]
 spiral = sp["proven"] / ((sp["tested"] / 9.76 + 20 * 60) / 3600)           # the batch at the tuned program's rate, then about 20 minutes of proofs
 rows = [
     ("Old proven-roof program\n(its rate, sieve to ten trillion)", old, False),
     ("Spiral formula, tuned\n(6 primes a batch, then 20 min of proofs)", spiral, False),
     ("New roof, first batch\n(5 primes, sieve to a billion)", h1["proven_primes_an_hour_all_counted"], True),
     ("New roof with every improvement\n(expected; the batch itself gave 40 by luck)", fair, False),
-    ("Established program alone, on the processor\n(its rate, same sieve depth)", prst, False),
-    ("New roof on the card and the established\nprogram on the processor, at once", both, False),
+    ("The yardstick: the established program\non the processor (its rate, same sieve depth)", prst, False),
 ]
 json.dump({"digits": 26000, "rows": [{"what": a.replace("\n", " "), "primes_an_hour": b, "a_timed_run": c} for a, b, c in rows]},
           open(os.path.join(OUT, "primes_an_hour.json"), "w"), indent=2)
@@ -49,7 +47,7 @@ plt.rcParams.update({"font.family": ["Segoe UI", "DejaVu Sans"], "font.size": 10
                      "axes.spines.right": False, "axes.labelcolor": INK2, "text.color": INK, "xtick.color": MUTED, "ytick.color": MUTED, "xtick.labelcolor": INK2,
                      "ytick.labelcolor": INK, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6, "axes.axisbelow": True, "figure.facecolor": "white",
                      "savefig.dpi": 200, "savefig.bbox": "tight", "legend.frameon": False})
-fig, ax = plt.subplots(figsize=(8.4, 4.0))
+fig, ax = plt.subplots(figsize=(8.4, 3.6))
 ys = list(range(len(rows)))[::-1]
 for y, (name, val, timed) in zip(ys, rows):
     ax.barh(y, val, height=0.62, color=BLUE if timed else LIGHT)

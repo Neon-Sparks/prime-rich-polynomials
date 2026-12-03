@@ -2,7 +2,7 @@
 
 Made by `report/build_report.js` from the result files, at the same time as the two documents. It lists every test that had a pass mark and was run, with its verdict. The pass marks themselves, written before each run, and the full results are in `TESTS.md` under the same numbers.
 
-**221 tests: 162 passed, 59 failed.**
+**224 tests: 164 passed, 60 failed.**
 
 How to read the count:
 
@@ -232,6 +232,9 @@ How to read the count:
 | 61M | A whole 32-bit transform in two thirds of the time of ours? | Fail | 1.14 of the time: slower, so no 32-bit rebuild |
 | 62A | The new roof at 10,019 digits: at least 1.5 times the present program's 22.2 tests a second? | Pass | 49.3 tests a second, 2.22 times; 0.90 of PRST |
 | 62E | Lengths 5 × 2^a with the folded passes: exact, and at least 1.15 times the best power-of-two length at 60,206 digits? | Pass | 1.288 against 0.898 tests a second: 1.43 times |
+| 62H | A whole batch at 60,000 digits on a length of 5 × 2^a: at least one proven prime, each proved by PRST, at the measured rate? | Pass | 2 proven primes of 60,029 and 60,381 digits in 109 minutes; 1.25 tests a second |
+| 62I | The faster prime maker in the deep sieve: the same candidates left, and a trillion in at most half the time? | Pass | 128 seconds against 336; the same candidates left |
+| 62J | Our own processor program beside the card: card unslowed, and at least 8% added? | Fail | card 48.8 against 49.3 alone; the processor adds 7.6% |
 | 62D′ | Sorting the batch by multiplier: at least 5% faster at both sizes? | Pass | +22% at 101,108 digits, +16% at 26,551; the roof is then 1.43 of PRST at 101,108 digits |
 | 56A | Is there a lock between the two spirals that makes the space spiral's curve count factor? | Fail | 18,432 cases; never more than one small factor, where half the degree was needed |
 | 56B | A general proof (ECPP) of a space-spiral prime of about 2,000 digits within 90 minutes? | Pass | 1,958 digits, 26 minutes, certificate valid |

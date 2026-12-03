@@ -898,6 +898,17 @@ if (WAV) {
         if (rt["seven_5120_100000_8192_5_128_sorted"] && rg.selftest_five_folded) REG.push(["62E", "Lengths 5 × 2^a with the folded passes: exact, and at least 1.15 times the best power-of-two length at 60,206 digits?",
           vrd(rg.selftest_five_folded["61B"] === "PASS" && tps("seven_5120_100000_8192_5_128_sorted") / tps("seven_8192_100000_8192_5_128_sorted") >= 1.15),
           `${tps("seven_5120_100000_8192_5_128_sorted").toFixed(3)} against ${tps("seven_8192_100000_8192_5_128_sorted").toFixed(3)} tests a second: ${(tps("seven_5120_100000_8192_5_128_sorted") / tps("seven_8192_100000_8192_5_128_sorted")).toFixed(2)} times`]);
+        if (rg.hunt_60k && rg.hunt_60k["61E"]) REG.push(["62H", "A whole batch at 60,000 digits on a length of 5 × 2^a: at least one proven prime, each proved by PRST, at the measured rate?",
+          vrd(rg.hunt_60k["61E"] === "PASS" && rg.hunt_60k.tests_per_second >= 0.9 * 1.29),
+          `${rg.hunt_60k.primes.length} proven primes of ${rg.hunt_60k.primes.map((x) => fmt(x.digits)).join(" and ")} digits in ${(rg.hunt_60k.card_seconds / 60).toFixed(0)} minutes; ${rg.hunt_60k.tests_per_second.toFixed(2)} tests a second`]);
+        if (rg.deep && rg.deep["2048_44100_wheel_12"] && rg.deep["2048_44100_slices_11"]) {
+          const w = rg.deep["2048_44100_wheel_12"], o = rg.deep["2048_44100"], same = rg.deep["2048_44100_wheel_11"].left_fingerprint === rg.deep["2048_44100_slices_11"].left_fingerprint;
+          const tw = w.rows[w.rows.length - 1].sieve_seconds_so_far, to = o.rows[o.rows.length - 1].sieve_seconds_so_far;
+          REG.push(["62I", "The faster prime maker in the deep sieve: the same candidates left, and a trillion in at most half the time?", vrd(same && tw <= to / 2),
+            `${tw.toFixed(0)} seconds against ${to.toFixed(0)}; ${same ? "the same candidates left" : "DIFFERENT candidates left"}`]);
+        }
+        if (rg.ours_both) REG.push(["62J", "Our own processor program beside the card: card unslowed, and at least 8% added?", vrd(rg.ours_both["62J"] === "PASS"),
+          `card ${rg.ours_both.card_tests_per_second.toFixed(1)} against ${rg.ours_both.card_alone.toFixed(1)} alone; the processor adds ${(100 * rg.ours_both.processor_adds).toFixed(1)}%`]);
         REG.push(["62D′", "Sorting the batch by multiplier: at least 5% faster at both sizes?", vrd(s1 >= 1.05 && s2 >= 1.05),
           `+${(100 * (s1 - 1)).toFixed(0)}% at 101,108 digits, +${(100 * (s2 - 1)).toFixed(0)}% at 26,551; the roof is then ${(tps("seven_8192_167936_8192_5_128_sorted") / est(167936)).toFixed(2)} of PRST at 101,108 digits`]);
       }

@@ -881,14 +881,18 @@ def batch_window(f, mc, batch, primes, scale=1.0):
     return m0, alive, factor, secs
 
 
-def deep(L, mc, batch=8192, stops=(10 ** 10, 10 ** 11, 10 ** 12)):
+def deep(L, mc, batch=8192, stops=(10 ** 10, 10 ** 11, 10 ** 12), maker="slices"):
     """61H (a) and (b): the sieve carried past a billion for one batch's window; every strike checked; what each depth is worth."""
     f = RoofSlot(L)
     m0, alive, _, s9 = batch_window(f, mc, batch, gd.primes_upto(10 ** 9))
     n9 = int(alive.sum())
-    _, stages = f.deepen(alive, m0, stops)
+    slices = None
+    if maker == "wheel":                                      # 62I: the faster prime maker of round 27
+        import gpu_wheel as gw
+        slices = gw.WheelSlices(max(stops))
+    left, stages = f.deepen(alive, m0, stops, slices)
     d = json.load(open(PATH)) if os.path.exists(PATH) else {}
-    r = d.get("rate", {}).get(f"{L}_{mc}_8192", {}).get("tests_per_second")
+    r = (d.get("rate", {}).get(f"seven_{L}_{mc}_8192_5_128_sorted") or d.get("rate", {}).get(f"{L}_{mc}_8192", {})).get("tests_per_second")
     first = stages[0]
     sd = math.sqrt(n9 * 0.1 * 0.9)
     wrong = sum(s["strikes_with_a_wrong_divisor"] for s in stages)
@@ -909,10 +913,11 @@ def deep(L, mc, batch=8192, stops=(10 ** 10, 10 ** 11, 10 ** 12)):
         print(f"61H  L={L}, to {s['to']:.0e}: {s['struck']} struck (about {row['predicted_struck']:.0f} predicted), {s['left']:,} left, "
               f"{s['seconds']:.1f}s ({s['seconds_making_primes']:.1f}s of it making the primes), {s['strikes_with_a_wrong_divisor']} wrong divisors"
               + (f"; primes an hour x{row['primes_an_hour_against_a_billion']:.3f} for one batch, x{row['primes_an_hour_against_a_billion_ten_batches']:.3f} for ten" if r else ""), flush=True)
-    res = {"L": L, "m_centre": mc, "window": [int(m0), int(m0 + alive.shape[1] - 1)], "left_at_a_billion": n9, "seconds_to_a_billion": s9, "tests_per_second": r,
+    import hashlib
+    res = {"L": L, "m_centre": mc, "prime_maker": maker, "left_fingerprint": hashlib.sha256(left.tobytes()).hexdigest()[:16], "window": [int(m0), int(m0 + alive.shape[1] - 1)], "left_at_a_billion": n9, "seconds_to_a_billion": s9, "tests_per_second": r,
            "rows": rows, "strikes_with_a_wrong_divisor": wrong, "exact": bool(exact)}
     rows_all = d.get("deep", {})
-    rows_all[f"{L}_{mc}"] = res
+    rows_all[f"{L}_{mc}" + ("" if maker == "slices" and max(stops) == 10 ** 12 else "_" + maker + "_" + str(len(str(max(stops))) - 1))] = res
     record("deep", rows_all)
     print(f"61H  (a) every strike confirmed and the first decade's share as predicted: {'yes' if exact else 'NO'}", flush=True)
 
@@ -977,6 +982,43 @@ def together(mc=167936, L=8192, batch=8192, copies=11, per=2):
                         "61G": "PASS" if good else "FAIL"})
     print(f"61G  together: card {card:.3f} (alone {alone_card:.3f}), processor with {copies} copies {proc:.3f} (alone, twelve copies, {alone_proc:.3f}); "
           f"sum {both:.3f} = {both / max(alone_card, alone_proc):.2f} times the better alone -> {'PASS' if good else 'FAIL'}", flush=True)
+
+
+def _cpu_minute(args):
+    """One processor process: our own roof program (checks/roof_fold.py) on candidates near m for `seconds`; returns the tests finished."""
+    m, k0, seconds = args
+    import roof_fold as rf
+    t0, done, k = time.perf_counter(), 0, k0
+    while time.perf_counter() - t0 < seconds:
+        rf.Roof(m, k).proth3()
+        done += 1
+        k += 6
+    return done, time.perf_counter() - t0
+
+
+def ours_both(mc=16640, L=1024, batch=16384, procs=11, seconds=60.0):
+    """62J: the card and the processor at once, with our own programs only."""
+    f = RoofSlot(L)
+    rng = np.random.default_rng(613)
+    ms = (mc - 900 + rng.integers(0, 1800, batch)).astype(np.int32)
+    ks = np.sort(np.array(f.kvals, np.int32)[rng.integers(0, len(f.kvals), batch)])
+    f.test(ms, ks, stop_after=15.0, together=True)              # warm up
+    with Pool(procs) as pool:
+        job = pool.map_async(_cpu_minute, [(mc, 3 * (1001 + 2 * i), seconds + 10.0) for i in range(procs)])
+        time.sleep(4.0)                                         # let the processes start
+        done, secs, _ = f.test(ms, ks, stop_after=seconds, together=True)
+        while not job.ready():                                  # keep the card busy until the processor's minute ends
+            f.test(ms, ks, stop_after=3.0, together=True)
+        got = job.get()
+    card = batch / ((secs / done) * (2 * mc - 1.5))
+    proc = sum(n / t for n, t in got)
+    d = json.load(open(PATH)) if os.path.exists(PATH) else {}
+    alone = d["rate"][f"seven_{L}_{mc}_{batch}_5_128_sorted"]["tests_per_second"]
+    good = card >= 0.95 * alone and proc >= 0.08 * alone
+    record("ours_both", {"m": mc, "digits": len(str(number(mc, 12))), "processes": procs, "card_tests_per_second": card, "card_alone": alone,
+                         "processor_tests_per_second": proc, "processor_adds": proc / alone, "62J": "PASS" if good else "FAIL"})
+    print(f"62J  card {card:.2f} tests a second (alone {alone:.2f}); our own processor program on {procs} processes {proc:.2f}: "
+          f"adds {100 * proc / alone:.1f}% -> {'PASS' if good else 'FAIL'}", flush=True)
 
 
 SIZES = ((44100, 2048, 2756), (167936, 8192, 10496))            # exponent, length, limbs of the present program at that size
@@ -1107,12 +1149,15 @@ if __name__ == "__main__":
         confirm(sys.argv[2])
     elif cmd == "sizes":
         sizes()
-    elif cmd == "deep":
-        deep(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "deep":                                         # deep L M [slices|wheel] [last power of ten]
+        top = int(sys.argv[5]) if len(sys.argv) > 5 else 12
+        deep(int(sys.argv[2]), int(sys.argv[3]), stops=tuple(10 ** e for e in range(10, top + 1)), maker=sys.argv[4] if len(sys.argv) > 4 else "slices")
     elif cmd == "room":
         room(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "together":
         together()
+    elif cmd == "ours_both":
+        ours_both()
     elif cmd == "verdict":
         verdict()
     elif cmd == "picture":

@@ -22,13 +22,8 @@
       "a_timed_run": false
     },
     {
-      "what": "Established program alone, on the processor (its rate, same sieve depth)",
+      "what": "The yardstick: the established program on the processor (its rate, same sieve depth)",
       "primes_an_hour": 21.440450750656176,
-      "a_timed_run": false
-    },
-    {
-      "what": "New roof on the card and the established program on the processor, at once",
-      "primes_an_hour": 41.567722604198835,
       "a_timed_run": false
     }
   ]

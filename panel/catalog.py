@@ -177,8 +177,8 @@ METHOD_TEXT = {
               "Tries the numbers n² + n + A for n = 1, 2, 3 and so on. A is a fixed number, picked so that no small prime "
               "divides any of them. You get primes of exactly the size you ask for."),
     "roof": ("Roof formula", "probable",
-             "Numbers just below a power of two: 2^b minus a small amount. The fastest method here, and the one that "
-             "reaches the biggest sizes."),
+             "Numbers just below a power of two: 2^b minus a small amount. The fastest method at small sizes. Above about 10,000 digits the "
+             "proven shape squared like a spiral is faster, and its primes are proven."),
     "proven": ("Proven shape", "proven",
                "Numbers of the shape 2^b − n·2^a + 1. Their shape lets the test itself be a proof, so every prime it finds "
                "is certainly prime."),

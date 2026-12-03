@@ -17596,6 +17596,195 @@
     ],
     "strikes_with_a_wrong_divisor": 0,
     "exact": true
+   },
+   "2048_44100_slices_11": {
+    "L": 2048,
+    "m_centre": 44100,
+    "prime_maker": "slices",
+    "left_fingerprint": "42e087f2be31e7a2",
+    "window": [
+     43782,
+     44418
+    ],
+    "left_at_a_billion": 9192,
+    "seconds_to_a_billion": 0.16154079997795634,
+    "tests_per_second": 8.625583758783659,
+    "rows": [
+     {
+      "to": 10000000000,
+      "left": 8251,
+      "sieve_seconds_so_far": 3.320721299969591,
+      "of_which_making_primes": 3.1561167001491413,
+      "struck": 941,
+      "predicted_struck": 919.2000000000008,
+      "seconds_one_batch": 959.8936595196918,
+      "primes_an_hour_against_a_billion": 1.1103610634374173,
+      "primes_an_hour_against_a_billion_ten_batches": 1.1136565817387403
+     },
+     {
+      "to": 100000000000,
+      "left": 7505,
+      "sieve_seconds_so_far": 33.68831249998766,
+      "of_which_making_primes": 33.4913147003972,
+      "struck": 746,
+      "predicted_struck": 750.0909090909093,
+      "seconds_one_batch": 903.7743507182661,
+      "primes_an_hour_against_a_billion": 1.1793082462719395,
+      "primes_an_hour_against_a_billion_ten_batches": 1.2199969097244472
+     }
+    ],
+    "strikes_with_a_wrong_divisor": 0,
+    "exact": true
+   },
+   "2048_44100_wheel_11": {
+    "L": 2048,
+    "m_centre": 44100,
+    "prime_maker": "wheel",
+    "left_fingerprint": "42e087f2be31e7a2",
+    "window": [
+     43782,
+     44418
+    ],
+    "left_at_a_billion": 9192,
+    "seconds_to_a_billion": 0.15946039999835193,
+    "tests_per_second": 8.625583758783659,
+    "rows": [
+     {
+      "to": 10000000000,
+      "left": 8251,
+      "sieve_seconds_so_far": 1.5051791000005323,
+      "of_which_making_primes": 1.3368427001405507,
+      "struck": 941,
+      "predicted_struck": 919.2000000000008,
+      "seconds_one_batch": 958.0781173197228,
+      "primes_an_hour_against_a_billion": 1.1124630078733546,
+      "primes_an_hour_against_a_billion_ten_batches": 1.1138618000913891
+     },
+     {
+      "to": 100000000000,
+      "left": 7505,
+      "sieve_seconds_so_far": 13.708066399995005,
+      "of_which_making_primes": 13.52091379990452,
+      "struck": 746,
+      "predicted_struck": 750.0909090909093,
+      "seconds_one_batch": 883.7941046182734,
+      "primes_an_hour_against_a_billion": 1.205966931213565,
+      "primes_an_hour_against_a_billion_ten_batches": 1.2228035211220332
+     }
+    ],
+    "strikes_with_a_wrong_divisor": 0,
+    "exact": true
+   },
+   "2048_44100_wheel_12": {
+    "L": 2048,
+    "m_centre": 44100,
+    "prime_maker": "wheel",
+    "left_fingerprint": "3ce025e27a2dfd71",
+    "window": [
+     43782,
+     44418
+    ],
+    "left_at_a_billion": 9192,
+    "seconds_to_a_billion": 0.16065659999730997,
+    "tests_per_second": 8.625583758783659,
+    "rows": [
+     {
+      "to": 10000000000,
+      "left": 8251,
+      "sieve_seconds_so_far": 1.503846000006888,
+      "of_which_making_primes": 1.3341841002111323,
+      "struck": 941,
+      "predicted_struck": 919.2000000000008,
+      "seconds_one_batch": 958.0767842197291,
+      "primes_an_hour_against_a_billion": 1.112465804334423,
+      "primes_an_hour_against_a_billion_ten_batches": 1.1138618167158467
+     },
+     {
+      "to": 100000000000,
+      "left": 7505,
+      "sieve_seconds_so_far": 13.773526900011348,
+      "of_which_making_primes": 13.585144000506261,
+      "struck": 746,
+      "predicted_struck": 750.0909090909093,
+      "seconds_one_batch": 883.8595651182898,
+      "primes_an_hour_against_a_billion": 1.2058789681463655,
+      "primes_an_hour_against_a_billion_ten_batches": 1.2227941567374734
+     },
+     {
+      "to": 1000000000000,
+      "left": 6891,
+      "sieve_seconds_so_far": 128.47835690001375,
+      "of_which_making_primes": 128.13071379932808,
+      "struck": 614,
+      "predicted_struck": 625.4166666666661,
+      "seconds_one_batch": 927.380807181447,
+      "primes_an_hour_against_a_billion": 1.1492880293807974,
+      "primes_an_hour_against_a_billion_ten_batches": 1.312493543138906
+     }
+    ],
+    "strikes_with_a_wrong_divisor": 0,
+    "exact": true
+   },
+   "8192_167936_wheel_13": {
+    "L": 8192,
+    "m_centre": 167936,
+    "prime_maker": "wheel",
+    "left_fingerprint": "a81a1f7d02a39fbf",
+    "window": [
+     167612,
+     168259
+    ],
+    "left_at_a_billion": 9284,
+    "seconds_to_a_billion": 0.1667680999962613,
+    "tests_per_second": 0.5350163594562941,
+    "rows": [
+     {
+      "to": 10000000000,
+      "left": 8347,
+      "sieve_seconds_so_far": 1.5327184000052512,
+      "of_which_making_primes": 1.3571410000149626,
+      "struck": 937,
+      "predicted_struck": 928.4000000000008,
+      "seconds_one_batch": 15602.924811312021,
+      "primes_an_hour_against_a_billion": 1.1121573286131945,
+      "primes_an_hour_against_a_billion_ten_batches": 1.1122443972392762
+     },
+     {
+      "to": 100000000000,
+      "left": 7592,
+      "sieve_seconds_so_far": 14.056813200004399,
+      "of_which_making_primes": 13.860362299485132,
+      "struck": 755,
+      "predicted_struck": 758.8181818181821,
+      "seconds_one_batch": 14204.277104249248,
+      "primes_an_hour_against_a_billion": 1.2216677448168158,
+      "primes_an_hour_against_a_billion_ten_batches": 1.2227415676450832
+     },
+     {
+      "to": 1000000000000,
+      "left": 6978,
+      "sieve_seconds_so_far": 131.45412710000528,
+      "of_which_making_primes": 131.07158630061895,
+      "struck": 614,
+      "predicted_struck": 632.6666666666661,
+      "seconds_one_batch": 13174.045959415813,
+      "primes_an_hour_against_a_billion": 1.317204086744419,
+      "primes_an_hour_against_a_billion_ten_batches": 1.3291053011968805
+     },
+     {
+      "to": 10000000000000,
+      "left": 6405,
+      "sieve_seconds_so_far": 1230.27531680002,
+      "of_which_making_primes": 1228.3956872034469,
+      "struck": 573,
+      "predicted_struck": 536.7692307692312,
+      "seconds_one_batch": 13201.871861079577,
+      "primes_an_hour_against_a_billion": 1.3144277841280518,
+      "primes_an_hour_against_a_billion_ten_batches": 1.4345613611584271
+     }
+    ],
+    "strikes_with_a_wrong_divisor": 0,
+    "exact": true
    }
   },
   "room": {
@@ -18069,6 +18258,60 @@
     "seconds": 8.91704099997878
    },
    "61B": "PASS"
+  },
+  "hunt_60k": {
+   "L": 5120,
+   "m_centre": 100000,
+   "sieve_limit": 1000000000000,
+   "exponents": [
+    99581,
+    100418
+   ],
+   "multipliers": 174,
+   "cells": 145812,
+   "left_after_sieve": 8923,
+   "share_left": 0.061195237703344035,
+   "sieve_seconds": 363.12096090000705,
+   "tested": 8192,
+   "card_seconds": 6553.423664299975,
+   "tests_per_second": 1.2500336342706229,
+   "flagged": 0,
+   "passed_on_card": 2,
+   "confirmed_by_gmp": 2,
+   "gmp_seconds": 241.98600269999588,
+   "total_seconds": 7158.694817199983,
+   "primes": [
+    {
+     "m": 99705,
+     "k": -399,
+     "digits": 60029,
+     "gmp_proth_base_3": true
+    },
+    {
+     "m": 100290,
+     "k": 111,
+     "digits": 60381,
+     "gmp_proth_base_3": true
+    }
+   ],
+   "predicted_primes": 2.908006287111484,
+   "proven_primes_an_hour_all_counted": 1.0057699320692892,
+   "prst": {
+    "numbers": 2,
+    "proved_prime": 2,
+    "seconds": 24.38126100000227
+   },
+   "61E": "PASS"
+  },
+  "ours_both": {
+   "m": 16640,
+   "digits": 10019,
+   "processes": 11,
+   "card_tests_per_second": 48.846570769028645,
+   "card_alone": 49.256697281643774,
+   "processor_tests_per_second": 3.724268378930914,
+   "processor_adds": 0.0756093807434145,
+   "62J": "FAIL"
   }
  },
  "mulrate": {
