@@ -39,10 +39,41 @@ you give `--out`.
 | `bigstep` | Checks the arithmetic at lengths of half a million and a million digits, and prints the planner's table | `python -m spiral bigstep` |
 | `choices-test` | Checks the mirror target on the processor: the identity above, and proofs of 60 small mirror primes | `python -m spiral choices-test` |
 | `multipliers` | Lists the multipliers c that keep the card's speed at a length L | `python -m spiral multipliers --length 2048` |
+| `panel` | Opens a control panel in the browser for everything above (see below) | `python -m spiral panel` |
 
 Options of `hunt`: `--batch N` (numbers tested at once; by default as many as fit in the card's free memory, at most
 8,192), `--sieve-to X` (how far the sieves go, default 1e12), `--out DIR`, `--checkpoint-minutes M` (default 10),
 `--workers K` (processor workers for the proofs, default 4).
+
+## The control panel
+
+If you would rather click than type, `python -m spiral panel` opens a page in your browser. On Windows you can
+double-click `Start spiral panel.bat` instead (it sits beside the `spiral` folder). The page does nothing the commands
+above cannot do: every button starts one of them, and the page shows the exact command it started.
+
+What the page offers:
+
+- **Digits in, plan out.** Type how many digits the primes should have; the page shows the planner's answer (the
+  arithmetic, the length L, the size of z) in the planner's own words.
+- **The choices**, each with a line saying what it does: start row, standard or mirror target, length, and a multiplier
+  from the list `multipliers` gives. One button puts all of them back to the standard hunt.
+- **How long it will take**, worked out from earlier hunts of the same size on your PC. It is an estimate. If it is over
+  an hour, or there is no earlier hunt to go by, you must tick a box before the hunt will start.
+- **Start, Stop and Resume.** One run at a time. Stop ends the run at once; the hunt can be picked up again from its
+  last checkpoint file under Resume.
+- **Progress**: what the run is doing now, how far the test on the card has got, and the last lines the program printed.
+- **The numbers found**, each marked with how far it has got: passed on the card, PROVEN by the proof, ACCEPTED by the
+  separate checker. Only a number that is both PROVEN and ACCEPTED counts as a proven prime.
+- **Earlier hunts** in the results folder, and two small forms to prove one number or check one certificate.
+
+It is built to be safe to leave running: the page is served on this computer only (address 127.0.0.1, so no other
+machine on your network can reach it), it refuses requests that come from other web pages, and it needs nothing beyond
+Python's own library. It has no password, so do not put it behind a tunnel or a forwarded port. Options: `--port N`
+(default 8795), `--no-browser`, `--out DIR` (the results folder, default `spiral_out`).
+
+Two things to know. The hunt prints its percentage only every five minutes or at a checkpoint, so between those the
+page shows an estimated bar, marked as an estimate. And a hunt with the same settings sent to the same folder would
+overwrite the earlier result, so the panel gives every hunt a new folder named by the time unless you name one.
 
 ## Choosing your own numbers
 
@@ -166,5 +197,7 @@ with it and checks each certificate by the older whole-number form of the same a
 | `hunt.py` | The hunt and `resume` |
 | `checks.py` | `selftest`, `resume-test`, `bigstep` and `choices-test` |
 | `multiplier.py` | Everything for N = \|c z^L - i\|^2: proof, the card arithmetic with c, the sieve that tries every prime, its hunt |
+| `panel.py` | The control panel: a small web server for this computer only, which starts the commands above |
+| `panel.html` | The control panel's page |
 | `verify_spiral_c.gp` | The separate checker for certificates with a multiplier (PARI/GP) |
 | `verify_spiral.gp` | The separate checker (PARI/GP) |

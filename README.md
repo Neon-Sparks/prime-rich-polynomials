@@ -18,7 +18,7 @@ Its odd prime factors are either 1 more than a multiple of 4L, or they appear sq
 | `paper/Spiral_formula_paper.pdf` | Mathematicians and programmers. |
 | `spiral/README.md` | Anyone who wants to run the program. |
 | `VERIFY.md` | How to check a prime, or the program, yourself. |
-| `RECORD.md` | The 58 tests behind this work, each with the verdict it got, failures included. |
+| `RECORD.md` | The 64 tests behind this work, each with the verdict it got, failures included. |
 
 ## The proven primes
 
@@ -60,6 +60,8 @@ Left alone, a hunt for a given number of digits always tests the same numbers. F
     python -m spiral hunt --digits 12000 --default              back to the standard hunt
 
 `spiral/README.md` says what each does and what it costs. With a multiplier the proof still works, but the rule about which primes can divide is lost, so the sieve is weaker; and only 1 + i and its powers keep the card's speed (`python -m spiral multipliers --length 2048` lists them). Each option was tried once at 12,000 digits: the first three gave 10 proven primes the standard hunt does not test, and the multiplier 1 + i gave 2; all were accepted by the separate checker. They are listed in `results/spiral_choices.json`.
+
+If you would rather click than type, `python -m spiral panel` (or a double click on `Start spiral panel.bat` in Windows) opens a control panel in your browser: digits in, the plan and a time estimate out, the four options with a button back to the standard hunt, Start, Stop and Resume, progress, and every number found marked as passed on the card, PROVEN or ACCEPTED. It only starts the commands above and shows which one it started; it is served on your own computer only (127.0.0.1) and needs nothing beyond Python.
 
 It is written for sizes far beyond what one PC can hunt: its arithmetic has been checked against ordinary arithmetic at lengths of half a million and a million digits. Nothing above the sizes in the table has been hunted here. If you have more hardware than we do, this is the part we hope you will use.
 

@@ -1,10 +1,10 @@
 # Record of the tests behind this work
 
-Every experiment had a pass mark and a prediction written down before it was run, by the same person and AI assistant who then ran it (nobody independent registered or witnessed them). This page lists the tests behind what is kept here, with the verdict each one got, failures included. A test whose result missed the letter of its pass mark is counted as failed, even where the thing tested turned out to hold. The pass marks themselves and the full results, in the order things happened, are in `TESTS.md` of the version tagged `full-record-2026-12-03` (tests up to 62) and in `TESTS_63_66.md` here (tests 63 to 66).
+Every experiment had a pass mark and a prediction written down before it was run, by the same person and AI assistant who then ran it (nobody independent registered or witnessed them). This page lists the tests behind what is kept here, with the verdict each one got, failures included. A test whose result missed the letter of its pass mark is counted as failed, even where the thing tested turned out to hold. The pass marks themselves and the full results, in the order things happened, are in `TESTS.md` of the version tagged `full-record-2026-12-03` (tests up to 62) and in `TESTS_63_67.md` here (tests 63 to 67).
 
-**58 tests listed here: 50 passed, 8 failed.**
+**64 tests listed here: 56 passed, 8 failed.**
 
-Test numbers: 36 to 41, the spiral formula, its proof and its first programs; 53, the two-word arithmetic; 60D, the comparison with established software; 63, certificates, the faster proof, the separate checker, the deeper sieve and two hunts; 64, the one program for any size; 65, the program's choices (another starting row, the mirror target, another length); 66, a multiplier, N = |c·z^L − i|²; 2 to 4 and 28, the quadratic with a 69-digit constant (other research).
+Test numbers: 36 to 41, the spiral formula, its proof and its first programs; 53, the two-word arithmetic; 60D, the comparison with established software; 63, certificates, the faster proof, the separate checker, the deeper sieve and two hunts; 64, the one program for any size; 65, the program's choices (another starting row, the mirror target, another length); 66, a multiplier, N = |c·z^L − i|²; 67, the control panel; 2 to 4 and 28, the quadratic with a 69-digit constant (other research).
 
 | Test | Question | Verdict | Outcome |
 |---|---|---|---|
@@ -56,6 +56,12 @@ Test numbers: 36 to 41, the spiral formula, its proof and its first programs; 53
 | 66E | A hunt with the multiplier 1 + i from one command, at 12,000 digits | Pass | 2 found in 2,048 candidates (predicted 1 to 4): 12,056 and 12,033 digits, both proven and accepted by the checker for multipliers; 4.6 minutes |
 | 66F | Did the multiplier move anything else? Self-test and the default hunt again | Pass | Self-test passes; the default hunt tests the same 2,048 candidates and finds the same four primes |
 | 66G | 66A again with the witness chosen so that both programs accept | Pass | 240 of 240 primes get a certificate both accept (9 needed a later witness); no composite proven by either |
+| 67A | The control panel: is its plan the command line's plan? | Pass | Ten cases, 300 to 1,000,000 digits and each option at 12,000: the same arithmetic, length and bounds every time |
+| 67B | Is a hunt started with the panel's Start button the command line's hunt? | Pass | Default hunt, 12,000 digits, 2,048 candidates: the same candidates and the same four primes, each proven and accepted, and shown so on the page; 4.5 minutes |
+| 67C | Stop and resume from the panel | Pass | 512 candidates stopped at 17.65% and resumed: card and GMP agree, but on no prime at all, so the test says little (hence 67F). No hunt left running after the stop. The stop request was sent directly; the button's "are you sure" dialog was not tested |
+| 67D | Does the panel refuse what it should? | Pass | 12 of 12 refused with a plain message and nothing started: bad digits, batch 0, multipliers i, 2 and 3, a negative start row, a second hunt, a request from another web page, and anything not addressed to 127.0.0.1 |
+| 67E | Did the panel move anything else in the program? | Pass | Self-test parts i and ii pass; only the command line file changed, and two files are new |
+| 67F | Stop and resume again, on a hunt whose primes are known | Pass | The default 2,048 candidates stopped at 14.38% and resumed: the same candidates and the same four primes, each proven and accepted |
 | 2A | Does the pattern score predict real primes (quadratics)? | Pass | Rank correlation 0.994 |
 | 2B | Do we beat Euler's n² + n + 41? | Pass | 9.27 against 6.64 |
 | 2C | Is the CPU search a record? | Fail | C = 4.66 against 5.367 (paper scale) |

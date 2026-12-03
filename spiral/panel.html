@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spiral prime hunt</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1e242b; --muted: #59636e; --line: #d8d4cb;
+    --accent: #2b5f8e; --accent-ink: #ffffff; --accent-soft: #e6eef6;
+    --ok: #2d6a3e; --ok-soft: #e5f1e8; --bad: #9a2f2f; --bad-soft: #f7e6e4; --warn: #7d5300; --warn-soft: #f8efd9;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+  header h1 { font-size: 1.6rem; margin: 8px 0 2px; }
+  header p { margin: 0 0 12px; color: var(--muted); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 14px 0; }
+  h2 { font-size: 1.25rem; margin: 0 0 10px; }
+  h3 { font-size: 1.05rem; margin: 18px 0 8px; }
+  label { font-weight: 600; }
+  input[type=text], input[type=number], select { font: inherit; padding: 6px 8px; border: 1px solid #b9b4a9; border-radius: 6px; background: #fff; color: var(--ink); max-width: 100%; }
+  input:focus, select:focus, button:focus, summary:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .digits input { font-size: 1.3rem; width: 11em; }
+  button { font: inherit; padding: 7px 16px; border-radius: 6px; border: 1px solid var(--accent); background: #fff; color: var(--accent); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.stop { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .muted { color: var(--muted); }
+  .small { font-size: .9rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin: 14px 0 8px; }
+  .choice { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .choice p { margin: 4px 0 6px; font-size: .92rem; color: var(--muted); }
+  .choice .opts label { font-weight: 400; margin-right: 12px; }
+  .plan { background: var(--accent-soft); border-radius: 6px; padding: 10px 12px; margin: 10px 0; }
+  .plan ul { margin: 4px 0; padding-left: 20px; }
+  pre { background: #f1efe9; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; font: 13px/1.45 ui-monospace, Consolas, "Courier New", monospace; white-space: pre-wrap; word-break: break-word; margin: 6px 0; }
+  .settings { font-size: .95rem; border-left: 4px solid var(--accent); padding: 4px 10px; margin: 8px 0; }
+  .msg { padding: 8px 12px; border-radius: 6px; margin: 8px 0; }
+  .msg.bad { background: var(--bad-soft); color: var(--bad); }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); }
+  .msg.warn { background: var(--warn-soft); color: var(--warn); }
+  .msg:empty { display: none; }
+  details > summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
+  .adv { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 16px; margin-top: 8px; }
+  .adv div p { margin: 2px 0; font-size: .85rem; color: var(--muted); }
+  .adv input { width: 100%; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 12px; font-size: .85rem; font-weight: 600; background: #eceae4; color: var(--muted); }
+  .pill.running { background: var(--accent-soft); color: var(--accent); }
+  .pill.finished { background: var(--ok-soft); color: var(--ok); }
+  .pill.stopped { background: var(--warn-soft); color: var(--warn); }
+  .pill.failed { background: var(--bad-soft); color: var(--bad); }
+  .bar { height: 12px; background: #e7e4dd; border-radius: 6px; overflow: hidden; margin: 6px 0; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; }
+  .bar.est > div { background: repeating-linear-gradient(45deg, #8eaac4, #8eaac4 6px, #a8bfd3 6px, #a8bfd3 12px); }
+  .primes { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin: 8px 0; }
+  .prime { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: .92rem; }
+  .prime .z { font-weight: 700; font-size: 1.02rem; }
+  .prime dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 4px 0 0; }
+  .prime dt { color: var(--muted); }
+  .prime dd { margin: 0; word-break: break-all; }
+  .good { color: var(--ok); font-weight: 700; }
+  .poor { color: var(--bad); font-weight: 700; }
+  .hunt { border-top: 1px solid var(--line); padding: 10px 0; }
+  .hunt:first-child { border-top: 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 6px 0; }
+  .form label { font-size: .9rem; display: block; }
+  .form input { width: 100%; }
+  code { font: 13px ui-monospace, Consolas, monospace; background: #f1efe9; padding: 1px 4px; border-radius: 4px; word-break: break-all; }
+  @media (max-width: 680px) {
+    .wrap { padding: 8px; }
+    section { padding: 12px; }
+    .choices, .two { grid-template-columns: 1fr; }
+    .digits input { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Spiral prime hunt</h1>
+  <p>A control panel for <code>python -m spiral</code>. It runs on this computer only.</p>
+</header>
+
+<section aria-labelledby="h-card">
+  <h2 id="h-card" class="small" style="font-size:1rem;margin:0">Graphics card</h2>
+  <div id="gpu" class="muted">Looking for the graphics card...</div>
+</section>
+
+<section aria-labelledby="h-choose">
+  <h2 id="h-choose">Choose a hunt</h2>
+  <div class="digits">
+    <label for="digits">How many digits should the primes have?</label><br>
+    <input id="digits" type="text" inputmode="numeric" value="12000" autocomplete="off">
+    <span class="muted small">for example 3000 or 12000</span>
+  </div>
+  <div id="planmsg" class="msg bad" role="alert"></div>
+  <div id="plan" class="plan" aria-live="polite"><span class="muted">Working out the plan...</span></div>
+
+  <div class="choices">
+    <div class="choice">
+      <label for="start">Start row</label>
+      <p>Begin at row S of the grid instead of row 1. Each row gives different numbers, so you can test numbers nobody has tried here.</p>
+      <input id="start" type="number" min="1" step="1" value="1" style="width:9em">
+    </div>
+    <div class="choice">
+      <span style="font-weight:600">Target</span>
+      <p>The mirror half tests the same kind of number seen in a mirror (rows and columns swap), so it finds different primes.</p>
+      <div class="opts" role="radiogroup" aria-label="Target">
+        <label><input type="radio" name="target" value="i" checked> Standard</label>
+        <label><input type="radio" name="target" value="minus-i"> Mirror half</label>
+      </div>
+    </div>
+    <div class="choice">
+      <label for="length">Length L</label>
+      <p>Another length gives the same number of digits from a different size of z. The planner's choice is the fastest.</p>
+      <select id="length"><option value="">Planner's choice (fastest)</option></select>
+    </div>
+    <div class="choice">
+      <label for="mult">Multiplier c</label>
+      <p>Puts a fixed number c in front: N = |c&middot;z<sup>L</sup> &minus; i|<sup>2</sup>. Every c gives its own family of numbers. Only the c listed keep the card's speed.</p>
+      <select id="mult"><option value="">None (the standard formula)</option></select>
+      <div id="multnote" class="muted small"></div>
+    </div>
+  </div>
+  <div class="row">
+    <button id="reset" type="button">Back to default settings</button>
+    <span class="muted small">Sets start row, target, length and multiplier back to the standard hunt.</span>
+  </div>
+  <div class="settings" id="settings">Settings in force: ...</div>
+
+  <details>
+    <summary>Advanced</summary>
+    <div class="adv">
+      <div><label for="batch">Batch size</label><p>Numbers tested at once. Empty: as many as fit on the card, at most 8,192.</p><input id="batch" type="text" inputmode="numeric" placeholder="as many as fit"></div>
+      <div><label for="sieve">Sieve depth</label><p>How far the sieve goes. Empty: 1e12, or 1e9 with a multiplier.</p><input id="sieve" type="text" placeholder="default"></div>
+      <div><label for="ckmin">Checkpoint every (minutes)</label><p>How often the run saves itself so it can be resumed. Decimals are fine, e.g. 0.5.</p><input id="ckmin" type="text" inputmode="decimal" value="10"></div>
+      <div><label for="workers">Processor workers</label><p>How many proofs run side by side on the processor.</p><input id="workers" type="number" min="1" step="1" value="4"></div>
+      <div><label for="folder">Output folder name</label><p>A plain name (letters, digits, _ and -). It goes under <span id="outdir">spiral_out</span>. Empty: a new folder named after the time.</p><input id="folder" type="text" placeholder="new folder" maxlength="64"></div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="h-go">
+  <h2 id="h-go">How long it will take</h2>
+  <div id="est" class="muted">...</div>
+  <div id="tickrow" class="row" style="margin:8px 0" hidden>
+    <label style="font-weight:400"><input id="tick" type="checkbox"> <span id="ticktext"></span></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button id="startbtn" class="primary" type="button">Start the hunt</button>
+    <button id="stopbtn" class="stop" type="button" disabled>Stop</button>
+    <span class="muted small">One run at a time. Stop keeps the last checkpoint, so you can resume.</span>
+  </div>
+  <div id="startmsg" class="msg" role="status"></div>
+  <h3>Resume a stopped hunt</h3>
+  <p class="muted small" style="margin:0 0 6px">These are the checkpoint files found in the results folder. Resuming goes on from the last save.</p>
+  <div class="row">
+    <select id="ckpts" style="flex:1;min-width:0"><option value="">Looking for checkpoint files...</option></select>
+    <button id="resumebtn" type="button">Resume</button>
+  </div>
+  <div id="resmsg" class="msg" role="status"></div>
+</section>
+
+<section aria-labelledby="h-run">
+  <h2 id="h-run">This run</h2>
+  <div id="run"><p class="muted">Nothing has run since the panel started.</p></div>
+</section>
+
+<section aria-labelledby="h-earlier">
+  <h2 id="h-earlier">Earlier hunts</h2>
+  <div class="row" style="margin-bottom:6px"><button id="refresh" type="button">Refresh the list</button><span class="muted small" id="earliercount"></span></div>
+  <div id="earlier" class="muted">Reading the results folder...</div>
+</section>
+
+<section aria-labelledby="h-one">
+  <h2 id="h-one">One number</h2>
+  <p class="muted small" style="margin-top:0">Prove one number N = |c&middot;(a + bi)<sup>L</sup> &minus; i|<sup>2</sup> on the processor, or check its certificate with the separate checker. This counts as the one run at a time.</p>
+  <div class="two">
+    <div>
+      <h3>Prove</h3>
+      <div class="form">
+        <div><label for="pa">a</label><input id="pa" type="text" inputmode="numeric"></div>
+        <div><label for="pb">b</label><input id="pb" type="text" inputmode="numeric"></div>
+        <div><label for="pL">L</label><input id="pL" type="text" inputmode="numeric"></div>
+        <div><label for="pc">Multiplier c1,c2</label><input id="pc" type="text" placeholder="none"></div>
+      </div>
+      <button id="provebtn" type="button">Prove</button>
+      <div id="provemsg" class="msg" role="status"></div>
+    </div>
+    <div>
+      <h3>Check a certificate</h3>
+      <div class="form">
+        <div><label for="ca">a</label><input id="ca" type="text" inputmode="numeric"></div>
+        <div><label for="cb">b</label><input id="cb" type="text" inputmode="numeric"></div>
+        <div><label for="cL">L</label><input id="cL" type="text" inputmode="numeric"></div>
+        <div><label for="cx">Witness x</label><input id="cx" type="text" inputmode="numeric"></div>
+        <div><label for="cc">Multiplier c1,c2</label><input id="cc" type="text" placeholder="none"></div>
+      </div>
+      <button id="checkbtn" type="button">Check</button>
+      <div id="checkmsg" class="msg" role="status"></div>
+    </div>
+  </div>
+  <p class="muted small">The output of a proof or a check appears under "This run".</p>
+</section>
+<p class="muted small">Numbers are never shown in full: a number is named by z, L and c, from which it is rebuilt.</p>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (n === null || n === undefined) ? "?" : Number(n).toLocaleString("en-US");
+let busy = false, lastPlan = null, planTimer = null, planSeq = 0, lastJobId = null, lastJobStatus = null;
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k !== null && k !== undefined) e.append(k instanceof Node ? k : String(k));
+  return e;
+}
+function setMsg(id, text, kind) { const m = $(id); m.textContent = text || ""; m.className = "msg " + (kind || ""); }
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  try {
+    const r = await fetch(path, opt);
+    const d = await r.json();
+    return d;
+  } catch (e) {
+    return { ok: false, error: "The panel's server did not answer. Is its window still open?" };
+  }
+}
+
+function duration(s) {
+  if (s === null || s === undefined) return "?";
+  s = Math.max(0, Math.round(s));
+  if (s < 60) return s + " s";
+  if (s < 3600) return Math.floor(s / 60) + " min " + (s % 60) + " s";
+  return Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min";
+}
+
+// ---------- the four choices ----------
+function fillLengths() {
+  const sel = $("length");
+  for (let k = 4; k <= 26; k++) sel.append(el("option", { value: String(1 << k) }, "L = " + fmt(1 << k)));
+}
+function choices() {
+  return {
+    digits: $("digits").value.trim(), start: $("start").value.trim(),
+    target: document.querySelector("input[name=target]:checked").value,
+    length: $("length").value, multiplier: $("mult").value,
+  };
+}
+function extras() {
+  return { batch: $("batch").value.trim(), sieve_to: $("sieve").value.trim(), checkpoint_minutes: $("ckmin").value.trim(),
+           workers: $("workers").value.trim(), folder: $("folder").value.trim() };
+}
+function schedulePlan() { clearTimeout(planTimer); planTimer = setTimeout(loadPlan, 350); }
+
+async function loadPlan() {
+  const seq = ++planSeq;
+  const c = choices(), x = extras();
+  const qs = new URLSearchParams({ digits: c.digits, start: c.start, target: c.target, length: c.length, multiplier: c.multiplier,
+                                   batch: x.batch, workers: x.workers });
+  $("plan").style.opacity = .55;
+  const d = await api("/api/plan?" + qs.toString());
+  if (seq !== planSeq) return;
+  $("plan").style.opacity = 1;
+  if (!d.ok) {
+    lastPlan = null;
+    setMsg("planmsg", d.error, "bad");
+    $("plan").replaceChildren(el("span", { class: "muted" }, "No plan: nothing will start until this is put right."));
+    $("settings").textContent = "Settings in force: none (the planner refused this).";
+    $("est").textContent = "No estimate without a plan.";
+    $("tickrow").hidden = true;
+    updateButtons();
+    return;
+  }
+  lastPlan = d;
+  setMsg("planmsg", "");
+  const p = d.plan;
+  const kind = p.kind === "one" ? "one word a digit (the faster of the card's two ways of holding a number)"
+                                : "two words a digit (the card's way for larger z; slower)";
+  const plain = el("ul", {},
+    el("li", {}, "Arithmetic on the card: " + kind + "."),
+    el("li", {}, "Length L = " + fmt(p.L) + "."),
+    el("li", {}, "Size of z: about " + fmt(Math.round(p.z_size)) + " (a² + b² from " + fmt(p.nlo) + " to " + fmt(p.nhi) + ")."),
+    el("li", {}, "Grid points of the right size: about " + fmt(p.points) + "."),
+    d.multiplier_used ? el("li", {}, "Multiplier in use: c = " + d.multiplier_used + ".") : null);
+  $("plan").replaceChildren(el("strong", {}, "The plan"), plain,
+    el("div", { class: "small muted" }, "The planner's own words (", el("code", {}, d.command), "):"),
+    el("pre", { id: "plantext" }, d.text.replace(/\s+$/, "")));
+  $("settings").replaceChildren(el("strong", {}, "Settings in force: "), d.settings_line.replace(/^settings:\s*/, ""));
+  fillMultipliers(d);
+  showEstimate(d.estimate, d.tick);
+  updateButtons();
+}
+
+function fillMultipliers(d) {
+  const sel = $("mult"), cur = sel.value, m = d.multipliers;
+  if (!m) return;
+  const kind = d.plan.kind, list = m[kind] || [];
+  const key = m.L + "/" + kind;
+  if (sel.dataset.key !== key) {
+    sel.replaceChildren(el("option", { value: "" }, "None (the standard formula)"));
+    for (const [c1, c2, s] of list) sel.append(el("option", { value: c1 + "," + c2 }, "c = " + s));
+    sel.dataset.key = key;
+    if (cur && list.some(([c1, c2]) => (c1 + "," + c2) === cur)) sel.value = cur;
+    else if (cur) { sel.value = ""; $("multnote").textContent = "The multiplier was set back to none: it does not keep the card's speed at L = " + fmt(m.L) + "."; schedulePlan(); return; }
+  }
+  const tgt = choices().target;
+  $("multnote").textContent = "The list for L = " + fmt(m.L) + ", " + kind + " word" + (kind === "two" ? "s" : "") + " a digit (as `multipliers --length " + m.L + "` gives it)."
+    + (sel.value && tgt === "minus-i" ? " With the mirror target the program uses -c." : "");
+}
+
+function showEstimate(est, tick) {
+  $("est").replaceChildren(el("div", {}, est.text));
+  $("est").className = est.available ? "" : "msg warn";
+  if (tick) {
+    $("tickrow").hidden = false;
+    const t = est.available ? tick + "." : "I understand there is no estimate at this size.";
+    if ($("ticktext").textContent !== t) { $("ticktext").textContent = t; $("tick").checked = false; }
+  } else { $("tickrow").hidden = true; $("tick").checked = false; }
+}
+
+function resetChoices() {
+  $("start").value = "1";
+  document.querySelector("input[name=target][value=i]").checked = true;
+  $("length").value = "";
+  $("mult").value = "";
+  $("multnote").textContent = "";
+  schedulePlan();
+}
+
+function updateButtons() {
+  const needTick = !$("tickrow").hidden && !$("tick").checked;
+  $("startbtn").disabled = busy || !lastPlan || needTick;
+  $("stopbtn").disabled = !busy;
+  $("resumebtn").disabled = busy || !$("ckpts").value;
+  $("provebtn").disabled = busy;
+  $("checkbtn").disabled = busy;
+}
+
+// ---------- start, stop, resume, one number ----------
+async function startHunt() {
+  setMsg("startmsg", "Starting...", "");
+  const body = Object.assign(choices(), extras(), { confirm: $("tick").checked });
+  const d = await api("/api/start", body);
+  if (d.ok) setMsg("startmsg", "Started. The results go to the folder " + d.folder + ".", "ok");
+  else setMsg("startmsg", d.error, "bad");
+  poll();
+}
+async function stopRun() {
+  if (!confirm("Stop the run? The last checkpoint is kept, so a hunt can be resumed from it.")) return;
+  setMsg("startmsg", "Stopping...", "");
+  const d = await api("/api/stop", {});
+  setMsg("startmsg", d.ok ? "Stopped." : d.error, d.ok ? "ok" : "bad");
+  poll(); loadHunts();
+}
+async function resumeHunt() {
+  const f = $("ckpts").value;
+  if (!f) return;
+  setMsg("resmsg", "Starting...", "");
+  const d = await api("/api/resume", { file: f, checkpoint_minutes: $("ckmin").value.trim() });
+  setMsg("resmsg", d.ok ? "Resumed." : d.error, d.ok ? "ok" : "bad");
+  poll();
+}
+async function proveOne() {
+  const d = await api("/api/prove", { a: $("pa").value.trim(), b: $("pb").value.trim(), L: $("pL").value.trim(), multiplier: $("pc").value.trim() });
+  setMsg("provemsg", d.ok ? "Started; see This run." : d.error, d.ok ? "ok" : "bad");
+  poll();
+}
+async function checkOne() {
+  const d = await api("/api/check", { a: $("ca").value.trim(), b: $("cb").value.trim(), L: $("cL").value.trim(), x: $("cx").value.trim(), multiplier: $("cc").value.trim() });
+  setMsg("checkmsg", d.ok ? "Started; see This run." : d.error, d.ok ? "ok" : "bad");
+  poll();
+}
+
+// ---------- primes ----------
+function proofWord(p) {
+  if (p.proof === "PROVEN") return el("span", { class: "good" }, "PROVEN");
+  return el("span", { class: "poor" }, "not proven (" + (p.proof || "not tried") + ")");
+}
+function checkerWord(p) {
+  const w = p.checker || "not run";
+  if (w === "ACCEPTED") return el("span", { class: "good" }, "ACCEPTED");
+  if (w === "REJECTED") return el("span", { class: "poor" }, "REJECTED");
+  return el("span", {}, w.startsWith("not run") ? w : "not run (" + w + ")");
+}
+function primeCard(p) {
+  const dl = el("dl", {});
+  const add = (k, v) => { if (v !== null && v !== undefined) dl.append(el("dt", {}, k), el("dd", {}, v)); };
+  add("L", fmt(p.L));
+  if (p.c) add("Multiplier", "c = " + p.c);
+  add("Digits", fmt(p.digits));
+  add("GMP test", p.gmp === true ? "passed (Fermat, base 3)" : p.gmp === false ? "failed" : "?");
+  add("Proof", proofWord(p));
+  add("Checker", checkerWord(p));
+  add("Witness x", p.x === null || p.x === undefined ? "none" : String(p.x));
+  add("Certificate", p.certificate || (p.proof === "PROVEN" ? "(named when the run ends)" : "none"));
+  if (p.mirror_z) add("Mirror form", "z = " + p.mirror_z[0] + " + " + p.mirror_z[1] + "i with target -i");
+  const head = el("div", { class: "z" }, "z = " + p.a + " + " + p.b + "i");
+  return el("div", { class: "prime" }, head, dl);
+}
+function primesBlock(primes, passed) {
+  const box = el("div", {});
+  if (primes && primes.length) box.append(el("div", { class: "primes" }, ...primes.map(primeCard)));
+  const done = new Set((primes || []).map((p) => p.a + "," + p.b));
+  const waiting = (passed || []).filter((z) => !done.has(z[0] + "," + z[1]));
+  if (waiting.length) box.append(el("p", { class: "small" }, "Passed on the card, not yet proved: " + waiting.map((z) => "z = " + z[0] + " + " + z[1] + "i").join("; ") + "."));
+  return box;
+}
+
+// ---------- this run ----------
+let lastRunKey = null;
+function renderRun(j) {
+  const box = $("run");
+  const key = JSON.stringify(j ? Object.assign({}, j, { seconds: j.status === "running" ? j.seconds : 0 }) : null);
+  if (key === lastRunKey && (!j || j.status !== "running")) return;      // nothing new: leave the page as the reader has it
+  lastRunKey = key;
+  const open = {};
+  for (const d of box.querySelectorAll("details[data-k]")) open[d.dataset.k] = d.open;
+  renderRunInto(box, j);
+  for (const d of box.querySelectorAll("details[data-k]")) if (d.dataset.k in open) d.open = open[d.dataset.k];
+}
+function renderRunInto(box, j) {
+  if (!j) { box.replaceChildren(el("p", { class: "muted" }, "Nothing has run since the panel started.")); return; }
+  const words = { running: "Running", finished: "Finished", stopped: "Stopped", failed: j.kind === "prove" || j.kind === "check" ? "Ended" : "Error" };
+  const kids = [el("div", { class: "row" }, el("strong", {}, j.title), el("span", { class: "pill " + j.status }, words[j.status] || j.status))];
+  kids.push(el("p", { style: "margin:6px 0" }, el("strong", {}, "Now: " + j.phase + ". "), j.detail || ""));
+  if (j.kind === "hunt" || j.kind === "resume") {
+    if (j.status === "running" && j.phase === "Testing on the card") {
+      const havePct = j.percent !== null && j.percent !== undefined;
+      const haveEst = j.estimated_percent !== null && j.estimated_percent !== undefined;
+      if (havePct && (!haveEst || j.percent >= j.estimated_percent)) {
+        kids.push(el("div", { class: "bar" }, el("div", { style: "width:" + j.percent + "%" })));
+        kids.push(el("p", { class: "small", style: "margin:0" }, j.percent.toFixed(2) + "% of the squarings done, as the program last said" +
+          (j.minutes_left !== null && j.minutes_left !== undefined ? "; about " + j.minutes_left + " minutes left then." : ".")));
+      } else if (!haveEst) {
+        kids.push(el("p", { class: "small muted", style: "margin:0" }, "The program says how far it has got every 5 minutes, and at each checkpoint. No figure yet, and no earlier measurement to estimate from."));
+      } else {
+        kids.push(el("div", { class: "bar est" }, el("div", { style: "width:" + j.estimated_percent + "%" })));
+        kids.push(el("p", { class: "small", style: "margin:0" }, "About " + Math.round(j.estimated_percent) + "% done: an estimate from earlier speeds on this PC. " +
+          "The program gives its own figure every 5 minutes and at each checkpoint." +
+          (j.percent !== null && j.percent !== undefined ? " Its last figure: " + j.percent.toFixed(2) + "%." : "")));
+      }
+    }
+    const facts = [];
+    if (j.candidates) facts.push(fmt(j.candidates) + " numbers in the batch");
+    if (j.checkpoint_saves) facts.push(j.checkpoint_saves + " checkpoint" + (j.checkpoint_saves > 1 ? "s" : "") + " written");
+    if (j.passed && j.passed.length) facts.push(j.passed.length + " passed on the card");
+    if (facts.length) kids.push(el("p", { class: "small", style: "margin:4px 0" }, facts.join("; ") + "."));
+  }
+  kids.push(el("p", { class: "small muted", style: "margin:4px 0" }, "Started " + j.started + "; " + (j.status === "running" ? "running for " : "took ") + duration(j.seconds) + "."));
+  if (j.settings_line) kids.push(el("p", { class: "small", style: "margin:4px 0" }, j.settings_line));
+  if ((j.primes && j.primes.length) || (j.passed && j.passed.length)) {
+    kids.push(el("h3", {}, "Numbers found in this run"));
+    kids.push(primesBlock(j.primes, j.passed));
+  } else if ((j.kind === "hunt" || j.kind === "resume") && j.status !== "running") {
+    kids.push(el("p", {}, "No number passed on the card in this run."));
+  }
+  if (j.result_json_name) kids.push(el("p", { class: "small muted" }, "Result file: " + j.result_json_name));
+  kids.push(el("details", { "data-k": "cmd" }, el("summary", {}, "The command"), el("pre", {}, j.command)));
+  const tail = (j.log || []).slice(-25).join("\n");
+  kids.push(el("details", { open: "", "data-k": "log" }, el("summary", {}, "The last lines of its output"), el("pre", {}, tail || "(nothing yet)")));
+  box.replaceChildren(...kids);
+}
+
+// ---------- earlier hunts and checkpoints ----------
+function settingsWords(h) {
+  const parts = [];
+  parts.push(h.target === "-i" ? "mirror half (target -i)" : "standard target");
+  parts.push("rows from " + fmt(h.start || 1));
+  parts.push(h.length_chosen ? "length L = " + fmt(h.length_chosen) + " by choice" : "length chosen by the planner");
+  parts.push(h.multiplier ? "multiplier c = " + h.multiplier : "no multiplier");
+  return parts.join("; ");
+}
+function renderHunts(list) {
+  const box = $("earlier");
+  box.className = "";
+  $("earliercount").textContent = list.length ? list.length + " result file" + (list.length > 1 ? "s" : "") + ", newest first" : "";
+  if (!list.length) { box.replaceChildren(el("p", { class: "muted" }, "No hunt result files yet.")); return; }
+  box.replaceChildren(...list.map((h, i) => {
+    const sum = el("summary", {}, fmt(h.digits) + " digits, L = " + fmt(h.L) + (h.multiplier ? ", c = " + h.multiplier : "") +
+      " — " + (h.proven ?? 0) + " proven — started " + (h.started || "?"));
+    const lines = [
+      el("p", { class: "small", style: "margin:4px 0" }, "Settings: " + settingsWords(h) + "; " + (h.kind === "one" ? "one word" : "two words") + " a digit."),
+      el("p", { class: "small", style: "margin:4px 0" },
+        "Tested " + fmt(h.tested) + " on the card in " + duration(h.test_seconds) + "; " + h.passed.length + " passed on the card; " +
+        (h.proven ?? 0) + " proven; " + (h.accepted ?? 0) + " accepted by the separate checker." +
+        (h.finished ? " Finished " + h.finished + ", " + duration(h.total_seconds) + " in all." : " The processor stage did not finish.")),
+      el("p", { class: "small muted", style: "margin:4px 0" }, "File: " + h.file),
+      primesBlock(h.primes, h.passed)];
+    const d = el("details", {}, sum, ...lines);
+    if (i === 0) d.open = true;
+    return el("div", { class: "hunt" }, d);
+  }));
+}
+function renderCheckpoints(list) {
+  const sel = $("ckpts"), cur = sel.value;
+  sel.replaceChildren();
+  if (!list.length) { sel.append(el("option", { value: "" }, "No checkpoint files found")); updateButtons(); return; }
+  sel.append(el("option", { value: "" }, "Choose a checkpoint file (" + list.length + ")"));
+  for (const c of list) {
+    const t = fmt(c.digits) + " digits, L = " + fmt(c.L) + (c.multiplier ? ", c = " + c.multiplier : "") + ": " + c.percent.toFixed(2) +
+      "% done, saved " + c.saved + (c.finished ? " (this hunt finished later; resuming repeats the last part)" : "") + " — " + c.file;
+    sel.append(el("option", { value: c.file }, t));
+  }
+  if (list.some((c) => c.file === cur)) sel.value = cur;
+  updateButtons();
+}
+async function loadHunts() {
+  const d = await api("/api/hunts");
+  if (!d.ok) { $("earlier").textContent = d.error; return; }
+  renderHunts(d.hunts);
+  renderCheckpoints(d.checkpoints);
+}
+
+// ---------- state ----------
+function renderGpu(g) {
+  if (!g || !g.found) { $("gpu").textContent = "No NVIDIA graphics card was found (nvidia-smi did not answer). A hunt needs one; proving or checking one number does not."; return; }
+  $("gpu").textContent = g.name + ": " + fmt(g.memory_mb) + " MB memory, " + fmt(g.used_mb) + " MB in use; " + g.load + "% busy right now.";
+}
+let pollTimer = null;
+async function poll() {
+  clearTimeout(pollTimer);
+  const d = await api("/api/state");
+  if (d.ok) {
+    renderGpu(d.gpu);
+    $("outdir").textContent = d.out;
+    busy = d.busy;
+    renderRun(d.job);
+    if (d.job && (d.job.id !== lastJobId || d.job.status !== lastJobStatus)) {
+      if (lastJobStatus === "running" && d.job.status !== "running") { loadHunts(); schedulePlan(); }
+      lastJobId = d.job.id; lastJobStatus = d.job.status;
+    }
+    updateButtons();
+  }
+  pollTimer = setTimeout(poll, busy ? 1500 : 5000);
+}
+
+fillLengths();
+for (const id of ["digits", "start", "batch", "workers"]) $(id).addEventListener("input", schedulePlan);
+for (const id of ["length", "mult"]) $(id).addEventListener("change", () => { $("multnote").textContent = ""; schedulePlan(); });
+for (const r of document.querySelectorAll("input[name=target]")) r.addEventListener("change", schedulePlan);
+$("tick").addEventListener("change", updateButtons);
+$("ckpts").addEventListener("change", updateButtons);
+$("reset").addEventListener("click", resetChoices);
+$("startbtn").addEventListener("click", startHunt);
+$("stopbtn").addEventListener("click", stopRun);
+$("resumebtn").addEventListener("click", resumeHunt);
+$("provebtn").addEventListener("click", proveOne);
+$("checkbtn").addEventListener("click", checkOne);
+$("refresh").addEventListener("click", loadHunts);
+loadPlan(); loadHunts(); poll();
+</script>
+</body>
+</html>

@@ -64,6 +64,10 @@ def main(argv=None):
     s = sub.add_parser("resume", help="continue a run from its checkpoint file")
     s.add_argument("file")
     s.add_argument("--checkpoint-minutes", type=float, default=None)
+    s = sub.add_parser("panel", help="a control panel in the browser, on this computer only (127.0.0.1)")
+    s.add_argument("--port", type=int, default=8795)
+    s.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    s.add_argument("--out", default="spiral_out", help="the results folder the panel works in (default spiral_out)")
     s = sub.add_parser("_start-test")                          # used by resume-test only
     for k in ("cand", "ckpt", "verd", "kind", "L", "minutes"):
         s.add_argument(k)
@@ -195,6 +199,9 @@ def main(argv=None):
         from .hunt import resume
         resume(args.file, args.checkpoint_minutes)
         return 0
+    if args.cmd == "panel":
+        from .panel import serve
+        return serve(port=args.port, open_browser=not args.no_browser, out=args.out)
     if args.cmd == "_start-test":
         from .checks import start_test
         start_test(args.cand, args.ckpt, args.verd, args.kind, args.L, args.minutes)

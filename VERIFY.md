@@ -39,7 +39,7 @@ or `python -m spiral check A B L X --multiplier C1,C2`.
 
     python -m spiral hunt --digits 12000 --batch 2048
 
-finds, proves, certifies and checks a few primes of 12,000 digits in under ten minutes on our PC.
+finds, proves, certifies and checks a few primes of 12,000 digits in under ten minutes on our PC. `python -m spiral panel` starts the same hunt from a page in the browser; with the panel running, `python tools/check_round57.py 67A 8795` compares its plans with the command line's and `python tools/check_round57.py 67D 8795` tries what it must refuse (that one starts a small hunt and stops it).
 
 ## 5. Two questions we cannot settle ourselves
 
