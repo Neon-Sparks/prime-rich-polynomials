@@ -18,7 +18,7 @@ Its odd prime factors are either 1 more than a multiple of 4L, or they appear sq
 | `paper/Spiral_formula_paper.pdf` | Mathematicians and programmers. |
 | `spiral/README.md` | Anyone who wants to run the program. |
 | `VERIFY.md` | How to check a prime, or the program, yourself. |
-| `RECORD.md` | The 57 tests behind this work, each with the verdict it got, failures included. |
+| `RECORD.md` | The 58 tests behind this work, each with the verdict it got, failures included. |
 
 ## The proven primes
 
@@ -26,6 +26,9 @@ Each prime has a certificate of four small numbers: a, b, L and a witness x. The
 
 | Prime | Digits | Certificate (a, b, L, x) | Proof, minutes | Separate checker |
 |---|---|---|---|---|
+| \|(4891 + 5i)^8192 − i\|² | 60,448 | 4891, 5, 8192, 4 | 44 | accepted |
+| \|(4789 + 33i)^8192 − i\|² | 60,298 | 4789, 33, 8192, 6 | 44 | accepted |
+| \|(4629 + 77i)^8192 − i\|² | 60,057 | 4629, 77, 8192, 4 | 44 | accepted |
 | \|(21 + 711i)^8192 − i\|² | 46,729 | 21, 711, 8192, 2 | 19 | accepted |
 | \|(306 + 598i)^8192 − i\|² | 46,321 | 306, 598, 8192, 4 | 18 | accepted |
 | \|(526 + 24i)^8192 − i\|² | 44,589 | 526, 24, 8192, 4 | 25 | accepted |
@@ -78,7 +81,7 @@ The project also found a quadratic n² + n + A, with the 69-digit number
 
 whose Hardy–Littlewood constant lies between 5.8325 and 5.8515, above the largest published value we know of, on the assumption of the Riemann hypothesis for one Dirichlet L-function. It is separate from the spiral work and does not help a prime hunt. It was built, not met by chance: A was first made to avoid every prime up to 131 by construction (an old idea, not ours), and the graphics card then searched what was left for ten minutes and kept the best. The paper's Section 10 and `other_research/README.md` give the steps; `other_research/` also holds the independent check.
 
-Other numbers from the project are listed there too. Its longest proven primes are not spiral primes: 2^200580 − 111·2^100290 + 1 (60,381 digits) and 2^199410 + 399·2^99705 + 1 (60,029 digits), found with our own program and also proved by an established one. There are 17 more of that shape near 26,000 digits, seven proven primes of about 21,000 digits from a relative of the spiral formula, four probable primes of about 35,000 digits from a second relative that has no proof, and formulas of degree 4, 8 and 16 that are richer in primes than the quadratic.
+Other numbers from the project are listed there too. It proved two primes of another shape: 2^200580 − 111·2^100290 + 1 (60,381 digits) and 2^199410 + 399·2^99705 + 1 (60,029 digits), found with our own program and also proved by an established one. There are 17 more of that shape near 26,000 digits, seven proven primes of about 21,000 digits from a relative of the spiral formula, four probable primes of about 35,000 digits from a second relative that has no proof, and formulas of degree 4, 8 and 16 that are richer in primes than the quadratic.
 
 ## Earlier versions
 

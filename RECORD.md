@@ -2,7 +2,7 @@
 
 Every experiment had a pass mark and a prediction written down before it was run, by the same person and AI assistant who then ran it (nobody independent registered or witnessed them). This page lists the tests behind what is kept here, with the verdict each one got, failures included. A test whose result missed the letter of its pass mark is counted as failed, even where the thing tested turned out to hold. The pass marks themselves and the full results, in the order things happened, are in `TESTS.md` of the version tagged `full-record-2026-12-03` (tests up to 62) and in `TESTS_63_66.md` here (tests 63 to 66).
 
-**57 tests listed here: 49 passed, 8 failed.**
+**58 tests listed here: 50 passed, 8 failed.**
 
 Test numbers: 36 to 41, the spiral formula, its proof and its first programs; 53, the two-word arithmetic; 60D, the comparison with established software; 63, certificates, the faster proof, the separate checker, the deeper sieve and two hunts; 64, the one program for any size; 65, the program's choices (another starting row, the mirror target, another length); 66, a multiplier, N = |c·z^L − i|²; 2 to 4 and 28, the quadratic with a 69-digit constant (other research).
 
@@ -38,6 +38,7 @@ Test numbers: 36 to 41, the spiral formula, its proof and its first programs; 53
 | 63B | A proof routine working in the Gaussian integers: same verdicts, and faster? | Pass | 300 of 300 primes proven, 0 of 300 composites; 1.69 and 1.67 times faster than the old routine at about 24,000 digits |
 | 63C | A deeper sieve on the graphics card, to a trillion: right, and worth its cost? | Pass | 5,036 of 25,535 candidates struck, every strike a true divisor, none missed in 200 sampled; 6 seconds against 2,161 seconds of testing saved |
 | 63D | A hunt just under 47,000 digits: at least one prime, confirmed, proven and accepted by the separate checker? | Pass | 2 found in 8,192 candidates (predicted 3 or 4): 46,729 and 46,321 digits, both proven and both accepted by the checker |
+| 63E | A hunt at 60,000 digits with two words a digit and the deeper sieve: at least one prime, confirmed, proven and accepted by the separate checker? | Pass | 3 found in 7,940 candidates (predicted about 3): 60,448, 60,298, 60,057 digits, all proven, 3 of 3 accepted by the checker; 3.2 hours on the card |
 | 63F | The checker with an N − 1 branch for the axes and diagonals | Pass | 300 of 300 certificates accepted, 0 of 300 composites; on 6,000 axis and diagonal numbers it accepts exactly the 381 primes |
 | 64A | One program for any size: same answers as the programs it replaces? | Pass | 0 of 1,600 steps differ from ordinary arithmetic; verdicts equal to GMP on 44,000 candidates; exactly the six known primes pass in a sample of 256; sieves exact |
 | 64B | Stopped twice and resumed from its checkpoint: same result? | Pass | Verdicts and saved digit strings identical to the unbroken run |

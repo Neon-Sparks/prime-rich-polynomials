@@ -35,7 +35,7 @@ None of these belongs to the spiral family and none is claimed as new mathematic
 
 | Number | What it is | How it was confirmed | Result file |
 |---|---|---|---|
-| 2^200580 − 111·2^100290 + 1 | Proven prime of 60,381 digits, the longest of the project | The test 3^((N−1)/2) ≡ −1 (mod N), which is a proof for this shape, on the graphics card and again with GMP; also proved by the established program PRST | `gpu_roof_slot.json` |
+| 2^200580 − 111·2^100290 + 1 | Proven prime of 60,381 digits, the longest of this shape | The test 3^((N−1)/2) ≡ −1 (mod N), which is a proof for this shape, on the graphics card and again with GMP; also proved by the established program PRST | `gpu_roof_slot.json` |
 | 2^199410 + 399·2^99705 + 1 | Proven prime of 60,029 digits | the same | `gpu_roof_slot.json` |
 | 17 more of the shape 2^(2m) − k·2^m + 1 | Proven primes of 25,682 to 26,645 digits | the same | `gpu_roof_slot.json` |
 | abs(z(z + 1)⋯(z + 3299) − i)² for seven z | Seven proven primes of 20,551 to 21,032 digits, from a relative of the spiral formula | GMP's Fermat test, PARI's BPSW test and our proof with the curve y² = x³ − x; no separate checker was written for this family | `gpu_step.json` |
@@ -47,11 +47,11 @@ The 182-digit A:
 
     32168757970967388083407491027557196374669777735806352600851558098322671430803318027519907677861445595224064382678820165097460713296573047747626522665003472397786505717245592571118281
 
-Anyone with PARI/GP can repeat the proof of the longest prime (several minutes on one core); the answer is 1:
+Anyone with PARI/GP can repeat the proof of the first row (several minutes on one core); the answer is 1:
 
     N = 2^200580 - 111*2^100290 + 1; Mod(3, N)^((N-1)/2) == -1
 
-Primes of the neighbouring shape k·2^n + 1 with millions of digits have been found by large shared projects; ours are small beside those and are recorded only as this project's longest. The programs are in the tagged versions: `gpu/gpu_roof_slot.py` and `checks/certify_woven.py` in `four-results-2026-12-03`, `gpu/gpu_step.py` and `formulas/step_proof.py`, and for the space spiral `gpu/gpu_space.py`, `formulas/space_spiral.py` and `formulas/space_proof.py`, in `full-record-2026-12-03`.
+Primes of the neighbouring shape k·2^n + 1 with millions of digits have been found by large shared projects; ours are small beside those and are recorded only as this project's longest of that shape. The programs are in the tagged versions: `gpu/gpu_roof_slot.py` and `checks/certify_woven.py` in `four-results-2026-12-03`, `gpu/gpu_step.py` and `formulas/step_proof.py`, and for the space spiral `gpu/gpu_space.py`, `formulas/space_spiral.py` and `formulas/space_proof.py`, in `full-record-2026-12-03`.
 
 ## The spiral family, in one place
 

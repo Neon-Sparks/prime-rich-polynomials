@@ -9,7 +9,7 @@ The certificates are in `results/spiral_certificates.json`: four numbers a, b, L
     \r spiral/verify_spiral.gp
     verify_spiral(793, 9, 4096, 4)
 
-The answer is 1 for "proven prime" and 0 for a refusal, with one line saying why. This one takes about ten minutes; the largest takes about forty. The script is about 220 lines and states at its top exactly which theorem it relies on. It does not use PARI's built-in curve arithmetic, and its header says why.
+The answer is 1 for "proven prime" and 0 for a refusal, with one line saying why. This one takes about ten minutes; the largest ones take over an hour. The script is about 220 lines and states at its top exactly which theorem it relies on. It does not use PARI's built-in curve arithmetic, and its header says why.
 
 What the script checks: it rebuilds N = |(a + bi)^L − i|², takes the curve Y² = X³ − w²X with w = x³ − x and the point (wx, w²), and shows that the point has so many multiples modulo every prime factor of N that every prime factor must exceed the square root of N. On the axes and diagonals, where that argument cannot work, it uses the classical N − 1 proof.
 

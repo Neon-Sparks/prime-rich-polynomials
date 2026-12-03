@@ -2,6 +2,48 @@
   "what": "Certificates for primes N = |(a + b i)^L - i|^2: the four numbers a, b, L, x. Check one with checks/verify_spiral.gp.",
   "certificates": [
     {
+      "a": 4891,
+      "b": 5,
+      "L": 8192,
+      "x": 4,
+      "digits": 60448,
+      "form": "|(4891 + 5i)^8192 - i|^2",
+      "proved_by": "formulas/spiral_cert.py prove_gauss",
+      "proof_seconds": 2629.3,
+      "found_in": "gpu_spiral_deep_63E.json",
+      "checker": "ACCEPTED",
+      "checker_accepted": true,
+      "checker_seconds": 4169.6
+    },
+    {
+      "a": 4789,
+      "b": 33,
+      "L": 8192,
+      "x": 6,
+      "digits": 60298,
+      "form": "|(4789 + 33i)^8192 - i|^2",
+      "proved_by": "formulas/spiral_cert.py prove_gauss",
+      "proof_seconds": 2617.6,
+      "found_in": "gpu_spiral_deep_63E.json",
+      "checker": "ACCEPTED",
+      "checker_accepted": true,
+      "checker_seconds": 4153.0
+    },
+    {
+      "a": 4629,
+      "b": 77,
+      "L": 8192,
+      "x": 4,
+      "digits": 60057,
+      "form": "|(4629 + 77i)^8192 - i|^2",
+      "proved_by": "formulas/spiral_cert.py prove_gauss",
+      "proof_seconds": 2617.2,
+      "found_in": "gpu_spiral_deep_63E.json",
+      "checker": "ACCEPTED",
+      "checker_accepted": true,
+      "checker_seconds": 4136.9
+    },
+    {
       "a": 21,
       "b": 711,
       "L": 8192,

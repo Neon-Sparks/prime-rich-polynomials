@@ -1,0 +1,88 @@
+{
+  "L": 8192,
+  "window": [
+    4594,
+    400,
+    1,
+    130
+  ],
+  "check": {
+    "steps": 200,
+    "wrong": 0,
+    "unsettled_carries": 0,
+    "reference_values_also_by_horner": 9,
+    "the_two_routes_differ": 0
+  },
+  "left_by_first_sieve": 10890,
+  "left_to_1e12": 8631,
+  "deep_sieve_seconds": 2.6323993999685626,
+  "deep_primes": 2283577,
+  "primes": [
+    {
+      "a": 4891,
+      "b": 5,
+      "form": "|(4891 + 5i)^8192 - i|^2",
+      "digits": 60448,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "witness_x": 4,
+      "proof_seconds": 2629.2523266000208,
+      "proven": true,
+      "checker": "ACCEPTED",
+      "checker_accepted": true,
+      "checker_seconds": 4169.6
+    },
+    {
+      "a": 4789,
+      "b": 33,
+      "form": "|(4789 + 33i)^8192 - i|^2",
+      "digits": 60298,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "witness_x": 6,
+      "proof_seconds": 2617.572654299991,
+      "proven": true,
+      "checker": "ACCEPTED",
+      "checker_accepted": true,
+      "checker_seconds": 4153.0
+    },
+    {
+      "a": 4629,
+      "b": 77,
+      "form": "|(4629 + 77i)^8192 - i|^2",
+      "digits": 60057,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "witness_x": 4,
+      "proof_seconds": 2617.169300199981,
+      "proven": true,
+      "checker": "ACCEPTED",
+      "checker_accepted": true,
+      "checker_seconds": 4136.9
+    }
+  ],
+  "tests_per_second_measured": 0.9144683926691116,
+  "further_step_cost_estimate": 22.206589999841526,
+  "further_step_saving_estimate": 689.0930853439125,
+  "further_step_seconds": 21.060764300025767,
+  "sieved_to": 10000000000000,
+  "tested": 7940,
+  "digits": [
+    60002,
+    60597
+  ],
+  "seconds": 11612.346870999987,
+  "tests_per_second": 0.6837549797818134,
+  "found_by_gpu": 3,
+  "unsettled_carries": 0,
+  "proven": 3,
+  "proof_routine": "spiral_cert.prove_gauss (63B)",
+  "separate_checker": {
+    "accepted": 3,
+    "of": 3
+  },
+  "verdict": "PASS"
+}
