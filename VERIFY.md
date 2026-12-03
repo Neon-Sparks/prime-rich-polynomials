@@ -21,11 +21,19 @@ What the script checks: it rebuilds N = |(a + bi)^L − i|², takes the curve Y�
 
     python -m spiral prove 793 9 4096
 
+A prime found with a multiplier c = c1 + c2·i has a certificate of six numbers and its own script, `spiral/verify_spiral_c.gp`:
+
+    \r spiral/verify_spiral_c.gp
+    verify_spiral_c(a, b, L, c1, c2, x)
+
+or `python -m spiral check A B L X --multiplier C1,C2`.
+
 ## 3. The program's own tests (needs an NVIDIA card and CuPy)
 
     python -m spiral selftest       every squaring and every verdict against ordinary arithmetic (GMP), both sieves against a plain check
     python -m spiral resume-test    a run killed twice and resumed gives the same answers as an unbroken run
     python -m spiral bigstep        the arithmetic at half a million and a million digits, and the planner's table
+    python -m spiral choices-test   the mirror target on the processor only: the identity, and proofs of 60 small mirror primes
 
 ## 4. The whole path
 

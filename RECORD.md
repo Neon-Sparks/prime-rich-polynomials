@@ -1,10 +1,10 @@
 # Record of the tests behind this work
 
-Every experiment had a pass mark and a prediction written down before it was run, by the same person and AI assistant who then ran it (nobody independent registered or witnessed them). This page lists the tests behind what is kept here, with the verdict each one got, failures included. A test whose result missed the letter of its pass mark is counted as failed, even where the thing tested turned out to hold. The pass marks themselves and the full results, in the order things happened, are in `TESTS.md` of the version tagged `full-record-2026-12-03` (tests up to 62) and in `TESTS_63_64.md` here (tests 63 and 64).
+Every experiment had a pass mark and a prediction written down before it was run, by the same person and AI assistant who then ran it (nobody independent registered or witnessed them). This page lists the tests behind what is kept here, with the verdict each one got, failures included. A test whose result missed the letter of its pass mark is counted as failed, even where the thing tested turned out to hold. The pass marks themselves and the full results, in the order things happened, are in `TESTS.md` of the version tagged `full-record-2026-12-03` (tests up to 62) and in `TESTS_63_66.md` here (tests 63 to 66).
 
-**46 tests listed here: 39 passed, 7 failed.**
+**57 tests listed here: 49 passed, 8 failed.**
 
-Test numbers: 36 to 41, the spiral formula, its proof and its first programs; 53, the two-word arithmetic; 60D, the comparison with established software; 63, certificates, the faster proof, the separate checker, the deeper sieve and two hunts; 64, the one program for any size; 2 to 4 and 28, the quadratic with a 69-digit constant (other research).
+Test numbers: 36 to 41, the spiral formula, its proof and its first programs; 53, the two-word arithmetic; 60D, the comparison with established software; 63, certificates, the faster proof, the separate checker, the deeper sieve and two hunts; 64, the one program for any size; 65, the program's choices (another starting row, the mirror target, another length); 66, a multiplier, N = |c·z^L − i|²; 2 to 4 and 28, the quadratic with a 69-digit constant (other research).
 
 | Test | Question | Verdict | Outcome |
 |---|---|---|---|
@@ -44,6 +44,17 @@ Test numbers: 36 to 41, the spiral formula, its proof and its first programs; 53
 | 64C | Is the arithmetic right at lengths this PC cannot hunt at? | Pass | One squaring each at about 300,000 to 1,650,000 digits agrees with GMP; the planner gives a valid plan for 30,000 to 10,000,000 digits. No hunt at those sizes was run |
 | 64D | Find, prove, certify and check from one command, in under 15 minutes? | Pass | 4 primes of 12,013 to 12,065 digits found, proven and accepted by the separate checker in 7.6 minutes |
 | 64E | Is the one program any slower than those it replaces? | Pass | 9.768 against 9.770 tests a second (one word), 3.204 against 3.220 (two words) |
+| 65A | The program's choices: is the target −i the mirror of the target i, do the targets 1 and −1 always split, and does one length ever give the same number twice? | Pass | 3,480 small cases, none wrong; no number twice at one length. Across lengths numbers do repeat (the number at 2L for z is the number at L for z²), which a first wording of ours missed |
+| 65B | Are primes of the mirror half proven and accepted like any other? | Pass | 60 of 60 primes of 80 to 335 digits proven and accepted by the separate checker; 0 of 60 composites proven |
+| 65C | The choices on the card: a hunt at 12,000 digits with each option, and back to default | Pass | Mirror target 4 primes, start at row 301 3 primes, length 1,024 3 primes, all proven and accepted; card and GMP agree on all 2,048 mirror candidates; with `--default` the same 2,048 candidates and the same four primes as before |
+| 65D | Did the change move anything else? The program's self-test again | Pass | 1,600 squarings exact, verdicts equal to GMP on 44,000 candidates, exactly the six known primes pass |
+| 66A | A multiplier c in front of z^L: does our proof work, and does the separate checker accept every certificate? | Fail | Our proof: 240 of 240 small primes, 0 of 240 composites. The checker accepted 231 of the 240: its form of the criterion is the stricter one, so a witness ours accepts can be refused by it |
+| 66B | Which multipliers keep the card's fast arithmetic? | Pass | 1 + i at every length tried; the others that qualify are its powers with either sign (we had expected them scattered) |
+| 66C | The sieve that tries every prime: right, and how much does it leave? | Pass | 25,423,491 primes to 10^9 in 16 seconds; 2,000 strikes checked, all true divisors; share left 0.0885 against 0.0893 predicted (the standard hunt keeps 0.346) |
+| 66D | The mended arithmetic with a multiplier: exact, same verdicts as GMP, and no more than 3% slower? | Pass | 6,400 squarings exact with four multipliers; verdicts equal to GMP on 8,000 candidates; 10.092 against 10.327 tests a second (2.3% slower, one measurement each) |
+| 66E | A hunt with the multiplier 1 + i from one command, at 12,000 digits | Pass | 2 found in 2,048 candidates (predicted 1 to 4): 12,056 and 12,033 digits, both proven and accepted by the checker for multipliers; 4.6 minutes |
+| 66F | Did the multiplier move anything else? Self-test and the default hunt again | Pass | Self-test passes; the default hunt tests the same 2,048 candidates and finds the same four primes |
+| 66G | 66A again with the witness chosen so that both programs accept | Pass | 240 of 240 primes get a certificate both accept (9 needed a later witness); no composite proven by either |
 | 2A | Does the pattern score predict real primes (quadratics)? | Pass | Rank correlation 0.994 |
 | 2B | Do we beat Euler's n² + n + 41? | Pass | 9.27 against 6.64 |
 | 2C | Is the CPU search a record? | Fail | C = 4.66 against 5.367 (paper scale) |

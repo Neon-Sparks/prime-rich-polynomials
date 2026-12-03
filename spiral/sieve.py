@@ -110,14 +110,19 @@ class Sieves:
         return cp.asnumpy(alive), cp.asnumpy(factor), used, t_card, t_make
 
 
-def gather(sv, nlo, nhi, want, sieve_to, log=print, max_cells=1 << 24, max_width=1 << 16):
-    """Candidates with nlo <= a^2 + b^2 <= nhi left by both sieves, row band by row band (b = 1 upwards), until there
-    are `want` of them or the quarter ring is used up. Returns (a, b, counts)."""
+def gather(sv, nlo, nhi, want, sieve_to, log=print, max_cells=1 << 24, max_width=1 << 16, start=1, mirror=False):
+    """Candidates with nlo <= a^2 + b^2 <= nhi left by both sieves, row band by row band (b = start upwards, start = 1
+    unless chosen), until there are `want` of them or the quarter ring is used up. Returns (a, b, counts).
+
+    With mirror=True the bands are of columns instead (a = start upwards, b large): the half of the quarter ring on the
+    other side of the diagonal. N(b + ai) = |(a + bi)^L + i|^2, so these are the numbers of the target -i."""
+    if mirror:
+        return _gather_columns(sv, nlo, nhi, want, sieve_to, log, max_cells, start)
     first_to = min(sieve_to, FIRST_TO)
     got_a, got_b = [], []
     total = left1 = left2 = 0
     t_first = t_deep = 0.0
-    B0 = 1
+    B0 = int(start)
     max_cells = int(min(max_cells, max(1 << 16, 24 * want)))   # about twelve admissible points for each candidate wanted
     while sum(len(x) for x in got_a) < want and B0 * B0 <= nhi:
         amax = math.isqrt(nhi - B0 * B0)
@@ -143,6 +148,47 @@ def gather(sv, nlo, nhi, want, sieve_to, log=print, max_cells=1 << 24, max_width
         got_a.append(a)
         got_b.append(b)
         B0 += H
+    a = np.concatenate(got_a) if got_a else np.zeros(0, np.int64)
+    b = np.concatenate(got_b) if got_b else np.zeros(0, np.int64)
+    return a[:want], b[:want], {"grid_points": int(total), "left_by_first_sieve": int(left1), "left_by_both": int(left2),
+                                "first_sieve_to": first_to, "deep_sieve_to": max(sieve_to, first_to), "seconds_first": t_first, "seconds_deep": t_deep}
+
+
+def _gather_columns(sv, nlo, nhi, want, sieve_to, log, max_cells, start, max_rows=4096):
+    """gather() for the mirror half: bands of columns a = start upwards, each over the rows b that put a^2 + b^2 in the
+    ring (at most 4,096 rows of it, from the inner edge, so that the sieve's kernel never walks more rows than it does
+    in the standard hunt). Within a band the candidates are put in order of a, then b."""
+    first_to = min(sieve_to, FIRST_TO)
+    got_a, got_b = [], []
+    total = left1 = left2 = 0
+    t_first = t_deep = 0.0
+    A0 = int(start)
+    max_cells = int(min(max_cells, max(1 << 16, 24 * want)))
+    while sum(len(x) for x in got_a) < want and A0 * A0 <= nhi:
+        bmax = math.isqrt(nhi - A0 * A0)
+        bmin0 = max(1, math.isqrt(max(0, nlo - A0 * A0)))
+        H = min(max_rows, bmax - bmin0 + 1)
+        W = max(1, min(1 << 16, max_cells // max(H, 1)))
+        al = A0 + W - 1
+        bmin = max(1, math.isqrt(max(0, nlo - al * al)))
+        H = min(max_rows, bmax - bmin + 1)
+        if H <= 0:
+            break
+        a, b, fac, _, s1 = sv.first(A0, W, bmin, H, nlo, nhi, first_to)
+        t_first += s1
+        total += len(a)
+        keep = np.nonzero(fac == 0)[0]
+        a, b = a[keep], b[keep]
+        left1 += len(a)
+        if sieve_to > first_to and len(a):
+            alive, _, _, c, m = sv.deep(a, b, first_to, sieve_to, log=log)
+            t_deep += c + m
+            a, b = a[alive == 1], b[alive == 1]
+        left2 += len(a)
+        order = np.lexsort((b, a))                             # by a, then b
+        got_a.append(a[order])
+        got_b.append(b[order])
+        A0 += W
     a = np.concatenate(got_a) if got_a else np.zeros(0, np.int64)
     b = np.concatenate(got_b) if got_b else np.zeros(0, np.int64)
     return a[:want], b[:want], {"grid_points": int(total), "left_by_first_sieve": int(left1), "left_by_both": int(left2),

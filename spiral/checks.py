@@ -430,3 +430,94 @@ def bigstep(out):
     record(out, "64C", res)
     say(f"64C -> {'PASS' if ok else 'FAIL'}")
     return ok
+
+
+# ---------- round 55: the target -i (the mirror half), on the processor only ----------
+def _mirror_job(args):
+    """For one mirror-half point: the package's proof, then the separate checker on its certificate."""
+    from .proof import prove_gauss, run_checker
+    a, b, L = args
+    verdict, x, secs = prove_gauss(a, b, L)
+    return a, b, L, verdict, x, (run_checker(a, b, L, x) if verdict == "PROVEN" else None)
+
+
+def _mirror_composite_job(args):
+    from .proof import prove_gauss
+    a, b, L = args
+    return sum(1 for x in range(2, 12) if prove_gauss(a, b, L, x=x)[0] == "PROVEN")
+
+
+def choices_test(out, workers=4):
+    """65A and 65B of TESTS.md."""
+    from .numbers import zpow
+    t0 = time.perf_counter()
+    ok = True
+    # 65A: the arithmetic of the argument
+    bad_mirror = bad_split = cases = 0
+    for L in (4, 8, 16, 32):
+        for a in range(2, 61):
+            for b in range(1, a):
+                if (a - b) % 2:
+                    continue
+                cases += 1
+                u, v = zpow(a, b, L)
+                s, t = zpow(a, b, L // 2)
+                if u * u + (v + 1) ** 2 != spiral(b, a, L):                                  # |z^L + i|^2 against |(b + ai)^L - i|^2
+                    bad_mirror += 1
+                f1, f2 = (s - 1) ** 2 + t * t, (s + 1) ** 2 + t * t                          # |z^(L/2) - 1|^2, |z^(L/2) + 1|^2
+                g1, g2 = s * s + (t - 1) ** 2, s * s + (t + 1) ** 2                          # |z^(L/2) - i|^2, |z^(L/2) + i|^2
+                if (u - 1) ** 2 + v * v != f1 * f2 or (u + 1) ** 2 + v * v != g1 * g2 or min(f1, f2, g1, g2) <= 1:
+                    bad_split += 1
+    twice, per_L = 0, {}
+    for L in (4, 8, 16, 32):
+        seen = {}
+        for a in range(1, 61):
+            for b in range(1, 61):
+                if a != b and (a - b) % 2 == 0:
+                    seen.setdefault(spiral(a, b, L), []).append((a, b))
+        per_L[L] = len(seen)
+        twice += sum(1 for pts in seen.values() if len(pts) > 1)
+    a_ok = bad_mirror == 0 and bad_split == 0 and twice == 0
+    ok &= a_ok
+    say(f"65A: {cases:,} points and lengths; mirror identity wrong in {bad_mirror}; targets 1 and -1 not split as stated in {bad_split}; "
+        f"numbers appearing twice within one length: {twice} (of {sum(per_L.values()):,} numbers): {'pass' if a_ok else 'FAIL'}")
+    record(out, "65A", {"pass": bool(a_ok), "cases": cases, "mirror_identity_wrong": bad_mirror, "split_wrong": bad_split,
+                        "numbers_per_length": per_L, "appearing_twice": twice})
+    # 65B: the proof and the checker on mirror-half primes
+    try:
+        from cypari import pari
+        pari.allocatemem(10 ** 9, silent=True)
+        prime_of, how = (lambda n: bool(gmpy2.is_prime(n, 5)) and bool(pari.isprime(int(n)))), "PARI isprime (a proof)"
+    except ImportError:
+        prime_of, how = (lambda n: bool(gmpy2.is_prime(n, 40))), "gmpy2 is_prime (cypari is not installed, so no proof and no separate checker)"
+    primes, comps, dig = [], [], []
+    for L in (16, 32, 64):
+        p_here, c_here = [], []
+        for a in range(1, 41):
+            for b in range(300, 421):
+                if (a - b) % 2 or (len(p_here) >= 20 and len(c_here) >= 20):
+                    continue
+                N = spiral(a, b, L)
+                if prime_of(N):
+                    if len(p_here) < 20:
+                        p_here.append((a, b, L))
+                        dig.append(int(digits(N)))
+                elif len(c_here) < 20:
+                    c_here.append((a, b, L))
+        primes += p_here
+        comps += c_here
+    with Pool(workers) as pool:
+        proved = pool.map(_mirror_job, primes)
+        wrongly = pool.map(_mirror_composite_job, comps)
+    n_proven = sum(1 for r in proved if r[3] == "PROVEN")
+    n_accepted = sum(1 for r in proved if r[5] is True)
+    n_wrong = sum(1 for w in wrongly if w)
+    b_ok = len(primes) == 60 and len(comps) == 60 and n_proven == 60 and n_accepted == 60 and n_wrong == 0
+    ok &= b_ok
+    say(f"65B: {len(primes)} mirror-half primes ({min(dig)} to {max(dig)} digits, primality by {how}): {n_proven} PROVEN, {n_accepted} accepted by the "
+        f"separate checker, largest witness x = {max(r[4] for r in proved if r[4])}; {len(comps)} composites, {n_wrong} proven with x = 2 to 11: "
+        f"{'pass' if b_ok else 'FAIL'}")
+    record(out, "65B", {"pass": bool(b_ok), "primes": len(primes), "proven": n_proven, "accepted": n_accepted, "composites": len(comps),
+                        "composites_proven": n_wrong, "digits": [min(dig), max(dig)], "primality_by": how,
+                        "first_primes": [list(r[:3]) + [r[4]] for r in proved[:6]], "seconds": round(time.perf_counter() - t0, 1)})
+    return ok

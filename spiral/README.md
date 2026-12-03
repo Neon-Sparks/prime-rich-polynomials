@@ -37,10 +37,74 @@ you give `--out`.
 | `selftest` | Checks the card's arithmetic, its verdicts and the sieves against ordinary arithmetic | `python -m spiral selftest` |
 | `resume-test` | Stops a test twice, resumes it, and checks the answers match an unbroken run | `python -m spiral resume-test` |
 | `bigstep` | Checks the arithmetic at lengths of half a million and a million digits, and prints the planner's table | `python -m spiral bigstep` |
+| `choices-test` | Checks the mirror target on the processor: the identity above, and proofs of 60 small mirror primes | `python -m spiral choices-test` |
+| `multipliers` | Lists the multipliers c that keep the card's speed at a length L | `python -m spiral multipliers --length 2048` |
 
 Options of `hunt`: `--batch N` (numbers tested at once; by default as many as fit in the card's free memory, at most
 8,192), `--sieve-to X` (how far the sieves go, default 1e12), `--out DIR`, `--checkpoint-minutes M` (default 10),
 `--workers K` (processor workers for the proofs, default 4).
+
+## Choosing your own numbers
+
+Left alone, `hunt` always starts in the same place for a given number of digits, so two people who run the same command
+test the same numbers. Three options of `hunt` (and of `plan`, which shows what they would do) move the hunt somewhere
+else. Each gives numbers the standard hunt does not test, so any prime found is a different prime.
+
+| Option | What it changes | Example |
+|---|---|---|
+| `--start S` | Begin at line S of the grid instead of line 1. The standard hunt takes rows b = 1, 2, 3, ... and stops when it has a batch; with `--start 500` it takes rows b = 500, 501, ... | `python -m spiral hunt --digits 12000 --start 500` |
+| `--target minus-i` | Hunt N = \|z^L + i\|^2 instead of \|z^L - i\|^2. This is the same family seen in a mirror: \|(a + bi)^L + i\|^2 = \|(b + ai)^L - i\|^2. The program takes columns a = 1, 2, 3, ... with b large, where the standard hunt takes rows with a large | `python -m spiral hunt --digits 12000 --target minus-i` |
+| `--length L` | Use this length L (a power of two) instead of the planner's. The same number of digits then comes from a different size of z. The planner's choice is the cheapest; another length costs more time per number | `python -m spiral hunt --digits 12000 --length 1024` |
+| `--default` | Ignore the options above (and `--multiplier`, below): the standard hunt | `python -m spiral hunt --digits 12000 --default` |
+
+The options can be combined. The first line the program prints says which settings are in force. To go back to the
+standard hunt, leave the options out or add `--default`.
+
+A prime found with `--target minus-i` is reported as an ordinary z = a + bi with a smaller than b, and its certificate
+is an ordinary certificate. The result file also gives the same number written with the other target.
+
+What cannot be changed. In N = |z^L - c|^2 the proof needs c to be one of 1, -1, i, -i. With c = 1 or c = -1 the
+number always splits into two factors, so it is never prime. That leaves i and -i, and -i is the mirror described above.
+So `--target` accepts `i` and `minus-i` and nothing else.
+
+Rows far up the grid (b larger than a) are the mirror's numbers, so a standard hunt with a very large `--start` and a
+mirror hunt can meet. At one length L, different points z with a and b at least 1 always give different numbers.
+
+## A multiplier: N = |c z^L - i|^2
+
+A fourth option puts a second whole-number point c = c1 + c2 i in front of z^L:
+
+    python -m spiral multipliers --length 2048
+    python -m spiral plan --digits 12000 --multiplier 1,1
+    python -m spiral hunt --digits 12000 --multiplier 1,1
+
+`--multiplier 1,1` means c = 1 + i. c = 1 is the standard formula. Every c gives a family of its own, so every prime
+found is a different prime from any the standard hunt can find.
+
+What stays the same. The proof: c z^L is fully factored, so the same curve argument works, with the point multiplied by c
+first. A certificate is (a, b, L, c1, c2, x), and the separate checker for it is `verify_spiral_c.gp`
+(`python -m spiral check A B L X --multiplier C1,C2`). The speed of the test on the card, for the multipliers the command
+`multipliers` lists.
+
+What changes.
+
+- The rule that only primes of the shape 4Lk + 1 can divide N is lost. Small primes can divide these numbers, so the
+  sieve has to try every prime. It goes to 10^9 by default (`--sieve-to` changes that), and about four times as many
+  raw points are needed to fill a batch. After the sieve, a candidate is about as likely to be prime as in the standard
+  hunt at the same sieve depth.
+- Not every c can be used at full speed. On the card a number is a string of digits in base z, and squaring wraps round
+  with c z^L = i. That needs an L-th root of c modulo the transform's prime, which exists for about one c in L. In
+  practice these are 1 + i and its powers: 1 + i, 2i, 2 + 2i, 4, 4 + 4i, ... with either sign. The command
+  `multipliers --length L` lists them. Any other c is refused with a message; it would need twice the work per step,
+  and that is not built.
+- Some c are useless and are refused: i, -i, 2, -2 and every other i times a square. With those the number always
+  splits into two factors.
+- `--multiplier` with `--target minus-i` is the multiplier -c. `--default` sets the multiplier aside with the other
+  choices.
+- A witness x that our proof accepts is sometimes refused by the separate checker, whose form of the argument is the
+  stricter one. `prove` and the hunt then try the next witnesses until both accept.
+
+The digits of N are about L times log10(a^2 + b^2), plus log10(c1^2 + c2^2).
 
 ## How a hunt works
 
@@ -100,5 +164,7 @@ with it and checks each certificate by the older whole-number form of the same a
 | `plan.py` | The planner |
 | `proof.py` | The proof, certificates, and the call to the separate checker |
 | `hunt.py` | The hunt and `resume` |
-| `checks.py` | `selftest`, `resume-test` and `bigstep` |
+| `checks.py` | `selftest`, `resume-test`, `bigstep` and `choices-test` |
+| `multiplier.py` | Everything for N = \|c z^L - i\|^2: proof, the card arithmetic with c, the sieve that tries every prime, its hunt |
+| `verify_spiral_c.gp` | The separate checker for certificates with a multiplier (PARI/GP) |
 | `verify_spiral.gp` | The separate checker (PARI/GP) |

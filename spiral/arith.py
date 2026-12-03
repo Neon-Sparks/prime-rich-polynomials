@@ -154,6 +154,10 @@ class Arithmetic:
     def number(self, a, b):
         return spiral(a, b, self.L)
 
+    def _start(self, dr, di, za, zb):
+        """The digit string of the number the test starts from: 1."""
+        dr[0, :] = 1
+
     def bytes_per_candidate(self, bits):
         """Card memory for one candidate: digit strings, transform work space, exponent bits, small things."""
         return 4 * 2 * self.L + 8 * self.words * self.L + 4 * ((bits + 31) // 32) + 32
@@ -201,7 +205,7 @@ class Arithmetic:
         work = self._work(n)
         if state is None:
             dr, di = cp.zeros((self.L, n), cp.int32), cp.zeros((self.L, n), cp.int32)
-            dr[0, :] = 1
+            self._start(dr, di, za, zb)
             out = cp.zeros(n, cp.uint8)
             hi, saves = bits, 0
         else:

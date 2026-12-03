@@ -18,7 +18,7 @@ Its odd prime factors are either 1 more than a multiple of 4L, or they appear sq
 | `paper/Spiral_formula_paper.pdf` | Mathematicians and programmers. |
 | `spiral/README.md` | Anyone who wants to run the program. |
 | `VERIFY.md` | How to check a prime, or the program, yourself. |
-| `RECORD.md` | The 46 tests behind this work, each with the verdict it got, failures included. |
+| `RECORD.md` | The 57 tests behind this work, each with the verdict it got, failures included. |
 
 ## The proven primes
 
@@ -47,6 +47,16 @@ All of them are in `results/spiral_certificates.json`.
     python -m spiral hunt --digits 12000 --batch 2048
     python -m spiral prove 793 9 4096
     python -m spiral check 793 9 4096 4
+
+Left alone, a hunt for a given number of digits always tests the same numbers. Four options take it somewhere else, so that what you find is not what we or anyone else running the same command found:
+
+    python -m spiral hunt --digits 12000 --start 500            begin at row 500 of the grid
+    python -m spiral hunt --digits 12000 --target minus-i       hunt |z^L + i|², the mirror half of the family
+    python -m spiral hunt --digits 12000 --length 1024          another length L for the same number of digits
+    python -m spiral hunt --digits 12000 --multiplier 1,1       hunt |c·z^L − i|² with c = 1 + i, a family of its own
+    python -m spiral hunt --digits 12000 --default              back to the standard hunt
+
+`spiral/README.md` says what each does and what it costs. With a multiplier the proof still works, but the rule about which primes can divide is lost, so the sieve is weaker; and only 1 + i and its powers keep the card's speed (`python -m spiral multipliers --length 2048` lists them). Each option was tried once at 12,000 digits: the first three gave 10 proven primes the standard hunt does not test, and the multiplier 1 + i gave 2; all were accepted by the separate checker. They are listed in `results/spiral_choices.json`.
 
 It is written for sizes far beyond what one PC can hunt: its arithmetic has been checked against ordinary arithmetic at lengths of half a million and a million digits. Nothing above the sizes in the table has been hunted here. If you have more hardware than we do, this is the part we hope you will use.
 

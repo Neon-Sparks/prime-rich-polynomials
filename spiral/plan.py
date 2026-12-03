@@ -65,9 +65,17 @@ def options(D):
     return rows
 
 
-def plan(D):
-    """The chosen arithmetic, length and size of z for D digits."""
-    good = [r for r in options(D) if r["feasible"]]
+def plan(D, L=None):
+    """The chosen arithmetic, length and size of z for D digits. With L given, that length is used (with the cheaper
+    arithmetic that allows it) even if it leaves fewer than 20,000 points; the caller is told how many there are."""
+    if L is not None:
+        if L not in LENGTHS:
+            raise ValueError(f"the length must be a power of two from {LENGTHS[0]} to {LENGTHS[-1]:,}; {L:,} is not")
+        good = [r for r in options(D) if r["L"] == L and r["points"] > 0]
+        if not good:
+            raise ValueError(f"L = {L:,} cannot give {D:,} digits with this program: z would be too large or too small for its arithmetic")
+    else:
+        good = [r for r in options(D) if r["feasible"]]
     if not good:
         raise ValueError(f"no arithmetic and length found for {D:,} digits")
     best = min(good, key=lambda r: (r["cost"], r["L"]))
@@ -75,9 +83,43 @@ def plan(D):
     return best
 
 
-def sample_z(p):
-    """The first admissible z = a + bi with b = 1 and a^2 + b^2 >= nlo (a odd)."""
-    a = math.isqrt(max(0, p["nlo"] - 2)) + 1
-    while a * a + 1 < p["nlo"] or a % 2 == 0:
-        a += 1
-    return a, 1
+def sample_z(p, start=1, mirror=False):
+    """The first admissible z = a + bi on line `start` with a^2 + b^2 >= nlo: b = start for the standard target, and
+    a = start for the mirror half (target -i). Off the diagonal. None if that line has no point of the right size."""
+    s = int(start)
+    t = math.isqrt(max(0, p["nlo"] - s * s - 1)) + 1
+    while t * t + s * s < p["nlo"] or (t - s) % 2 or t == s:
+        t += 1
+    if t * t + s * s > p["nhi"]:
+        return None                                            # no point of the right size on that line
+    return (s, t) if mirror else (t, s)
+
+
+def choices(length=None, target="i", start=1, default=False):
+    """The user's choices, checked and put in one form: {"length": L or None, "target": "i" or "-i", "start": S}.
+    With default=True whatever was given is ignored."""
+    if default:
+        return dict(DEFAULTS)
+    target = {"i": "i", "+i": "i", "minus-i": "-i", "-i": "-i"}.get(str(target).strip().lower())
+    if target is None:
+        raise ValueError("the target is i or minus-i; no other number keeps both the proof and a chance of a prime")
+    if int(start) < 1:
+        raise ValueError("the starting line must be 1 or more")
+    return {"length": None if length is None else int(length), "target": target, "start": int(start)}
+
+
+DEFAULTS = {"length": None, "target": "i", "start": 1}
+
+
+def describe(ch):
+    """One line saying which choices are in force."""
+    if ch == DEFAULTS:
+        return "settings: default (target i, lines from 1, length chosen by the planner)"
+    parts = []
+    if ch["target"] == "-i":
+        parts.append("target -i (the mirror half: columns a = start, start + 1, ... with b large)")
+    if ch["start"] != 1:
+        parts.append(f"lines from {ch['start']:,}")
+    if ch["length"] is not None:
+        parts.append(f"length L = {ch['length']:,} by choice")
+    return "settings: changed: " + "; ".join(parts) + ". Leave these options out, or add --default, for the standard hunt"

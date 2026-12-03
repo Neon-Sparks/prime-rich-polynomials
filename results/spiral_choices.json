@@ -1,0 +1,1311 @@
+{
+ "written": "2026-12-03 16:01:24",
+ "what": "Rounds 55 and 56 of the laboratory record: the choices of the program spiral/ (tests 65A to 65D) and the multiplier, N = |c z^L - i|^2 (tests 66A to 66G). Copied from the files the tests wrote.",
+ "round55": {
+  "65A": {
+   "pass": true,
+   "cases": 3480,
+   "mirror_identity_wrong": 0,
+   "split_wrong": 0,
+   "numbers_per_length": {
+    "4": 1740,
+    "8": 1740,
+    "16": 1740,
+    "32": 1740
+   },
+   "appearing_twice": 0
+  },
+  "65B": {
+   "pass": true,
+   "primes": 60,
+   "proven": 60,
+   "accepted": 60,
+   "composites": 60,
+   "composites_proven": 0,
+   "digits": [
+    80,
+    335
+   ],
+   "primality_by": "PARI isprime (a proof)",
+   "first_primes": [
+    [
+     1,
+     307,
+     16,
+     6
+    ],
+    [
+     2,
+     398,
+     16,
+     4
+    ],
+    [
+     3,
+     301,
+     16,
+     6
+    ],
+    [
+     3,
+     323,
+     16,
+     4
+    ],
+    [
+     3,
+     391,
+     16,
+     6
+    ],
+    [
+     3,
+     419,
+     16,
+     4
+    ]
+   ],
+   "seconds": 34.7
+  },
+  "65C": {
+   "i": {
+    "pass": true,
+    "candidates": 2048,
+    "gmp_primes": 4,
+    "card_primes": 4,
+    "differ": 0
+   },
+   "ii": {
+    "pass": true,
+    "found": [
+     [
+      53,
+      891
+     ],
+     [
+      121,
+      849
+     ],
+     [
+      168,
+      866
+     ],
+     [
+      171,
+      881
+     ]
+    ],
+    "proven_and_checked": 4,
+    "minutes": 8.5
+   },
+   "iii": {
+    "pass": true,
+    "found": [
+     [
+      803,
+      379
+     ],
+     [
+      782,
+      384
+     ],
+     [
+      790,
+      390
+     ]
+    ],
+    "rows": [
+     301,
+     474
+    ],
+    "proven_and_checked": 3
+   },
+   "iv": {
+    "pass": true,
+    "found": [
+     [
+      729557,
+      1
+     ],
+     [
+      730135,
+      1
+     ],
+     [
+      734115,
+      1
+     ]
+    ],
+    "digits": [
+     12000,
+     12016
+    ],
+    "proven_and_checked": 3
+   },
+   "v": {
+    "pass": true,
+    "same_candidates": true,
+    "same_primes": true
+   },
+   "pass": true
+  },
+  "hunts": {
+   "target_minus_i": {
+    "name": "hunt_12000digits_L2048_one_minus_i",
+    "digits": 12000,
+    "sieve_to": 1000000000000,
+    "plan": {
+     "kind": "one",
+     "L": 2048,
+     "nlo": 722582,
+     "nhi": 827882
+    },
+    "choices": {
+     "length": null,
+     "target": "-i",
+     "start": 1
+    },
+    "sieves": {
+     "grid_points": 41284,
+     "left_by_first_sieve": 17746,
+     "left_by_both": 14288,
+     "first_sieve_to": 4000000000,
+     "deep_sieve_to": 1000000000000,
+     "seconds_first": 0.3690626000170596,
+     "seconds_deep": 35.022309599939035
+    },
+    "tested": 2048,
+    "test_seconds": 308.5589602999971,
+    "found_by_card": 4,
+    "unsettled_carries": 0,
+    "found": [
+     [
+      53,
+      891
+     ],
+     [
+      121,
+      849
+     ],
+     [
+      168,
+      866
+     ],
+     [
+      171,
+      881
+     ]
+    ],
+    "proven": 4,
+    "proven_and_checked": 4,
+    "total_seconds": 509.29180000000633,
+    "started": "2026-12-03 14:07:32",
+    "finished": "2026-12-03 14:15:25",
+    "primes": [
+     {
+      "a": 53,
+      "b": 891,
+      "L": 2048,
+      "x": 8,
+      "digits": 12086,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 66.5,
+      "checker": "ACCEPTED",
+      "checker_seconds": 90.24
+     },
+     {
+      "a": 121,
+      "b": 849,
+      "L": 2048,
+      "x": 4,
+      "digits": 12015,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 64.93,
+      "checker": "ACCEPTED",
+      "checker_seconds": 88.91
+     },
+     {
+      "a": 168,
+      "b": 866,
+      "L": 2048,
+      "x": 6,
+      "digits": 12065,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 64.44,
+      "checker": "ACCEPTED",
+      "checker_seconds": 87.97
+     },
+     {
+      "a": 171,
+      "b": 881,
+      "L": 2048,
+      "x": 4,
+      "digits": 12096,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 66.66,
+      "checker": "ACCEPTED",
+      "checker_seconds": 90.15
+     }
+    ]
+   },
+   "start_301": {
+    "name": "hunt_12000digits_L2048_one_from301",
+    "digits": 12000,
+    "sieve_to": 1000000000000,
+    "plan": {
+     "kind": "one",
+     "L": 2048,
+     "nlo": 722582,
+     "nhi": 827882
+    },
+    "choices": {
+     "length": null,
+     "target": "i",
+     "start": 301
+    },
+    "sieves": {
+     "grid_points": 32128,
+     "left_by_first_sieve": 13884,
+     "left_by_both": 11200,
+     "first_sieve_to": 4000000000,
+     "deep_sieve_to": 1000000000000,
+     "seconds_first": 0.4043748000112828,
+     "seconds_deep": 27.5783835001057
+    },
+    "tested": 2048,
+    "test_seconds": 309.0043192000012,
+    "found_by_card": 3,
+    "unsettled_carries": 0,
+    "found": [
+     [
+      803,
+      379
+     ],
+     [
+      782,
+      384
+     ],
+     [
+      790,
+      390
+     ]
+    ],
+    "proven": 3,
+    "proven_and_checked": 3,
+    "total_seconds": 480.64353289999417,
+    "started": "2026-12-03 14:15:55",
+    "finished": "2026-12-03 14:23:27",
+    "primes": [
+     {
+      "a": 803,
+      "b": 379,
+      "L": 2048,
+      "x": 4,
+      "digits": 12077,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 55.91,
+      "checker": "ACCEPTED",
+      "checker_seconds": 80.19
+     },
+     {
+      "a": 782,
+      "b": 384,
+      "L": 2048,
+      "x": 6,
+      "digits": 12043,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 55.98,
+      "checker": "ACCEPTED",
+      "checker_seconds": 77.16
+     },
+     {
+      "a": 790,
+      "b": 390,
+      "L": 2048,
+      "x": 6,
+      "digits": 12063,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 53.87,
+      "checker": "ACCEPTED",
+      "checker_seconds": 64.76
+     }
+    ]
+   },
+   "length_1024": {
+    "name": "hunt_12000digits_L1024_two",
+    "digits": 12000,
+    "sieve_to": 1000000000000,
+    "plan": {
+     "kind": "two",
+     "L": 1024,
+     "nlo": 522123736723,
+     "nhi": 685389583865
+    },
+    "choices": {
+     "length": 1024,
+     "target": "i",
+     "start": 1
+    },
+    "sieves": {
+     "grid_points": 32767,
+     "left_by_first_sieve": 12198,
+     "left_by_both": 9742,
+     "first_sieve_to": 4000000000,
+     "deep_sieve_to": 1000000000000,
+     "seconds_first": 0.16905689999111928,
+     "seconds_deep": 46.96609460003674
+    },
+    "tested": 2048,
+    "test_seconds": 286.56568320002407,
+    "found_by_card": 3,
+    "unsettled_carries": 0,
+    "found": [
+     [
+      729557,
+      1
+     ],
+     [
+      730135,
+      1
+     ],
+     [
+      734115,
+      1
+     ]
+    ],
+    "proven": 3,
+    "proven_and_checked": 3,
+    "total_seconds": 484.44812730001286,
+    "started": "2026-12-03 14:24:21",
+    "finished": "2026-12-03 14:31:32",
+    "primes": [
+     {
+      "a": 729557,
+      "b": 1,
+      "L": 1024,
+      "x": 4,
+      "digits": 12008,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 56.7,
+      "checker": "ACCEPTED",
+      "checker_seconds": 80.25
+     },
+     {
+      "a": 730135,
+      "b": 1,
+      "L": 1024,
+      "x": 4,
+      "digits": 12009,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 56.33,
+      "checker": "ACCEPTED",
+      "checker_seconds": 80.36
+     },
+     {
+      "a": 734115,
+      "b": 1,
+      "L": 1024,
+      "x": 4,
+      "digits": 12014,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 57.21,
+      "checker": "ACCEPTED",
+      "checker_seconds": 80.78
+     }
+    ]
+   },
+   "default": {
+    "name": "hunt_12000digits_L2048_one",
+    "digits": 12000,
+    "sieve_to": 1000000000000,
+    "plan": {
+     "kind": "one",
+     "L": 2048,
+     "nlo": 722582,
+     "nhi": 827882
+    },
+    "choices": {
+     "length": null,
+     "target": "i",
+     "start": 1
+    },
+    "sieves": {
+     "grid_points": 41284,
+     "left_by_first_sieve": 17746,
+     "left_by_both": 14288,
+     "first_sieve_to": 4000000000,
+     "deep_sieve_to": 1000000000000,
+     "seconds_first": 0.4319202999759,
+     "seconds_deep": 35.154322900110856
+    },
+    "tested": 2048,
+    "test_seconds": 308.5458083000267,
+    "found_by_card": 4,
+    "unsettled_carries": 0,
+    "found": [
+     [
+      852,
+      90
+     ],
+     [
+      864,
+      102
+     ],
+     [
+      865,
+      137
+     ],
+     [
+      870,
+      144
+     ]
+    ],
+    "proven": 4,
+    "proven_and_checked": 4,
+    "total_seconds": 496.94704119997914,
+    "started": "2026-12-03 14:32:10",
+    "finished": "2026-12-03 14:39:50",
+    "primes": [
+     {
+      "a": 852,
+      "b": 90,
+      "L": 2048,
+      "x": 2,
+      "digits": 12013,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 58.01,
+      "checker": "ACCEPTED",
+      "checker_seconds": 76.51
+     },
+     {
+      "a": 864,
+      "b": 102,
+      "L": 2048,
+      "x": 2,
+      "digits": 12041,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 56.82,
+      "checker": "ACCEPTED",
+      "checker_seconds": 77.08
+     },
+     {
+      "a": 865,
+      "b": 137,
+      "L": 2048,
+      "x": 4,
+      "digits": 12053,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 58.58,
+      "checker": "ACCEPTED",
+      "checker_seconds": 86.46
+     },
+     {
+      "a": 870,
+      "b": 144,
+      "L": 2048,
+      "x": 2,
+      "digits": 12065,
+      "gmp_fermat_base_3": true,
+      "proof": "PROVEN",
+      "proof_seconds": 57.22,
+      "checker": "ACCEPTED",
+      "checker_seconds": 77.58
+     }
+    ]
+   }
+  }
+ },
+ "round56": {
+  "66B": {
+   "pass": true,
+   "one_plus_i_all_lengths": true,
+   "L2048_one": [
+    [
+     -1,
+     -1
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     0,
+     -2
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     -2,
+     -2
+    ],
+    [
+     -2,
+     2
+    ],
+    [
+     2,
+     -2
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     -4,
+     0
+    ],
+    [
+     4,
+     0
+    ],
+    [
+     -4,
+     -4
+    ],
+    [
+     -4,
+     4
+    ],
+    [
+     4,
+     -4
+    ],
+    [
+     4,
+     4
+    ],
+    [
+     0,
+     -8
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     -8,
+     -8
+    ],
+    [
+     -8,
+     8
+    ],
+    [
+     8,
+     -8
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     -16,
+     0
+    ],
+    [
+     16,
+     0
+    ],
+    [
+     -16,
+     -16
+    ],
+    [
+     -16,
+     16
+    ],
+    [
+     16,
+     -16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     0,
+     -32
+    ],
+    [
+     0,
+     32
+    ],
+    [
+     -38,
+     9
+    ],
+    [
+     -9,
+     -38
+    ],
+    [
+     9,
+     38
+    ],
+    [
+     38,
+     -9
+    ],
+    [
+     -32,
+     -31
+    ],
+    [
+     -31,
+     32
+    ],
+    [
+     31,
+     -32
+    ],
+    [
+     32,
+     31
+    ],
+    [
+     -32,
+     -32
+    ],
+    [
+     -32,
+     32
+    ],
+    [
+     32,
+     -32
+    ],
+    [
+     32,
+     32
+    ],
+    [
+     -47,
+     -29
+    ],
+    [
+     -29,
+     47
+    ],
+    [
+     29,
+     -47
+    ],
+    [
+     47,
+     29
+    ]
+   ],
+   "L2048_two": [
+    [
+     -1,
+     -1
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     0,
+     -2
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     -2,
+     -2
+    ],
+    [
+     -2,
+     2
+    ],
+    [
+     2,
+     -2
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     -4,
+     0
+    ],
+    [
+     4,
+     0
+    ],
+    [
+     -4,
+     -4
+    ],
+    [
+     -4,
+     4
+    ],
+    [
+     4,
+     -4
+    ],
+    [
+     4,
+     4
+    ],
+    [
+     0,
+     -8
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     -8,
+     -8
+    ],
+    [
+     -8,
+     8
+    ],
+    [
+     8,
+     -8
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     -16,
+     0
+    ],
+    [
+     16,
+     0
+    ],
+    [
+     -16,
+     -16
+    ],
+    [
+     -16,
+     16
+    ],
+    [
+     16,
+     -16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     0,
+     -32
+    ],
+    [
+     0,
+     32
+    ],
+    [
+     -32,
+     -32
+    ],
+    [
+     -32,
+     32
+    ],
+    [
+     32,
+     -32
+    ],
+    [
+     32,
+     32
+    ]
+   ]
+  },
+  "66C": {
+   "pass": true,
+   "c": [
+    1,
+    1
+   ],
+   "L": 2048,
+   "points": 24004,
+   "primes": 25423491,
+   "seconds": 16.4,
+   "share_after_small_q": 1.0,
+   "shares": {
+    "10000": 0.20084152641226463,
+    "1000000": 0.13264455924012664,
+    "100000000": 0.10027495417430428,
+    "1000000000": 0.08852691218130311
+   },
+   "strikes_checked": 2000,
+   "strikes_wrong": 0,
+   "left_checked": 200,
+   "left_with_small_factor": 0,
+   "predicted_share": 0.08926290062767318,
+   "ratio": 0.9917548226509021
+  },
+  "66G": {
+   "pass": true,
+   "both": 240,
+   "needed_later_witness": 9,
+   "examples": [
+    [
+     6,
+     2,
+     4,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     13,
+     "ACCEPTED",
+     2,
+     "PROVEN"
+    ],
+    [
+     30,
+     10,
+     4,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     12,
+     "ACCEPTED",
+     3,
+     "PROVEN"
+    ],
+    [
+     36,
+     2,
+     4,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     7,
+     "ACCEPTED",
+     2,
+     "PROVEN"
+    ],
+    [
+     35,
+     21,
+     4,
+     [
+      -1,
+      1
+     ],
+     "PROVEN",
+     4,
+     "ACCEPTED",
+     3,
+     "PROVEN"
+    ],
+    [
+     18,
+     6,
+     8,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     82,
+     "ACCEPTED",
+     46,
+     "PROVEN"
+    ],
+    [
+     28,
+     4,
+     8,
+     [
+      -1,
+      1
+     ],
+     "PROVEN",
+     11,
+     "ACCEPTED",
+     2,
+     "PROVEN"
+    ],
+    [
+     29,
+     3,
+     32,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     7,
+     "ACCEPTED",
+     2,
+     "PROVEN"
+    ],
+    [
+     19,
+     17,
+     32,
+     [
+      1,
+      -1
+     ],
+     "PROVEN",
+     7,
+     "ACCEPTED",
+     2,
+     "PROVEN"
+    ],
+    [
+     32,
+     24,
+     32,
+     [
+      1,
+      2
+     ],
+     "PROVEN",
+     6,
+     "ACCEPTED",
+     2,
+     "PROVEN"
+    ]
+   ],
+   "ours_wrong": 0,
+   "checker_wrong": 0
+  },
+  "speed_std": {
+   "L": 4096,
+   "batch": 8192,
+   "bits": 77514,
+   "digits": 23335,
+   "squarings_timed": 8802,
+   "seconds": 90.07864890000201,
+   "tests_per_second": 10.326883929134356
+  },
+  "speed_c": {
+   "L": 4096,
+   "batch": 8192,
+   "bits": 77515,
+   "digits": 23335,
+   "squarings_timed": 8604,
+   "seconds": 90.102088500018,
+   "tests_per_second": 10.091825588955029
+  },
+  "66D_iii": {
+   "ratio_c_over_standard": 0.9772382122436588,
+   "pass_mark": 0.97,
+   "pass": true
+  },
+  "66A": {
+   "pass": false,
+   "primes": 240,
+   "proven": 240,
+   "accepted": 231,
+   "composites": 240,
+   "ours_wrong": 0,
+   "checker_wrong": 0,
+   "split_cases": 10560,
+   "split_wrong": 0,
+   "different_c": 10,
+   "digits_by_L": {
+    "4": [
+     5,
+     14
+    ],
+    "8": [
+     22,
+     25
+    ],
+    "16": [
+     46,
+     41
+    ],
+    "32": [
+     80,
+     110
+    ]
+   },
+   "not_proven": [],
+   "not_accepted": [
+    [
+     6,
+     2,
+     4,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     12,
+     false
+    ],
+    [
+     30,
+     10,
+     4,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     8,
+     false
+    ],
+    [
+     36,
+     2,
+     4,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     6,
+     false
+    ],
+    [
+     35,
+     21,
+     4,
+     [
+      -1,
+      1
+     ],
+     "PROVEN",
+     2,
+     false
+    ],
+    [
+     18,
+     6,
+     8,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     2,
+     false
+    ],
+    [
+     28,
+     4,
+     8,
+     [
+      -1,
+      1
+     ],
+     "PROVEN",
+     10,
+     false
+    ],
+    [
+     29,
+     3,
+     32,
+     [
+      -1,
+      -1
+     ],
+     "PROVEN",
+     6,
+     false
+    ],
+    [
+     19,
+     17,
+     32,
+     [
+      1,
+      -1
+     ],
+     "PROVEN",
+     6,
+     false
+    ],
+    [
+     32,
+     24,
+     32,
+     [
+      1,
+      2
+     ],
+     "PROVEN",
+     5,
+     false
+    ]
+   ]
+  },
+  "66D": {
+   "squaring_cases": 16,
+   "squarings_wrong": 0,
+   "unsettled": 0,
+   "digits": [
+    1431,
+    55012
+   ],
+   "verdict_cases": {
+    "ii_c1_1_one": {
+     "candidates": 2000,
+     "differ": 0,
+     "primes": 8
+    },
+    "ii_c1_1_two": {
+     "candidates": 2000,
+     "differ": 0,
+     "primes": 9
+    },
+    "ii_c0_2_one": {
+     "candidates": 2000,
+     "differ": 0,
+     "primes": 15
+    },
+    "ii_c0_2_two": {
+     "candidates": 2000,
+     "differ": 0,
+     "primes": 7
+    }
+   },
+   "pass_i_ii": true
+  },
+  "66E_hunt": {
+   "name": "hunt_12000digits_L2048_one_c1_1",
+   "digits": 12000,
+   "sieve_to": 1000000000,
+   "plan": {
+    "kind": "one",
+    "L": 2048,
+    "nlo": 722582,
+    "nhi": 827882
+   },
+   "choices": {
+    "length": null,
+    "target": "i",
+    "start": 1,
+    "multiplier": [
+     1,
+     1
+    ]
+   },
+   "multiplier": [
+    1,
+    1
+   ],
+   "sieves": {
+    "points": 41284,
+    "after_small_q": 41284,
+    "after_1e+04": 8286,
+    "after_1e+06": 5487,
+    "after_1e+08": 4182,
+    "after_1e+09": 3707,
+    "seconds": 12.6,
+    "primes": 25423491,
+    "sieve_to": 1000000000
+   },
+   "tested": 2048,
+   "test_seconds": 100.69491260001087,
+   "found_by_card": 2,
+   "unsettled_carries": 0,
+   "found": [
+    [
+     850,
+     218
+    ],
+    [
+     663,
+     557
+    ]
+   ],
+   "proven": 2,
+   "proven_and_checked": 2,
+   "total_seconds": 278.5927693999838,
+   "started": "2026-12-03 15:37:57",
+   "finished": "2026-12-03 15:42:21",
+   "primes": [
+    {
+     "a": 850,
+     "b": 218,
+     "L": 2048,
+     "x": 2,
+     "digits": 12056,
+     "c": [
+      1,
+      1
+     ],
+     "gmp_fermat_base_3": true,
+     "proof": "PROVEN",
+     "proof_seconds": 63.9,
+     "checker": "ACCEPTED",
+     "checker_seconds": 84.86,
+     "witnesses_tried": 1
+    },
+    {
+     "a": 663,
+     "b": 557,
+     "L": 2048,
+     "x": 2,
+     "digits": 12033,
+     "c": [
+      1,
+      1
+     ],
+     "gmp_fermat_base_3": true,
+     "proof": "PROVEN",
+     "proof_seconds": 65.32,
+     "checker": "ACCEPTED",
+     "checker_seconds": 90.13,
+     "witnesses_tried": 1
+    }
+   ]
+  },
+  "selftest_after_round56": {
+   "64A_i": true,
+   "64A_ii": true,
+   "64A_iii": true
+  }
+ }
+}
