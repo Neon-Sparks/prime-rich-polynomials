@@ -1,0 +1,465 @@
+{
+  "64A_i": {
+    "one_L256": {
+      "square": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 1389
+      },
+      "square_then_times_3": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 1405
+      },
+      "digits_of_N": 1587
+    },
+    "one_L4096": {
+      "square": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 658
+      },
+      "square_then_times_3": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 660
+      },
+      "digits_of_N": 23959
+    },
+    "two_L256": {
+      "square": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 852812
+      },
+      "square_then_times_3": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 845404
+      },
+      "digits_of_N": 3071
+    },
+    "two_L4096": {
+      "square": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 7943299
+      },
+      "square_then_times_3": {
+        "wrong": 0,
+        "unsettled_carries": 0,
+        "largest_digit": 7936435
+      },
+      "digits_of_N": 57379
+    },
+    "seconds": 30.382811299990863,
+    "pass": true
+  },
+  "64A_ii": {
+    "one_L16": {
+      "candidates": 20000,
+      "differ": 0,
+      "primes": 635
+    },
+    "one_L256": {
+      "candidates": 2000,
+      "differ": 0,
+      "primes": 17,
+      "digits": 1770,
+      "norms": [
+        8126464,
+        16252928
+      ]
+    },
+    "two_L16": {
+      "candidates": 20000,
+      "differ": 0,
+      "primes": 319
+    },
+    "two_L256": {
+      "candidates": 2000,
+      "differ": 0,
+      "primes": 16,
+      "digits": 3083,
+      "norms": [
+        1099511627776,
+        1116691496960
+      ]
+    },
+    "seconds": 259.76013129999046,
+    "pass": true
+  },
+  "64A_iii": {
+    "candidates": 256,
+    "passed": [
+      [
+        747,
+        77
+      ],
+      [
+        750,
+        106
+      ],
+      [
+        755,
+        91
+      ],
+      [
+        793,
+        9
+      ],
+      [
+        866,
+        76
+      ],
+      [
+        949,
+        59
+      ]
+    ],
+    "exactly_the_six": true,
+    "unsettled": 0,
+    "seconds": 1039.8383146999986,
+    "pass": true
+  },
+  "64A_iv": {
+    "L": 4096,
+    "window": [
+      18708,
+      400,
+      1,
+      100
+    ],
+    "digits": 34997,
+    "candidates": 20000,
+    "struck_first": 11440,
+    "wrong_first": 0,
+    "struck_deep": 342,
+    "wrong_deep": 0,
+    "left": 8218,
+    "sampled": 500,
+    "missed": 0,
+    "seconds": 7.460150400002021,
+    "pass": true
+  },
+  "64C": {
+    "steps": [
+      {
+        "L": 65536,
+        "kind": "one",
+        "z": [
+          [
+            239,
+            1
+          ],
+          [
+            225,
+            3
+          ],
+          [
+            211,
+            5
+          ],
+          [
+            197,
+            7
+          ]
+        ],
+        "digits": [
+          311742,
+          308311,
+          304665,
+          300777
+        ],
+        "build_seconds": 3.3229336999938823,
+        "check_seconds": 4.440778899996076,
+        "square": {
+          "wrong": 0,
+          "unsettled_carries": 0,
+          "largest_digit": 120
+        },
+        "square_then_times_3": {
+          "wrong": 0,
+          "unsettled_carries": 0,
+          "largest_digit": 119
+        },
+        "pass": true
+      },
+      {
+        "L": 65536,
+        "kind": "two",
+        "z": [
+          [
+            2813623,
+            1
+          ],
+          [
+            2813609,
+            3
+          ],
+          [
+            2813595,
+            5
+          ],
+          [
+            2813581,
+            7
+          ]
+        ],
+        "digits": [
+          845319,
+          845318,
+          845318,
+          845318
+        ],
+        "build_seconds": 5.290282000001753,
+        "check_seconds": 10.111439399974188,
+        "square": {
+          "wrong": 0,
+          "unsettled_carries": 0,
+          "largest_digit": 1406807
+        },
+        "square_then_times_3": {
+          "wrong": 0,
+          "unsettled_carries": 0,
+          "largest_digit": 1406803
+        },
+        "pass": true
+      },
+      {
+        "L": 131072,
+        "kind": "one",
+        "z": [
+          [
+            169,
+            1
+          ],
+          [
+            155,
+            3
+          ],
+          [
+            141,
+            5
+          ],
+          [
+            127,
+            7
+          ]
+        ],
+        "digits": [
+          584030,
+          574204,
+          563477,
+          551673
+        ],
+        "build_seconds": 3.9603723000036553,
+        "check_seconds": 9.545292900002096,
+        "square": {
+          "wrong": 0,
+          "unsettled_carries": 0,
+          "largest_digit": 85
+        },
+        "square_then_times_3": {
+          "wrong": 0,
+          "unsettled_carries": 0,
+          "largest_digit": 85
+        },
+        "pass": true
+      },
+      {
+        "L": 131072,
+        "kind": "two",
+        "z": [
+          [
+            1989533,
+            1
+          ],
+          [
+            1989519,
+            3
+          ],
+          [
+            1989505,
+            5
+          ],
+          [
+            1989491,
+            7
+          ]
+        ],
+        "digits": [
+          1651180,
+          1651180,
+          1651179,
+          1651178
+        ],
+        "build_seconds": 7.700923700002022,
+        "check_seconds": 22.308559299999615,
+        "square": {
+          "wrong": 0,
+          "unsettled_carries": 0,
+          "largest_digit": 994759
+        },
+        "square_then_times_3": {
+          "wrong": 0,
+          "unsettled_carries": 0,
+          "largest_digit": 994763
+        },
+        "pass": true
+      }
+    ],
+    "plans": [
+      {
+        "digits": 30000,
+        "kind": "two",
+        "L": 4096,
+        "nlo": 21085049,
+        "nhi": 24972437,
+        "nmax": 140737488355328,
+        "points": 1526573,
+        "sample": [
+          4593,
+          1
+        ],
+        "sample_digits": 30000,
+        "pass": true
+      },
+      {
+        "digits": 60000,
+        "kind": "two",
+        "L": 8192,
+        "nlo": 21090977,
+        "nhi": 24972437,
+        "nmax": 70368744177664,
+        "points": 1524245,
+        "sample": [
+          4593,
+          1
+        ],
+        "sample_digits": 60000,
+        "pass": true
+      },
+      {
+        "digits": 100000,
+        "kind": "two",
+        "L": 8192,
+        "nlo": 1610308849767,
+        "nhi": 2133543797465,
+        "nmax": 70368744177664,
+        "points": 205473883473,
+        "sample": [
+          1268981,
+          1
+        ],
+        "sample_digits": 100000,
+        "pass": true
+      },
+      {
+        "digits": 500000,
+        "kind": "two",
+        "L": 65536,
+        "nlo": 42597026,
+        "nhi": 50779506,
+        "nmax": 8796093022208,
+        "points": 3213252,
+        "sample": [
+          6527,
+          1
+        ],
+        "sample_digits": 500003,
+        "pass": true
+      },
+      {
+        "digits": 1000000,
+        "kind": "two",
+        "L": 131072,
+        "nlo": 42597774,
+        "nhi": 50779506,
+        "nmax": 4398046511104,
+        "points": 3212958,
+        "sample": [
+          6527,
+          1
+        ],
+        "sample_digits": 1000005,
+        "pass": true
+      },
+      {
+        "digits": 10000000,
+        "kind": "two",
+        "L": 1048576,
+        "nlo": 3441455914,
+        "nhi": 4286576667,
+        "nmax": 549755813888,
+        "points": 331878143,
+        "sample": [
+          58665,
+          1
+        ],
+        "sample_digits": 10000016,
+        "pass": true
+      }
+    ],
+    "tables": [
+      {
+        "L": 65536,
+        "seconds": 0.006303700007265434,
+        "pass": true
+      },
+      {
+        "L": 262144,
+        "seconds": 0.06512270000530407,
+        "pass": true
+      },
+      {
+        "L": 1048576,
+        "seconds": 0.2213214999937918,
+        "pass": true
+      },
+      {
+        "L": 4194304,
+        "seconds": 0.9355893000029027,
+        "pass": true
+      },
+      {
+        "L": 1048576,
+        "kind": "one",
+        "built_and_compiled_seconds": 8.787144100002479
+      },
+      {
+        "L": 1048576,
+        "kind": "two",
+        "built_and_compiled_seconds": 17.343778200011002
+      }
+    ],
+    "pass": true
+  },
+  "64B": {
+    "candidates": 64,
+    "known_prime": [
+      793,
+      9
+    ],
+    "checkpoint_seconds": 6.0,
+    "kills": 2,
+    "checkpoints_before_kills": [
+      2,
+      1,
+      158
+    ],
+    "last_checkpoint_bits_to_go": 229,
+    "bits": 81401,
+    "passed": [
+      [
+        793,
+        9
+      ]
+    ],
+    "verdicts_identical": true,
+    "digits_identical": true,
+    "flags_identical": true,
+    "unbroken_seconds": 994.8993084999966,
+    "pass": true
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "L": 8192,
+  "tested": 8192,
+  "digits": [
+    46166,
+    46742
+  ],
+  "seconds": 5387.274317400006,
+  "tests_per_second": 1.5206205434056315,
+  "found_by_gpu": 2,
+  "unsettled_carries": 0,
+  "sieved_to": 1000000000000,
+  "primes": [
+    {
+      "a": 21,
+      "b": 711,
+      "form": "|(21 + 711i)^8192 - i|^2",
+      "digits": 46729,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "witness_x": 2,
+      "proof_seconds": 1169.022332099994,
+      "proven": true
+    },
+    {
+      "a": 306,
+      "b": 598,
+      "form": "|(306 + 598i)^8192 - i|^2",
+      "digits": 46321,
+      "gmp_fermat_base_3": true,
+      "pari_bpsw": true,
+      "curve_proof": "PROVEN",
+      "witness_x": 4,
+      "proof_seconds": 1101.8311692000134,
+      "proven": true
+    }
+  ],
+  "proven": 2,
+  "proof_routine": "spiral_cert.prove_gauss (63B)",
+  "63D_before_the_separate_checker": true
+}

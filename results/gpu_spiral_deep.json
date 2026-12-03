@@ -1,0 +1,25 @@
+{
+  "selftest": true,
+  "sieve_8192": {
+    "L": 8192,
+    "candidates": 25535,
+    "min_digits": 45429,
+    "from": 4000000000,
+    "to": 1000000000000,
+    "primes_used": 2283577,
+    "seconds_card": 5.563796399976127,
+    "seconds_making_primes": 0.3564268999907654,
+    "struck": 5036,
+    "left": 20499,
+    "strikes_with_a_wrong_factor": 0,
+    "sample_left_checked": 200,
+    "missed_in_sample": 0,
+    "check_seconds": 450.5760084000067,
+    "share_left": 0.8027804973565694,
+    "predicted_share_left": 0.8001716659439969,
+    "tests_per_second_assumed": 2.33,
+    "test_seconds_saved": 2161.3733905579397,
+    "sieve_over_saving": 0.0027391025196431412,
+    "63C": true
+  }
+}

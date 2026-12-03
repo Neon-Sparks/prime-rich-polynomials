@@ -1,0 +1,48 @@
+{
+  "old1": {
+    "program": "old1",
+    "L": 4096,
+    "batch": 8192,
+    "bits": 81732,
+    "digits": 24604,
+    "squarings_timed": 8782,
+    "seconds": 90.09174269999494,
+    "tests_per_second": 9.770263176582715
+  },
+  "new1": {
+    "program": "new1",
+    "L": 4096,
+    "batch": 8192,
+    "bits": 81732,
+    "digits": 24604,
+    "squarings_timed": 8791,
+    "seconds": 90.20188739997684,
+    "tests_per_second": 9.7683333663453
+  },
+  "old2": {
+    "program": "old2",
+    "L": 4096,
+    "batch": 8192,
+    "bits": 116506,
+    "digits": 35072,
+    "squarings_timed": 4126,
+    "seconds": 90.08568899999955,
+    "tests_per_second": 3.220438951903076
+  },
+  "new2": {
+    "program": "new2",
+    "L": 4096,
+    "batch": 8192,
+    "bits": 116506,
+    "digits": 35072,
+    "squarings_timed": 4107,
+    "seconds": 90.1326503000164,
+    "tests_per_second": 3.2039388098953987
+  },
+  "64E": {
+    "one_word_new_over_old": 0.9998024812430805,
+    "two_word_new_over_old": 0.9948764307431052,
+    "pass_mark": 0.97,
+    "pass": true
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "sign": {
+    "primes": 60,
+    "proven_with_z^L": 0,
+    "proven_with_mirror": 60,
+    "MIRROR_in_use": true
+  },
+  "small": {
+    "primes": 300,
+    "proven": 300,
+    "largest_witness": 14,
+    "witness_2": 32,
+    "old_criterion_accepts_same_witness": 300,
+    "composites": 300,
+    "composites_proven_with_x_2_to_11": 0,
+    "seconds": 5.290362800005823,
+    "63B_i_ii": true
+  },
+  "axes": {
+    "primes": 60,
+    "proven": 60,
+    "not_proven_examples": []
+  },
+  "speed": {
+    "rows": [
+      {
+        "a": 793,
+        "b": 9,
+        "L": 4096,
+        "witness": 4,
+        "old_verdict": "PROVEN",
+        "old_seconds": 567.7837303999986,
+        "new_verdict": "PROVEN",
+        "new_seconds": 336.27740619998076,
+        "times_faster": 1.6884385329841143
+      },
+      {
+        "a": 949,
+        "b": 59,
+        "L": 4096,
+        "witness": 4,
+        "old_verdict": "PROVEN",
+        "old_seconds": 599.4837376000069,
+        "new_verdict": "PROVEN",
+        "new_seconds": 358.0475867999776,
+        "times_faster": 1.6743130234666461
+      }
+    ],
+    "63B_iii": true
+  },
+  "checker_small": {
+    "primes": 300,
+    "certificates_made": 300,
+    "accepted_by_checker": 300,
+    "composites": 300,
+    "composites_accepted_with_x_2_to_11": 0,
+    "seconds": 32.35831720000715,
+    "63A_i": true,
+    "note": "the re-test 63F (i), with the N - 1 branch; the key 63A_i inside is the program's label for this run and is superseded by 63F_i",
+    "63F_i": true
+  },
+  "checker_axes": {
+    "L": [
+      4,
+      8,
+      16
+    ],
+    "even_a_up_to": 2000,
+    "primes": 381,
+    "composites": 5619,
+    "disagreements": 0,
+    "examples": [],
+    "seconds": 0.477855000004638,
+    "63F_ii": true
+  },
+  "checker_small_first_run_63A_i": {
+    "note": "the checker before its N - 1 branch was added; entered by hand from the printed output of that run (2026-12-03), because the re-test overwrote the key checker_small",
+    "primes": 300,
+    "accepted_by_checker": 299,
+    "refused": {
+      "a": 6912,
+      "b": 0,
+      "L": 32,
+      "x": 14,
+      "digits": 246,
+      "message": "F too small"
+    },
+    "composites": 300,
+    "composites_accepted_with_x_2_to_11": 0,
+    "63A_i": false
+  }
+}
