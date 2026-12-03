@@ -2,6 +2,16 @@
 
 Separate from the spiral work; see the paper's Section 10.
 
+## The 69-digit number
+
+The formula is n² + n + A with
+
+    A = 103475563514804804043134778389755166858052043658154740914966895410781
+
+Its Hardy–Littlewood constant, the measure of how rich the formula is in primes, lies between 5.8325 and 5.8515, above the largest published value we know of (5.65726388, Jacobson and Williams, 2003). That is shown on the assumption of the Riemann hypothesis for one Dirichlet L-function, as the published value is. It does not help a prime hunt once candidates are sieved.
+
+## Files
+
 - `verify_bach.gp`: an independent check in plain PARI/GP (`gp -q other_research/verify_bach.gp`, about a minute).
 - `bach_bound.json`: the result file the paper quotes for the interval.
 - `gpu_forced131_seed0.json`: the result file of the search that found the number, with the 40 best candidates and their scores.
@@ -31,7 +41,11 @@ None of these belongs to the spiral family and none is claimed as new mathematic
 | abs(z(z + 1)⋯(z + 3299) − i)² for seven z | Seven proven primes of 20,551 to 21,032 digits, from a relative of the spiral formula | GMP's Fermat test, PARI's BPSW test and our proof with the curve y² = x³ − x; no separate checker was written for this family | `gpu_step.json` |
 | abs(z^4096 − i·w^4096)² with z = 3w + 1, for w = 6424 + 10i, 6348 + 13i, 6558 + 33i and 6462 + 36i | Four probable primes of 35,060 to 35,176 digits, from the space spiral, a second relative of the spiral formula. Not proven | GMP's Fermat test and PARI's BPSW test only; our curve proof does not apply to this family | `gpu_space.json` |
 | Woven polynomials of degree 4, 8 and 16 | Richness in primes (Bateman–Horn constant) 12.27, 14.15 and 15.77 | Class numbers of their quadratic subfields, under the generalised Riemann hypothesis | `certify_woven.json` |
-| n² + n + A with A of 182 digits | Its constant lies between 6.266 and 6.319 | The same bound as the 69-digit A, under the same hypothesis; a bigger A, so not like for like | `bach_bound.json` |
+| n² + n + A with A of 182 digits (written out below) | Its constant lies between 6.266 and 6.319 | The same bound as the 69-digit A, under the same hypothesis; a bigger A, so not like for like | `bach_bound.json` |
+
+The 182-digit A:
+
+    32168757970967388083407491027557196374669777735806352600851558098322671430803318027519907677861445595224064382678820165097460713296573047747626522665003472397786505717245592571118281
 
 Anyone with PARI/GP can repeat the proof of the longest prime (several minutes on one core); the answer is 1:
 
