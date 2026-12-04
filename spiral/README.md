@@ -166,6 +166,12 @@ This is the published method of Abatzoglou, Silverberg, Sutherland and Wong (201
 Gaussian integer through the curve's own map is that of Gallant, Lambert and Vanstone (2001). Nothing here is claimed as
 new mathematics.
 
+The numbers themselves are not a new kind either. N = |z^L - i|^2 is the norm of 1 + i z^L, an "elliptic Mersenne"
+number in the sense of D. V. and G. V. Chudnovsky (1986) and F. Morain (Easy numbers for the Elliptic Curve Primality
+Proving algorithm, ISSAC '92, section 3.1), who also explain why such numbers are easy to prove: the curve's order is
+built already factored. In their examples the base is fixed and the exponent varies; here the exponent L is fixed and z
+runs over a grid. We thank Andrew Sutherland for the references.
+
 The separate checker, `verify_spiral.gp`, is a PARI/GP script written apart from the proof program. It shares no code
 with it and checks each certificate by the older whole-number form of the same argument.
 

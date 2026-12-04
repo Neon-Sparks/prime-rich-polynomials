@@ -70,7 +70,7 @@ What was measured on our PC (RTX 4070, i5-11400F): the proof with the curve's qu
 ## What is not claimed
 
 - Nothing here is new mathematics. The point count of the curve is classical, the proof method is published (2016, and earlier for special cases), the fast multiplication is a known technique. What is ours: the family as a hunting ground, the programs, the measurements and the certificates.
-- Whether this family, with L fixed and z running over the grid, has been described before is not known to us. We did not find it; that is not a claim that it is new. On the axis (b = 0) it is the well-known generalised Fermat numbers.
+- The numbers are not a new kind. N = |z^L − i|² is the norm of 1 + i·z^L, an "elliptic Mersenne" number in the sense of D. V. and G. V. Chudnovsky (Adv. in Appl. Math. 7, 1986) and F. Morain ("Easy numbers for the Elliptic Curve Primality Proving algorithm", ISSAC '92, §3.1), who also explain why such numbers are easy to prove: the curve's order is built already factored. In their examples the base is fixed and the exponent varies; what is different here is only the search, with L fixed (a power of two) and z running over a grid, and the sizes reached. We did not find that arrangement in print; that is not a claim that it is new. On the axis (b = 0) it is the well-known generalised Fermat numbers. We thank Andrew Sutherland (MIT) for pointing us to these references.
 - The primes have not been submitted to any list of large primes.
 - Our predictions of how many primes a batch holds have run high (see the paper).
 - No part of the work has been reviewed by a mathematician.
